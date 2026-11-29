@@ -30,6 +30,8 @@
 #   :2037  HTTP/1.1  -> l3ep1:8099          nothing listens there: a failed connect (row OS)
 #   :2038-:2040  the three rules row OBJ creates and deletes itself (gw.sh): keyed, admission
 #                    headers on; :2039 strict, :2040 on the h2c backends
+#   :2043, :2044  the two rules row HC creates and deletes itself: one HTTP/1.1 backend,
+#                    keyed (required); one h2c backend
 #   pg-ai-admission (docker bridge): the API-key store the two keyed pools need
 
 source ../common.sh

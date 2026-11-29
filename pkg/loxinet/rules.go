@@ -4730,6 +4730,14 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 				serv.ServIP, serv.ServPort, conflict)
 		}
 	}
+	// The PROXY protocol v2 setting is applied per rule; a listener whose rules
+	// differ is allowed and named when a rule is new or its setting changes
+	// (rules_listener_ppv2.go).
+	if lBActs.mode == cmn.LBModeFullProxy {
+		if w := R.lbListenerPPv2Warning(eRule, &rt, &serv); w != "" {
+			tk.LogIt(tk.LogWarning, "%s\n", w)
+		}
+	}
 	// The capacity queue's two fields resolve the same way, and their pair
 	// rule is judged on what will be stored.
 	nextFcMaxQueueDepth, nextFcMaxQueueWaitMs, fcQueueErr := fcQueueResolve(eRule, &serv)

@@ -1009,6 +1009,64 @@ chk XH2b "every admitted stream carries the three, queued 0, limit $FC_XH_MAX" 3
 chk XH2c "the first head counted all three streams"         3 "$(printf '%s\n' "$XH2_OUT" | jq -r 'select(.status == "200") | .headers["x-loxilb-admission-inflight"] // "0"' 2>/dev/null | sort -n | tail -1)"
 chk XH2d "no unit left held"                                0 "$(wait_lb_field $PORT_XH2 '(.serviceArguments.fc_effective | if . == null then "none" else (.inflight // 0) end)' 0 10)"
 
+# ── HC: a client connection held across its rule's delete ───────────────────
+# A keep-alive connection keeps the backend connection its first request was
+# routed over. After its rule is deleted the listener stays (row NR), and the
+# connection's next request used to ride that backend connection to the
+# deleted rule's endpoint, without the key the rule required. It is now
+# routed like a first request: 503 no_route, and the connection is closed.
+# An HTTP/2 connection routes every new stream afresh: a new stream that names
+# a model is answered 503 model_unavailable, as before, and reaches no
+# backend. Both rules are the row's own; it needs the key store, so it runs
+# before row NEG.
+echo ""
+echo "HC: a connection held across its rule's delete is not served by the deleted rule's endpoint"
+DHC=$(mktemp -d)
+KEY_HC=$(mk_key held-c)
+chk HC0 "a key for the row" 1 "$([ -n "$KEY_HC" ] && echo 1 || echo 0)"
+chk_has HC0b "the row's rule :$PORT_HC, api_key_auth required" Success \
+  "$(gw_add_rule $PORT_HC ', "api_key_auth": "required"' 8080)"
+chk_has HC0c "the row's HTTP/2 rule :$PORT_HC2" Success \
+  "$(gw_add_rule $PORT_HC2 ', "backend_protocol": "http2"' 8090)"
+sleep 2
+# held_run <name> <port> <proto> [driver args]: the first request, the rule's
+# delete while the connection is held, then the second request on it.
+held_run() {
+  local name=$1 port=$2 proto=$3 pid i; shift 3
+  $hexec l3h1 python3 "$(pwd)/held_client.py" $VIP "$port" --proto "$proto" --go "$DHC/$name.go" \
+    --nonce-prefix "capHC$name" "$@" > "$DHC/$name.out" 2>&1 &
+  pid=$!
+  for i in $(seq 1 100); do grep -q READY "$DHC/$name.out" && break; sleep 0.2; done
+  lb_delete "$port" >/dev/null
+  sleep 1
+  touch "$DHC/$name.go"
+  wait $pid
+  tail -n 1 "$DHC/$name.out"
+}
+HC1=$(held_run h1 $PORT_HC h1 --key "$KEY_HC")
+chk HC1a "the keyed first request on the held connection is served"         200 "$(jq -r '.first // "unreadable"' <<<"$HC1" 2>/dev/null)"
+chk HC1b "and reached the rule's endpoint"                                 1 "$(receipts capHCh1-1)"
+chk HC1c "after the delete, a keyless request on it is answered 503"       503 "$(jq -r '.second // "unreadable"' <<<"$HC1" 2>/dev/null)"
+chk_has HC1d "naming it: no_route"                                         no_route "$(jq -r '.second_body // ""' <<<"$HC1" 2>/dev/null)"
+chk HC1e "and the connection is closed after the answer"                   true "$(jq -r '.closed // "unreadable"' <<<"$HC1" 2>/dev/null)"
+chk HC1f "the deleted rule's endpoint never saw that request"              0 "$(receipts capHCh1-2)"
+HC2=$(held_run h2 $PORT_HC2 h2)
+chk HC2a "the first stream on the held HTTP/2 connection is served"        200 "$(jq -r '.first // "unreadable"' <<<"$HC2" 2>/dev/null)"
+chk HC2b "after the delete, a new stream on it is answered 503 (as before)" 503 "$(jq -r '.second // "unreadable"' <<<"$HC2" 2>/dev/null)"
+chk_has HC2c "naming it: model_unavailable (the HTTP/2 answer to a stream that names a model with no pool)" model_unavailable "$(jq -r '.second_body // ""' <<<"$HC2" 2>/dev/null)"
+# h2_receipt <nonce>: that nonce's receipts on both h2c backends.
+h2_receipt() {
+  local p c s=0
+  for p in 8090 8091; do
+    c=$($hexec l3ep1 curl -s -m 3 --http2-prior-knowledge "http://127.0.0.1:$p/__receipts/$1" 2>/dev/null)
+    case "$c" in ''|*[!0-9]*) echo unreadable; return ;; *) s=$((s + c)) ;; esac
+  done
+  echo "$s"
+}
+chk HC2d "and the first stream reached the rule's endpoint"                 1 "$(h2_receipt capHCh2-1)"
+chk HC2e "the deleted rule's endpoint never saw the new stream"             0 "$(h2_receipt capHCh2-2)"
+rm -rf "$DHC"
+
 # ── RI / OS / NEG / F2: the refusal contract on the wire ────────────────────
 # What a client reads to tell a refusal of the gateway from an answer of a
 # backend, and one request from another (docs/load-balancing/27):
