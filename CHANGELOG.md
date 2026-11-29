@@ -20,16 +20,19 @@ inference-gateway delta is enumerated in detail.
   in place whatever changed, so a value that the data plane takes only when
   the pool is created kept its old setting. Such a replace now removes and
   re-creates the pool, as a replace already does for the other selections
-  when such a value changes: client connections open on the old pool do not
-  carry over, and the hash loads start again. A change between CHWBL and
-  WRR_HASH, of the CHWBL parameters, of the sockmap mode or of the prefill
-  timeout still refreshes the pool in place and keeps its loads.
+  when such a value changes, and the hash loads start again. Client
+  connections open on the rule stay open: an HTTP/1.1 connection's next
+  request goes to the new pool on a new backend connection. A change
+  between CHWBL and WRR_HASH, of the CHWBL parameters, of the sockmap mode
+  or of the prefill timeout still refreshes the pool in place and keeps its
+  loads.
 - A replace sets the whole rule: a value the request leaves out takes its
   default, for example `sse_mode`, the timeouts, the stream duration and the
   TLS values. On a CHWBL or WRR_HASH rule, such a reset of a value that the
   data plane takes only when the pool is created used to change the stored
-  rule only. It now re-creates the pool and takes effect, and the rule's open
-  client connections end. A client that sends only part of a rule on a
+  rule only. It now re-creates the pool and takes effect. The rule's open
+  client connections stay open, and an HTTP/1.1 connection's next request
+  goes to the new pool. A client that sends only part of a rule on a
   replace, for example to attach an endpoint, must send the rule's other
   values with it.
 - A strict KV-exact rule stays fenced when a replace re-creates its data-plane
@@ -41,6 +44,54 @@ inference-gateway delta is enumerated in detail.
   If the reinstall fails, attestation reports the fault and the reinstall is
   retried every 30 seconds. A replace that refreshes the pool in place keeps
   the contract and does not fence the rule.
+- **PROXY protocol v2 is applied per rule.** The setting was kept on the
+  listener and taken from the first rule created on it, so a changed
+  `proxyprotocolv2` was not applied by a replace, or by deleting and creating
+  the rules again, until a restart, and rules sharing a listener could not
+  differ. Each rule's setting now applies to its own backend connections.
+- **A client connection kept open across a rule's delete no longer reaches
+  the deleted rule's endpoint.** The listener stays after its last rule is
+  deleted, and so do its client connections. A keep-alive HTTP/1.1
+  connection's next request was carried over its existing backend connection
+  to the deleted rule's endpoint, without the checks of the rule now on the
+  listener (a required API key included), and the same after a replace that
+  re-creates the rule's pool. Such a request is now routed like a first
+  request: to the rule now on the listener, or answered 503 `no_route` with
+  the connection closed when there is none. An idle connection on a listener
+  that has had no rule for 2 s is closed; a connection that carries no HTTP
+  is left open. A request or an answer under way at the delete still
+  completes; HTTP/2 connections, which route each stream, and connections
+  switched to another protocol are unchanged.
+
+### Upgrade notes
+
+- **PROXY protocol v2 follows each rule.** A full-proxy rule sends the PROXY
+  v2 header to its backends only when it sets `proxyprotocolv2` itself.
+  Before, every rule on a listener followed the first rule created on it. If
+  a rule without the setting shares a listener with one that has it, and its
+  backends expect the header, set `proxyprotocolv2: true` on that rule before
+  upgrading. The gateway logs a warning when rules on one listener differ.
+- **Client connections held across a replace that re-creates a rule's pool
+  open one new backend connection each** for their next request, which is
+  routed to the new pool. A replace that changes only the admission queue,
+  flow-control settings, the half-close mode or the default reservation
+  keeps the backend connection as before, and so does a replace that
+  refreshes a CHWBL or WRR_HASH pool in place.
+- **A pipelining client reconnects once after a delete, or a replace that
+  re-creates the pool.** A request it sends while an earlier answer is still
+  owed is not relayed: the owed answers are delivered and the connection is
+  closed, so the client sends that request again on a new connection. One
+  that sends the next request in the same write as the end of a request
+  body still uploading loses both: the next request is not relayed, and
+  the connection is closed at once, so the first request's answer does not
+  reach the client.
+- **loxicmd `create lb --attachEP` turns PROXY protocol v2 off.** loxicmd
+  sends the whole rule with the endpoints, and `proxyprotocolv2` is off
+  unless `--ppv2en` is given. Before this release a rule kept the header
+  anyway, because the listener kept the first rule's setting. From this
+  release the rule takes the value sent, so its backends stop getting the
+  header. To keep it, give `--ppv2en` with `--attachEP`, together with the
+  rule's other values.
 
 ## [v0.9.9.2] - 2026-11-26
 

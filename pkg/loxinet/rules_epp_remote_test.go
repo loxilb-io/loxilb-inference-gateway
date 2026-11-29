@@ -62,6 +62,15 @@ func eppRemoteTeardown() {
 // cannot make namespaces (not root, no ip/tc, no netem).
 func eppTestRemoteBackend(t *testing.T, name string) (cmn.LbEndPointArg, *eppTestSeen) {
 	t.Helper()
+	_, ep, seen := eppTestBackendOn(t, name, eppRemoteListener(t))
+	return ep, seen
+}
+
+// eppRemoteListener builds the namespace and returns a listener inside it on
+// eppRemoteIP:eppRemotePort: a connect to it from the host stays pending until
+// the delayed handshake completes. Skips as eppTestRemoteBackend does.
+func eppRemoteListener(t *testing.T) net.Listener {
+	t.Helper()
 	if os.Geteuid() != 0 {
 		t.Skip("needs root to make a network namespace")
 	}
@@ -108,8 +117,7 @@ func eppTestRemoteBackend(t *testing.T, name string) (cmn.LbEndPointArg, *eppTes
 	if lerr != nil {
 		t.Fatalf("listen in %s: %v", eppRemoteNs, lerr)
 	}
-	_, ep, seen := eppTestBackendOn(t, name, l)
-	return ep, seen
+	return l
 }
 
 // eppKeepAliveRequest sends one request the way curl does (HTTP/1.1, the
