@@ -241,7 +241,8 @@ the listener with another `path_match_mode` is refused `400`, naming the rule al
 `prefix` and `exact` all count as different. A create with the same mode replaces the rule, as before.
 To change a rule's mode, delete it and create it again: in between, requests for its path go to the
 next rule that matches them, or get `503 no_route`. A snapshot or `lbconfig.txt` restore keeps a pair
-saved by an earlier build and logs an error; the rule added last then sets the shared pool.
+saved by an earlier build and logs an error; the rule added last then sets the shared pool. Deleting
+one of the pair rebuilds the pool from the endpoints and the mode of the rule that stays.
 
 
 Guides: [KV/P·D tuning](11-hierarchical-kv-routing-config-tuning.md) ·

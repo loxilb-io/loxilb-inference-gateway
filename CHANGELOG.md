@@ -31,6 +31,14 @@ inference-gateway delta is enumerated in detail.
 
 ### Fixed
 
+- Deleting one of the rules that differ only in `path_match_mode` leaves the
+  pool to a rule that stays. Such rules share one data-plane pool (see
+  Changed), and the delete removed it: the rule that stayed was still listed
+  by GET with its endpoints, its path answered `503 no_route`, and creating
+  it again unchanged answered 409 `lbrule-exists`. Only a create that changed
+  the rule, or deleting it and creating it again, brought the pool back. A
+  delete now rebuilds the pool from the endpoints and the mode of a rule
+  that stays. Only a restored configuration still holds such rules.
 - A replace of a rule whose endpoint selection is CHWBL or WRR_HASH applies
   every changed value. Until now such a replace refreshed the data-plane pool
   in place whatever changed, so a value that the data plane takes only when
@@ -96,8 +104,10 @@ inference-gateway delta is enumerated in detail.
   snapshot or `lbconfig.txt` from an earlier build that holds such a pair is
   restored whole, with an error logged that names both rules; the pair
   shares one data-plane pool as before. Delete the rule that should not be
-  there. A controller that changes a path's mode (an Ingress `pathType`, an
-  HTTPRoute path `type`) deletes the old rule before it creates the new one.
+  there: the rule that stays then has the pool to itself, with its own
+  endpoints and mode. A controller that changes a path's mode (an Ingress
+  `pathType`, an HTTPRoute path `type`) deletes the old rule before it
+  creates the new one.
 - **PROXY protocol v2 follows each rule.** A full-proxy rule sends the PROXY
   v2 header to its backends only when it sets `proxyprotocolv2` itself.
   Before, every rule on a listener followed the first rule created on it. If
@@ -547,6 +557,19 @@ snapshots move to schema 1.13.
 
 - Enabling `/config/metrics` while the previous disable has not finished
   draining answers 503; retry the DELETE first. (#561)
+
+### Known issues
+
+- **Fullproxy rules that differ only in `path_match_mode` share one
+  data-plane pool.** Two rules on one listener with the same host,
+  `path_prefix` and `model_name` and different modes are both accepted and
+  listed by GET, but the one sent to the data plane last sets the pool's
+  endpoints and mode for both. Deleting either removes the pool: the rule
+  that stays is still listed, its path answers `503 no_route`, and creating
+  it again unchanged answers 409 `lbrule-exists`. Workaround: keep one rule
+  per host, path and model on a listener; a rule left without its pool
+  serves again once it is deleted and created again. The next release
+  refuses such a pair and leaves the pool to the rule that stays.
 
 ### Upgrade notes
 

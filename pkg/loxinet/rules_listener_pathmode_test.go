@@ -18,6 +18,7 @@ package loxinet
 
 import (
 	"errors"
+	"net"
 	"strings"
 	"testing"
 
@@ -122,6 +123,74 @@ func TestAddLbRulePathModeConflictRefused(t *testing.T) {
 		}
 		if len(R.tables[RtLB].eMap) != 1 || R.tables[RtLB].eMap[peer.tuples.ruleKey()] != peer {
 			t.Fatalf("%s then %s: the refused create changed the table", c.have, c.add)
+		}
+	}
+}
+
+// Once one of the rules that share a pool is deleted, a rule that stays is
+// sent to the data plane again with its own mode and endpoints. A rule that
+// shared its pool with no rule, and a rule that is not a proxy, send nothing.
+func TestLbPoolToSharer(t *testing.T) {
+	saved := mh.dp
+	queue := make(chan interface{}, 8)
+	mh.dp = &DpH{ToDpCh: queue}
+	t.Cleanup(func() { mh.dp = saved })
+
+	rule := func(port uint16, path, mode string, lbMode cmn.LBMode, epPort uint16) *ruleEnt {
+		r := pathModeTestRule("20.20.20.1", port, "a.example", path, mode, "", lbMode)
+		r.zone = &Zone{}
+		if lbMode == cmn.LBModeFullProxy {
+			r.act.actType = RtActFullProxy
+		} else {
+			r.act.actType = RtActDnat
+		}
+		r.act.action.(*ruleLBActs).endPoints = []ruleLBEp{{xIP: net.ParseIP("10.20.0.1"), xPort: epPort, weight: 1}}
+		return r
+	}
+	exact := rule(2061, "/api", "exact", cmn.LBModeFullProxy, 8001)
+	prefix := rule(2061, "/api", "prefix", cmn.LBModeFullProxy, 8002)
+	alone := rule(2061, "/alone", "prefix", cmn.LBModeFullProxy, 8003)
+	l4 := rule(2062, "/api", "exact", cmn.LBModeDefault, 8004)
+	l4Peer := rule(2062, "/api", "prefix", cmn.LBModeDefault, 8005)
+
+	for _, c := range []struct {
+		name       string
+		gone, heir *ruleEnt
+	}{
+		{"the exact rule of a pair", exact, prefix},
+		{"the prefix rule of a pair", prefix, exact},
+		{"a rule that shares its pool with no rule", alone, nil},
+		{"a rule that is not a proxy", l4, nil},
+	} {
+		// DeleteLbRule takes the rule out of the table first.
+		var stay []*ruleEnt
+		for _, r := range []*ruleEnt{exact, prefix, alone, l4, l4Peer} {
+			if r != c.gone {
+				stay = append(stay, r)
+			}
+		}
+		R := listenerTestTable(stay...)
+		if got := R.lbPoolToSharer(c.gone); got != c.heir {
+			t.Fatalf("%s deleted: the pool went to %v, want %v", c.name, got, c.heir)
+		}
+		if c.heir == nil {
+			if len(queue) != 0 {
+				t.Fatalf("%s deleted: %d operations queued, want none", c.name, len(queue))
+			}
+			continue
+		}
+		if len(queue) != 1 {
+			t.Fatalf("%s deleted: %d operations queued, want the create of the rule that stays", c.name, len(queue))
+		}
+		w, ok := (<-queue).(*LBDpWorkQ)
+		if !ok || w.Work != DpCreate || w.NatType != DpFullProxy {
+			t.Fatalf("%s deleted: queued %+v, want a full-proxy create", c.name, w)
+		}
+		heirEp := c.heir.act.action.(*ruleLBActs).endPoints[0].xPort
+		if w.PathMatchMode != c.heir.tuples.pathMatchMode || w.PathPrefix != "/api" || w.HostURL != "a.example" ||
+			len(w.endPoints) != 1 || w.endPoints[0].XPort != heirEp {
+			t.Fatalf("%s deleted: created mode %q path %q host %q endpoints %+v, want the mode %q and the endpoint :%d of the rule that stays",
+				c.name, w.PathMatchMode, w.PathPrefix, w.HostURL, w.endPoints, c.heir.tuples.pathMatchMode, heirEp)
 		}
 	}
 }
