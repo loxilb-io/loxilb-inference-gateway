@@ -25,6 +25,10 @@ on:
       - 'pkg/pgstore/**'
       - 'pkg/jwtauth/**'
       - 'pkg/loxinet/ai_gateway*.go'
+      # FAILOVER-14: the strict KV-exact contract install and its simulators
+      - 'pkg/loxinet/ai_kv_*.go'
+      - 'cicd/common/kv_hash/**'
+      - 'cicd/vllm-kvcache-routing-cpu/sglang_hash_core.py'
       - 'pkg/ratelimit/**'
       - 'pkg/snapshot/**'
       - 'options/options.go'

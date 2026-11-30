@@ -1,8 +1,8 @@
 {
  "schema_version": 1,
  "provenance": {
-  "generated_at": "2026-11-30T01:48:13+00:00",
-  "source_revision": "317912b2fb639dd7da51ca990d53f1c542346c41"
+  "generated_at": "2026-11-30T07:35:22+00:00",
+  "source_revision": "e6e63550e0e8d23a486cb352c5681fbcb48afa3a"
  },
  "contract": {
   "total": 360,
@@ -2581,8 +2581,8 @@
      "symbol": "kvDataplaneContractInstallAsync",
      "kind": "func",
      "file": "pkg/loxinet/ai_kv_dataplane.go",
-     "def_line": 527,
-     "call_line": 531,
+     "def_line": 541,
+     "call_line": 545,
      "calls": "kvAttestActivate",
      "note": "the controller starts only after a full dataplane contract install ACK, which is the only path to eligible=1"
     },
@@ -2694,8 +2694,8 @@
      "symbol": "kvDataplaneContractInstallAsync",
      "kind": "func",
      "file": "pkg/loxinet/ai_kv_dataplane.go",
-     "def_line": 527,
-     "call_line": 531,
+     "def_line": 541,
+     "call_line": 545,
      "calls": "kvAttestActivate",
      "note": "the controller starts only after a full dataplane contract install ACK, which is the only path to eligible=1"
     },
@@ -2818,8 +2818,8 @@
      "symbol": "kvDataplaneContractInstallAsync",
      "kind": "func",
      "file": "pkg/loxinet/ai_kv_dataplane.go",
-     "def_line": 527,
-     "call_line": 531,
+     "def_line": 541,
+     "call_line": 545,
      "calls": "kvAttestActivate",
      "note": "the controller starts only after a full dataplane contract install ACK, which is the only path to eligible=1"
     },
@@ -2940,8 +2940,8 @@
      "symbol": "kvDataplaneContractInstallAsync",
      "kind": "func",
      "file": "pkg/loxinet/ai_kv_dataplane.go",
-     "def_line": 527,
-     "call_line": 531,
+     "def_line": 541,
+     "call_line": 545,
      "calls": "kvAttestActivate",
      "note": "the controller starts only after a full dataplane contract install ACK, which is the only path to eligible=1"
     },

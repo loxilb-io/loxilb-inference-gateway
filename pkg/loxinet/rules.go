@@ -8280,6 +8280,15 @@ func (R *RuleH) RulesSyncToClusterState(inst, ciStateStr string) {
 			R.advRuleVIP(ip, net.ParseIP(vip), vipElem.inst, vipElem.egr, listenersByVIP[vip])
 		}
 	}
+	// The take-over has just pushed the listeners of the VIPs this gateway
+	// now holds, so a strict KV contract install waiting for one of those
+	// pools is hurried here (ai_kv_dataplane.go); waiting for the periodic
+	// sync would find the pool already created and nothing left to wake.
+	for _, rules := range listenersByVIP {
+		for _, rule := range rules {
+			KvStrictInstallWake(uint32(rule.ruleNum))
+		}
+	}
 }
 
 func (r *ruleEnt) RuleVIP2PrivIP() net.IP {

@@ -31,6 +31,14 @@ inference-gateway delta is enumerated in detail.
 
 ### Fixed
 
+- After a cluster failover, strict KV-exact rules on the new master stayed
+  fenced and were served without exact routing until each was deleted and
+  created again (sending the same rule again is answered 409). A standby has
+  no pool for a rule whose VIP is on its peer, and the rule's contract was
+  installed only at create, which found no pool there. The install is now
+  retried, quietly, until the pool exists, and the take-over hurries it: the
+  new master enforces the rule about a second after the failover. A migration
+  attach is covered the same way.
 - Deleting one of the rules that differ only in `path_match_mode` leaves the
   pool to a rule that stays. Such rules share one data-plane pool (see
   Changed), and the delete removed it: the rule that stayed was still listed
