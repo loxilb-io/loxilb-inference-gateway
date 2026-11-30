@@ -6160,7 +6160,7 @@ func init() {
             },
             "path_match_mode": {
               "default": "disabled",
-              "description": "Proxy pool path mode - disabled uses host-only matching, prefix uses longest-prefix selection, and exact uses an exact path. The mode participates in the logical LB key and is distinct from L7Condition comparison operators.",
+              "description": "Proxy pool path mode - disabled uses host-only matching, prefix uses longest-prefix selection, and exact uses an exact path. The mode participates in the logical LB key and is distinct from L7Condition comparison operators. The data plane keeps one pool per host, path_prefix and model_name on an address, port and protocol, whatever the mode, so a fullproxy rule that repeats the host, path_prefix and model_name of a rule already there with another mode (disabled, prefix and exact all count as different) is rejected with 400 naming that rule; the same mode replaces the rule. To change a rule's mode, delete the rule and create it again. A snapshot or lbconfig restore keeps such a pair and logs an error.",
               "enum": [
                 "disabled",
                 "prefix",
@@ -42975,7 +42975,7 @@ func init() {
               ]
             },
             "path_match_mode": {
-              "description": "Proxy pool path mode - disabled uses host-only matching, prefix uses longest-prefix selection, and exact uses an exact path. The mode participates in the logical LB key and is distinct from L7Condition comparison operators.",
+              "description": "Proxy pool path mode - disabled uses host-only matching, prefix uses longest-prefix selection, and exact uses an exact path. The mode participates in the logical LB key and is distinct from L7Condition comparison operators. The data plane keeps one pool per host, path_prefix and model_name on an address, port and protocol, whatever the mode, so a fullproxy rule that repeats the host, path_prefix and model_name of a rule already there with another mode (disabled, prefix and exact all count as different) is rejected with 400 naming that rule; the same mode replaces the rule. To change a rule's mode, delete the rule and create it again. A snapshot or lbconfig restore keeps such a pair and logs an error.",
               "type": "string",
               "default": "disabled",
               "enum": [
@@ -44557,7 +44557,7 @@ func init() {
           ]
         },
         "path_match_mode": {
-          "description": "Proxy pool path mode - disabled uses host-only matching, prefix uses longest-prefix selection, and exact uses an exact path. The mode participates in the logical LB key and is distinct from L7Condition comparison operators.",
+          "description": "Proxy pool path mode - disabled uses host-only matching, prefix uses longest-prefix selection, and exact uses an exact path. The mode participates in the logical LB key and is distinct from L7Condition comparison operators. The data plane keeps one pool per host, path_prefix and model_name on an address, port and protocol, whatever the mode, so a fullproxy rule that repeats the host, path_prefix and model_name of a rule already there with another mode (disabled, prefix and exact all count as different) is rejected with 400 naming that rule; the same mode replaces the rule. To change a rule's mode, delete the rule and create it again. A snapshot or lbconfig restore keeps such a pair and logs an error.",
           "type": "string",
           "default": "disabled",
           "enum": [
