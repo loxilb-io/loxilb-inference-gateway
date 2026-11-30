@@ -31,6 +31,10 @@ import (
 // both. A rule's three modes are told apart in their canonical spelling
 // (lbPathMatchMode): none ("" or "disabled"), "prefix" and "exact". None and
 // prefix match alike in the data plane, but they share the pool all the same.
+//
+// A create is refused (lbListenerPathModeConflict), so only a restored
+// configuration still holds such rules. Deleting one of them hands the pool
+// to one that stays (lbPoolToSharer).
 
 // lbListenerPathModeConflict looks for a full-proxy rule on the listener of
 // rt, other than self, with the host, path and model of rt and another path
@@ -62,6 +66,26 @@ func (R *RuleH) lbListenerPathModeConflict(self *ruleEnt, rt *ruleTuples) *ruleE
 		}
 	}
 	return found
+}
+
+// lbPoolToSharer runs once a deleted full-proxy rule's pool is out of the
+// data plane. Rules that differ from the deleted one only in their path match
+// mode shared that pool: they would stay in the table and in GET with no pool,
+// their path answering 503 and a repeated create answering that the rule
+// exists. One of them, the one lbListenerPathModeConflict names, is sent to
+// the data plane again, which builds the pool from that rule's own endpoints
+// and mode. The work is queued behind the remove. It returns that rule, or
+// nil when no rule shared the pool.
+func (R *RuleH) lbPoolToSharer(gone *ruleEnt) *ruleEnt {
+	if at, ok := gone.act.action.(*ruleLBActs); !ok || at.mode != cmn.LBModeFullProxy {
+		return nil
+	}
+	heir := R.lbListenerPathModeConflict(gone, &gone.tuples)
+	if heir == nil {
+		return nil
+	}
+	heir.DP(DpCreate)
+	return heir
 }
 
 // pathModeName is a rule's path match mode as the API spells it.

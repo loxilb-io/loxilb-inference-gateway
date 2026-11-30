@@ -6128,6 +6128,13 @@ func (R *RuleH) DeleteLbRule(serv cmn.LbServiceArg) (int, error) {
 
 	rule.DP(DpRemove)
 
+	// The remove took the pool of every rule that shared it. One that stays
+	// gets it back as its own (rules_listener_pathmode.go).
+	if heir := R.lbPoolToSharer(rule); heir != nil {
+		tk.LogIt(tk.LogInfo, "lb-rule %s:%d deleted: %s with path_match_mode %q shared its data-plane pool and now has it alone\n",
+			serv.ServIP, serv.ServPort, listenerRuleName(&heir.tuples), pathModeName(heir.tuples.pathMatchMode))
+	}
+
 	return 0, nil
 }
 
