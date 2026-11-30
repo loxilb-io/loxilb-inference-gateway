@@ -234,6 +234,15 @@ with two rules on one VIP:port, one naming a model and one not, a delete without
 the catch-all and leaves the model rule serving. `DELETE /config/loadbalancer/name/{lb_name}` bypasses
 the key and removes every rule with that name.
 
+**One mode per host, path and model on a listener.** `path_match_mode` is part of the rule key, but
+the data plane keeps one endpoint pool per host, `path_prefix` and `model_name` on a VIP:port, whatever
+the mode. A fullproxy rule that repeats the host, `path_prefix` and `model_name` of a rule already on
+the listener with another `path_match_mode` is refused `400`, naming the rule already there; `disabled`,
+`prefix` and `exact` all count as different. A create with the same mode replaces the rule, as before.
+To change a rule's mode, delete it and create it again: in between, requests for its path go to the
+next rule that matches them, or get `503 no_route`. A snapshot or `lbconfig.txt` restore keeps a pair
+saved by an earlier build and logs an error; the rule added last then sets the shared pool.
+
 
 Guides: [KV/P·D tuning](11-hierarchical-kv-routing-config-tuning.md) ·
 [SGLang](17-sglang-config-tuning.md) · [MCP](18-mcp-gateway.md) ·

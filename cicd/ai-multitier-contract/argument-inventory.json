@@ -3,7 +3,7 @@
   "scope": "LoadbalanceEntry fields and AI KV inventory query parameters; not a test-coverage claim",
   "sourceSha256": {
     "swagger-extras.yml": "ce71c78472c97eafcacacc097f1cd99f62ece70f78ec09a514a029dd53abac1c",
-    "swagger.yml": "208ac124ce146bc3394633642590375376557cf84eaa65e7851e2a0673c70060"
+    "swagger.yml": "270fae9999bd088648fc92edce344ee39821e8294bdd7afb12f9c7cc0f7f062b"
   },
   "fields": [
     {
@@ -2531,7 +2531,7 @@
       "required": false,
       "contract": {
         "default": "disabled",
-        "description": "Proxy pool path mode - disabled uses host-only matching, prefix uses longest-prefix selection, and exact uses an exact path. The mode participates in the logical LB key and is distinct from L7Condition comparison operators.",
+        "description": "Proxy pool path mode - disabled uses host-only matching, prefix uses longest-prefix selection, and exact uses an exact path. The mode participates in the logical LB key and is distinct from L7Condition comparison operators. The data plane keeps one pool per host, path_prefix and model_name on an address, port and protocol, whatever the mode, so a fullproxy rule that repeats the host, path_prefix and model_name of a rule already there with another mode (disabled, prefix and exact all count as different) is rejected with 400 naming that rule; the same mode replaces the rule. To change a rule's mode, delete the rule and create it again. A snapshot or lbconfig restore keeps such a pair and logs an error.",
         "enum": [
           "disabled",
           "prefix",

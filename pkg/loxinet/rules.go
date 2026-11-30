@@ -4682,6 +4682,22 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 		}
 	}
 
+	// The data plane keeps one pool per host, path and model on a listener,
+	// whatever the path match mode, so a rule that differs from one already
+	// there only in its mode would share that rule's pool
+	// (rules_listener_pathmode.go). The same mode replaces the rule as
+	// before. A restored configuration is kept whole and the pair is logged.
+	if lBActs.mode == cmn.LBModeFullProxy {
+		if other := R.lbListenerPathModeConflict(eRule, &rt); other != nil {
+			conflict := listenerPathModeConflictError(other)
+			if !lbConfigReplay(&serv) {
+				return RuleArgsErr, &cmn.RuleArgumentError{Err: conflict}
+			}
+			tk.LogIt(tk.LogError, "lb-rule %s:%d restored with a rule it shares a data-plane pool with, the rule added last sets the pool: %v\n",
+				serv.ServIP, serv.ServPort, conflict)
+		}
+	}
+
 	// The data plane keeps the security mode and the backend TLS contexts once
 	// per listener, so a rule that asks for something else than the rules
 	// already on its listener would silently run with theirs. A restored

@@ -969,7 +969,7 @@ type LoadbalanceEntryServiceArguments struct {
 	// Enum: [0 1 2]
 	Oper int32 `json:"oper,omitempty"`
 
-	// Proxy pool path mode - disabled uses host-only matching, prefix uses longest-prefix selection, and exact uses an exact path. The mode participates in the logical LB key and is distinct from L7Condition comparison operators.
+	// Proxy pool path mode - disabled uses host-only matching, prefix uses longest-prefix selection, and exact uses an exact path. The mode participates in the logical LB key and is distinct from L7Condition comparison operators. The data plane keeps one pool per host, path_prefix and model_name on an address, port and protocol, whatever the mode, so a fullproxy rule that repeats the host, path_prefix and model_name of a rule already there with another mode (disabled, prefix and exact all count as different) is rejected with 400 naming that rule; the same mode replaces the rule. To change a rule's mode, delete the rule and create it again. A snapshot or lbconfig restore keeps such a pair and logs an error.
 	// Enum: [disabled prefix exact]
 	PathMatchMode *string `json:"path_match_mode,omitempty"`
 

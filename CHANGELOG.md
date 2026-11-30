@@ -13,6 +13,22 @@ inference-gateway delta is enumerated in detail.
 
 ## [Unreleased]
 
+### Changed
+
+- **Behaviour change.** A fullproxy rule that repeats the host, `path_prefix`
+  and `model_name` of a rule already on its listener with another
+  `path_match_mode` is refused with 400, naming that rule. `disabled` (or no
+  mode), `prefix` and `exact` all count as different. Such a rule used to be
+  accepted and listed by GET, but the data plane keeps one endpoint pool per
+  host, path and model on a listener whatever the mode: the rule added last
+  set that pool's endpoints and mode for both, so a prefix rule lost its
+  sub-paths to an exact one, and deleting either rule removed the pool of
+  both. A create with the same mode replaces the rule as before, and the
+  listener and the rule already there are unchanged by the refusal. To
+  change a rule's mode, delete the rule and create it again; adding the new
+  rule before deleting the old one is now refused instead of leaving the
+  path without a pool.
+
 ### Fixed
 
 - A replace of a rule whose endpoint selection is CHWBL or WRR_HASH applies
@@ -76,6 +92,12 @@ inference-gateway delta is enumerated in detail.
 
 ### Upgrade notes
 
+- **Rules that differ only in `path_match_mode` are kept by a restore.** A
+  snapshot or `lbconfig.txt` from an earlier build that holds such a pair is
+  restored whole, with an error logged that names both rules; the pair
+  shares one data-plane pool as before. Delete the rule that should not be
+  there. A controller that changes a path's mode (an Ingress `pathType`, an
+  HTTPRoute path `type`) deletes the old rule before it creates the new one.
 - **PROXY protocol v2 follows each rule.** A full-proxy rule sends the PROXY
   v2 header to its backends only when it sets `proxyprotocolv2` itself.
   Before, every rule on a listener followed the first rule created on it. If
