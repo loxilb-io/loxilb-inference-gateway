@@ -568,8 +568,9 @@ snapshots move to schema 1.13.
   that stays is still listed, its path answers `503 no_route`, and creating
   it again unchanged answers 409 `lbrule-exists`. Workaround: keep one rule
   per host, path and model on a listener; a rule left without its pool
-  serves again once it is deleted and created again. The next release
-  refuses such a pair and leaves the pool to the rule that stays.
+  serves again once it is deleted and created again, or once a create
+  changes it, its endpoints for example. The next release refuses such a
+  pair and leaves the pool to the rule that stays.
 
 ### Upgrade notes
 
