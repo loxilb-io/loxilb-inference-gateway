@@ -62,6 +62,17 @@ inference-gateway delta is enumerated in detail.
   is left open. A request or an answer under way at the delete still
   completes; HTTP/2 connections, which route each stream, and connections
   switched to another protocol are unchanged.
+- HTTP/1.1: a chunked request body the gateway does not inspect (anything but
+  JSON and `application/x-www-form-urlencoded`, on any rule that is not MCP)
+  is relayed to the backend as it arrives, as a `Content-Length` upload above
+  64 KiB is. It was held until its last chunk, and one larger than the 1 MiB
+  request buffer was cut at about 972 KB: the connection was reset with no
+  answer, or answered `413 request_body_too_large` on an AI-gateway service.
+  The connection carries the next request after it, pipelined or not, and a
+  trailer reaches the backend. A chunk the client frames wrongly after the
+  body has started closes the connection. A chunked form and a chunked JSON
+  body that is not an object are still buffered and keep that limit. HTTP/2
+  uploads are unchanged. Requires the datapath at `05b723b`.
 
 ### Upgrade notes
 
