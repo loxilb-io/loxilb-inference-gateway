@@ -193,6 +193,10 @@ func TestEppPdBodyPolicy(t *testing.T) {
 					port, len(body), body), "pd_body_unbufferable"},
 				{"streamed non-JSON body", fmt.Sprintf("POST /v1/completions HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nContent-Type: application/octet-stream\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s",
 					port, 65*1024, pdBodyTestJSON(65*1024)), "pd_body_unsupported_media"},
+				// A chunked body that needs no inspection streams from its
+				// headers; on a P/D rule it is refused there, before any leg.
+				{"chunked non-JSON body", fmt.Sprintf("POST /v1/completions HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nContent-Type: application/octet-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n%x\r\n%s\r\n0\r\n\r\n",
+					port, 65*1024, pdBodyTestJSON(65*1024)), "pd_body_unsupported_media"},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
 					p0, d0, s0 := hits(seenP), hits(seenD), hits(seenS)

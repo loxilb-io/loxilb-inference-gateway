@@ -130,8 +130,8 @@ request and paired the client socket with a backend socket. From then on:
 - **response direction** — from the first response on. The backend socket is
   registered when the pair is made, before the request is forwarded.
 - **request direction** — once the proxy has forwarded every client byte it has
-  read: after the first request, and for a streamed upload (a body above 64KB
-  that needs no inspection) after the whole body. Registering earlier would let
+  read: after the first request, and for a streamed upload (a body above 64KB,
+  or a chunked body, that needs no inspection) after the whole body. Registering earlier would let
   bytes the client sends next overtake the request still being forwarded.
 
 HTTP/2 connections, including plaintext h2c, are never accelerated. The proxy
