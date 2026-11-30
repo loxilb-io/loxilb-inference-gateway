@@ -244,6 +244,14 @@ next rule that matches them, or get `503 no_route`. A snapshot or `lbconfig.txt`
 saved by an earlier build and logs an error; the rule added last then sets the shared pool. Deleting
 one of the pair rebuilds the pool from the endpoints and the mode of the rule that stays.
 
+**A prefix `path_prefix` without a trailing `/`.** A `prefix` rule takes its `path_prefix` and every
+path below it, by whole segments: `/api` takes `/api`, `/api/` and `/api/users`, and not `/apix`.
+The lookup compares the rules with the request path and then with that path cut back at each `/` in
+turn, so a `path_prefix` that ends in `/` is found only for a request path that is exactly that:
+`/api/` takes `/api/`, and neither `/api` nor `/api/users`. Send a prefix without the trailing `/`.
+`/` alone is the root prefix and takes every path that no longer prefix takes. An `exact` rule takes its
+`path_prefix` literally, a trailing `/` included: `/api/` takes `/api/` only.
+
 
 Guides: [KV/P·D tuning](11-hierarchical-kv-routing-config-tuning.md) ·
 [SGLang](17-sglang-config-tuning.md) · [MCP](18-mcp-gateway.md) ·
