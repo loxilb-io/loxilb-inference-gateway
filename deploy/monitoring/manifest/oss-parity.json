@@ -1,17 +1,17 @@
 {
  "schema_version": 1,
  "provenance": {
-  "generated_at": "2026-12-01T05:35:45+00:00",
-  "source_revision": "e7c440274899e753147400846e4ecb63458c48e0",
+  "generated_at": "2026-12-01T07:11:29+00:00",
+  "source_revision": "a7a6f6d94bfb34f635826f349140048e3c81a6af",
   "upstream_repository": "https://github.com/loxilb-io/loxilb",
   "upstream_revision": "4fa515f08017e845470218990a0a8961f5426e7e"
  },
  "contract": {
-  "gateway_families": 361,
+  "gateway_families": 362,
   "upstream_families": 60,
   "present_identical": 35,
   "present_divergent": 0,
-  "absent": 326,
+  "absent": 327,
   "upstream_only": 25
  },
  "upstream_only": [
@@ -4165,6 +4165,17 @@
     "labels": [
      "reason"
     ]
+   }
+  },
+  {
+   "name": "loxilb_proxy_tls_handshakes_pending",
+   "owner": "loxilb",
+   "class": "default",
+   "parity": "absent",
+   "present_upstream": false,
+   "gateway": {
+    "type": "gauge",
+    "labels": []
    }
   },
   {

@@ -56,7 +56,7 @@ IPv6 in the path: bracket the literal — `…/externalipaddress/[2001:db8:aa::1
 | `annotations` | map | — | opaque; ≤32 keys / ≤256-char values |
 | `timeoutMemberConnect` | uint32 (ms) | ✅ | |
 | `timeoutMemberData` | uint32 (ms) | ✅ | |
-| `timeoutTcpInspect` | uint32 (ms) | ✅ | |
+| `timeoutTcpInspect` | uint32 (ms) | ✅ | the time a client has to complete its request headers, from their first byte, and on a TLS listener its TLS handshake, from the accept; `0`=10000. Checked once a second: a connection is cut between the deadline and 2 s after it |
 | `alpn_protocols` | []string | — | `["h2","http/1.1"]` |
 | `tls_versions` | []string | — | `["TLSv1.2","TLSv1.3"]` |
 | `tls_ciphers` | string | — | OpenSSL cipher string |

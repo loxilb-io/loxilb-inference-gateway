@@ -95,40 +95,75 @@ dropped once `timeoutTcpInspect` (ms, default 10000) has elapsed since its first
 byte, whether it keeps trickling bytes or goes silent; the drop is counted in
 `loxilb_proxy_header_deadline_drops_total`. The deadline measures the header block only:
 it is keyed on the request's headers being complete, not on the `Host` header having been
-seen, so sending `Host:` first does not disarm it. It never bounds a body upload.
+seen, so sending `Host:` first does not disarm it. It never bounds a body upload. On a TLS
+listener the same value also bounds the TLS handshake (below).
 
 ## TLS handshake (TLS listeners)
 
-A client on a TLS listener has 1 s from the accept to complete its TLS handshake; one that
-has not is closed. The 1 s is wall-clock time: it does not depend on how many segments the
-client sends the handshake in, or on whether the listener had to ask the client for another
-key share (a HelloRetryRequest, which costs one more round trip). It is not configurable.
-The handshake runs on the listener shard, the one thread that accepts for every fullproxy
-listener of the process, so while a handshake waits, no listener accepts: a client that
-connects and sends nothing holds up new connections on every listener for up to that 1 s.
-Connections already accepted are not affected.
+A client on a TLS listener has the listener's `timeoutTcpInspect` (ms, default 10000) from
+the accept to complete its TLS handshake; one that has not is closed. It is the same value
+as the header-completion deadline above, applied to a separate window: a client gets up to
+the deadline for its handshake and then up to the deadline again for its request headers.
+The time does not depend on how many segments the client sends the handshake in, or on
+whether the listener had to ask the client for another key share (a HelloRetryRequest).
+Like the header deadline it is checked once a second on a clock of whole seconds, so a
+handshake is cut after more than the deadline and before the deadline plus 2 s. A rule
+deleted from the listener takes its value with it: the handshakes still waiting there get
+the default. A listener whose `timeoutTcpInspect` is set very low cuts slow handshakes as
+early, so leave a few seconds for clients with little CPU or far away.
+
+The handshake runs on the worker that owns the connection, one step at a time as the
+client's bytes arrive, so a client that connects and sends nothing holds up nobody: the
+gateway goes on accepting new connections on every listener while handshakes wait, and
+connections already accepted are not affected either.
+
+At most `LLB_TLS_HS_MAX_PENDING` handshakes (default 1024, read once) wait at a
+time, over all TLS listeners of the process. A new client past that bound is accepted and
+the handshake that has waited longest is cut to make room, so a flood of connections that
+never finish their handshake cannot stop new clients from connecting. To push out an
+honest client whose handshake takes T seconds, a flood must open more than
+`LLB_TLS_HS_MAX_PENDING / T` connections a second:
+
+| bound | a 0.6 s handshake | a 0.1 s handshake | a 0.01 s handshake |
+|---|---|---|---|
+| 1024 (default) | about 1,700 a second | about 10,000 a second | about 100,000 a second |
+| 4096 | about 6,800 a second | about 41,000 a second | about 410,000 a second |
+
+A waiting handshake holds about 30 KB of memory when its client has sent nothing, and up to
+about 140 KB once the server has answered its ClientHello: up to about 140 MB at the
+default bound. The connection shells it uses are pooled and are not given back after the
+flood. Raise the
+bound only with that memory in mind, and pair it with `connectionLimit` and
+`allowedSources` against a single source. `loxilb_proxy_tls_handshakes_pending` reports how
+many wait now.
 
 A handshake that does not complete is counted in `loxilb_proxy_tls_handshake_drops_total`
 by `reason`:
 
 | reason | the handshake |
 |---|---|
-| `deadline` | did not complete within the 1 s |
+| `deadline` | did not complete within the listener's `timeoutTcpInspect` |
 | `error` | failed in TLS: bytes that are not TLS, no common version or cipher, a client certificate the listener refuses |
 | `peer_closed` | was ended by the client, with a close or a reset; TCP and TLS-hello health probes end this way |
+| `evicted` | was cut to make room at `LLB_TLS_HS_MAX_PENDING` |
 
-A `deadline` or an `error` is also written to the datapath log at warn, a `peer_closed` at
-debug, as at most one line per second for each reason:
+A `deadline`, an `error` or an `evicted` is also written to the datapath log at warn, a
+`peer_closed` at debug, as at most one line per second for each reason:
 
 ```
-[TLS_HS] peer=10.0.0.7:51544 listener=10.0.0.1:443 dropped after 1001 ms (deadline), 0 more since the last line
+[TLS_HS] peer=10.0.0.7:51544 listener=10.0.0.1:443 dropped after 10612 ms (deadline), 0 more since the last line
 [TLS_HS] peer=10.0.0.8:40112 listener=10.0.0.1:443 dropped after 1 ms (error: error:0A00009C:SSL routines::http request), 3 more since the last line
 ```
 
 `peer` is the client's address as accepted, `dropped after` the time since the accept, and
 `more since the last line` the handshakes that ended the same way without a line of their
-own. A client that keeps hitting `deadline` is too slow for the 1 s, typically one with
-little CPU or far away.
+own. A client that keeps hitting `deadline` is slower than the listener's deadline; a
+steady `evicted` rate is a flood at the bound.
+
+`LLB_TLS_HS_SYNC=1` runs every handshake on the listener shard instead, as earlier builds
+did: 1 s from the accept, and while one waits no listener accepts. It is kept for one
+release as a way back and will then be removed. A listener that is not TCP, or that uses
+N2 endpoint selection, always works this way.
 
 ## inactiveTimeOut (idle reap)
 

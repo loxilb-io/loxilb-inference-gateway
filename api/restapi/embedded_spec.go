@@ -6360,7 +6360,7 @@ func init() {
               "type": "integer"
             },
             "timeoutTcpInspect": {
-              "description": "Header-accumulation deadline in milliseconds on the attached L7 policy path. Zero uses 10000 ms. This is not a general transport-level TCP inspection timeout or a claim of controller export support.",
+              "description": "Deadline in milliseconds for a client to send what the listener needs before it can route a request, as two separate windows - its request headers, counted from their first byte, and on a TLS listener its TLS handshake, counted from the accept. Zero uses 10000 ms. Checked once a second on a clock of whole seconds, so a connection is cut between the deadline and 2 s after it. This is not a general transport-level TCP inspection timeout or a claim of controller export support.",
               "format": "uint32",
               "type": "integer"
             },
@@ -43176,7 +43176,7 @@ func init() {
               "format": "uint32"
             },
             "timeoutTcpInspect": {
-              "description": "Header-accumulation deadline in milliseconds on the attached L7 policy path. Zero uses 10000 ms. This is not a general transport-level TCP inspection timeout or a claim of controller export support.",
+              "description": "Deadline in milliseconds for a client to send what the listener needs before it can route a request, as two separate windows - its request headers, counted from their first byte, and on a TLS listener its TLS handshake, counted from the accept. Zero uses 10000 ms. Checked once a second on a clock of whole seconds, so a connection is cut between the deadline and 2 s after it. This is not a general transport-level TCP inspection timeout or a claim of controller export support.",
               "type": "integer",
               "format": "uint32"
             },
@@ -44758,7 +44758,7 @@ func init() {
           "format": "uint32"
         },
         "timeoutTcpInspect": {
-          "description": "Header-accumulation deadline in milliseconds on the attached L7 policy path. Zero uses 10000 ms. This is not a general transport-level TCP inspection timeout or a claim of controller export support.",
+          "description": "Deadline in milliseconds for a client to send what the listener needs before it can route a request, as two separate windows - its request headers, counted from their first byte, and on a TLS listener its TLS handshake, counted from the accept. Zero uses 10000 ms. Checked once a second on a clock of whole seconds, so a connection is cut between the deadline and 2 s after it. This is not a general transport-level TCP inspection timeout or a claim of controller export support.",
           "type": "integer",
           "format": "uint32"
         },

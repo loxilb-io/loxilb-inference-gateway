@@ -31,21 +31,27 @@ inference-gateway delta is enumerated in detail.
 
 ### Fixed
 
-- **A TLS handshake has 1 s from the accept, however the client sends it.**
-  A TLS listener allowed the handshake ten `SSL_accept` calls of up to 100 ms
-  each, and every segment the client sent used one up. A client that sent
-  its ClientHello in pieces was cut before it finished, and one that took
-  about 0.6 s to answer the server's flight was cut once the server had asked
-  it for another key share (a HelloRetryRequest): a Go client in FIPS mode
-  that offers only an ML-KEM hybrid key share, on little CPU, failed most of
-  the time. The handshake now has 1 s of wall-clock time from the accept,
-  whatever it is sent in. A handshake that does not complete is counted by
-  reason in the new `loxilb_proxy_tls_handshake_drops_total{reason}`
-  (`deadline`, `error`, `peer_closed`), and a deadline or an error is logged
-  as a `[TLS_HS]` line with the client's address, the listener and the time
-  since the accept. The handshake still runs on the listener shard, so a
-  client that sends nothing holds up the accepts of every fullproxy listener
-  for up to that 1 s. Requires the datapath at `1a53d53`.
+- **A TLS handshake no longer holds up other connections, and has the
+  listener's deadline however the client sends it.** A TLS listener ran each
+  handshake on the one thread that accepts for every fullproxy listener,
+  with ten `SSL_accept` calls of up to 100 ms each that every segment the
+  client sent used up. A client that sent its ClientHello in pieces was cut
+  before it finished. One that took about 0.6 s to answer the server's flight
+  was cut once the server had asked it for another key share (a
+  HelloRetryRequest): a Go client in FIPS mode that offers only an ML-KEM
+  hybrid key share, on little CPU, failed most of the time. And a client
+  that connected and sent nothing held up every listener's new connections
+  for 1 s. The handshake now runs on the worker that owns the connection, a
+  step each time the client's bytes arrive, and has the listener's
+  `timeoutTcpInspect` (default 10 s) from the accept, whatever it is sent in.
+  At most `LLB_TLS_HS_MAX_PENDING` (default 1024) handshakes wait at a time;
+  past that, the one that has waited longest is cut to make room. A
+  handshake that does not complete is counted by reason in the new
+  `loxilb_proxy_tls_handshake_drops_total{reason}` (`deadline`, `error`,
+  `peer_closed`, `evicted`), those waiting now in
+  `loxilb_proxy_tls_handshakes_pending`, and a deadline, an error or an
+  eviction is logged as a `[TLS_HS]` line with the client's address, the
+  listener and the time since the accept. Requires the datapath at `TBD`.
 - A client connection that the notifier refused to register, which happens
   under load, kept its socket, its TLS session and its `connectionLimit`
   unit after it was dropped. The unit counted against the rule's limit and
@@ -128,10 +134,19 @@ inference-gateway delta is enumerated in detail.
 
 ### Upgrade notes
 
+- **A TLS handshake has the listener's `timeoutTcpInspect`** (default
+  10 s, checked once a second, so a handshake is cut between the deadline
+  and 2 s after it) instead of about 1 s. A listener that sets
+  `timeoutTcpInspect` low applies it to the handshake too. Handshakes
+  waiting at once are bounded by `LLB_TLS_HS_MAX_PENDING` (default 1024,
+  over all TLS listeners); each holds up to about 140 KB of memory, so up to
+  about 140 MB at the default. `LLB_TLS_HS_SYNC=1` runs the handshake on the
+  listener shard again, for 1 s from the accept, as a way back; it is kept
+  for this release only.
 - **A frontend TLS handshake that fails is logged as `[TLS_HS]`**, at warn
-  for a deadline or an error and at debug for a client that closed, at most
-  one line per second for each reason with the number that ended the same
-  way in between. The `ssl-accept failed <OpenSSL error>` line, which was
+  for a deadline, an error or an eviction and at debug for a client that
+  closed, at most one line per second for each reason with the number that
+  ended the same way in between. The `ssl-accept failed <OpenSSL error>` line, which was
   written at error for every failure, a client that closed during its
   handshake included, is gone. A log query or alert that matched it should
   match `[TLS_HS]`, or use `loxilb_proxy_tls_handshake_drops_total`.

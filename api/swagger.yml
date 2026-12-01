@@ -10994,7 +10994,7 @@ definitions:
           timeoutTcpInspect:
             type: integer
             format: uint32
-            description: Header-accumulation deadline in milliseconds on the attached L7 policy path. Zero uses 10000 ms. This is not a general transport-level TCP inspection timeout or a claim of controller export support.
+            description: Deadline in milliseconds for a client to send what the listener needs before it can route a request, as two separate windows - its request headers, counted from their first byte, and on a TLS listener its TLS handshake, counted from the accept. Zero uses 10000 ms. Checked once a second on a clock of whole seconds, so a connection is cut between the deadline and 2 s after it. This is not a general transport-level TCP inspection timeout or a claim of controller export support.
           name:
             type: string
             description: Service name stored and returned with the rule. A colon-separated name also participates in the domain's instance-name selection; it is not the opaque rule ID.

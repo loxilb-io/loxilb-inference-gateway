@@ -3,7 +3,7 @@
   "scope": "LoadbalanceEntry fields and AI KV inventory query parameters; not a test-coverage claim",
   "sourceSha256": {
     "swagger-extras.yml": "ce71c78472c97eafcacacc097f1cd99f62ece70f78ec09a514a029dd53abac1c",
-    "swagger.yml": "270fae9999bd088648fc92edce344ee39821e8294bdd7afb12f9c7cc0f7f062b"
+    "swagger.yml": "4e5b1f169b07528122a3650af52377e8fb2514b74b2210230ad56cd8255dea6e"
   },
   "fields": [
     {
@@ -2847,7 +2847,7 @@
       "id": "swagger.yml#/definitions/LoadbalanceEntry/serviceArguments/timeoutTcpInspect",
       "required": false,
       "contract": {
-        "description": "Header-accumulation deadline in milliseconds on the attached L7 policy path. Zero uses 10000 ms. This is not a general transport-level TCP inspection timeout or a claim of controller export support.",
+        "description": "Deadline in milliseconds for a client to send what the listener needs before it can route a request, as two separate windows - its request headers, counted from their first byte, and on a TLS listener its TLS handshake, counted from the accept. Zero uses 10000 ms. Checked once a second on a clock of whole seconds, so a connection is cut between the deadline and 2 s after it. This is not a general transport-level TCP inspection timeout or a claim of controller export support.",
         "format": "uint32",
         "type": "integer"
       }
