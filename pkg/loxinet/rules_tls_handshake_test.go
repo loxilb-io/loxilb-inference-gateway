@@ -20,6 +20,7 @@ import (
 
 	prom "github.com/loxilb-io/loxilb/api/prometheus"
 	cmn "github.com/loxilb-io/loxilb/common"
+	"golang.org/x/net/http2"
 )
 
 // hsDpLog is where the datapath writes its log, the [TLS_HS] lines included.
@@ -158,54 +159,102 @@ func hsLogLine(t *testing.T, from int64, want ...string) {
 	}
 }
 
-// TestTLSHandshakeBudget: a TLS listener gives a client's handshake a
-// budget of time, 1 s from the accept, not a number of tries; when a
+// hsAddRule adds an HTTPS rule for upTestHost on port, changed by mod.
+func hsAddRule(t *testing.T, port uint16, ep cmn.LbEndPointArg, mod func(*cmn.LbServiceArg)) cmn.LbServiceArg {
+	t.Helper()
+	s := upServ(port, "/", true)
+	if mod != nil {
+		mod(&s)
+	}
+	if _, err := eppTestAddRule(s, []cmn.LbEndPointArg{ep}); err != nil {
+		t.Fatalf("add %d: %v", port, err)
+	}
+	t.Cleanup(func() { eppTestDeleteRule(s) })
+	return s
+}
+
+// hsWarm waits until the listener answers a plain handshake. Until the
+// listener is polled, a connection waits in its backlog and its first
+// segments arrive before the accept; the cases need the accept first.
+func hsWarm(t *testing.T, port uint16) {
+	t.Helper()
+	for until := time.Now().Add(5 * time.Second); ; {
+		res, _ := hsTry(t, port, &hsConn{}, []tls.CurveID{tls.X25519})
+		if res == "status 200" {
+			return
+		}
+		if time.Now().After(until) {
+			t.Fatalf("listener %d does not answer a plain handshake: %s", port, res)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func hsLogOffset() int64 {
+	if fi, err := os.Stat(hsDpLog); err == nil {
+		return fi.Size()
+	}
+	return -1
+}
+
+// hsPendingSettles waits up to d for the handshakes waiting in the datapath
+// to come back to at most want.
+func hsPendingSettles(t *testing.T, want uint64, d time.Duration) {
+	t.Helper()
+	var p uint64
+	for until := time.Now().Add(d); time.Now().Before(until); time.Sleep(50 * time.Millisecond) {
+		if p, _ = prom.TLSHandshakesPending(); p <= want {
+			return
+		}
+	}
+	t.Errorf("%d handshakes still pending after %v, want at most %d", p, d, want)
+}
+
+// hsSilent opens n connections to port that send nothing.
+func hsSilent(t *testing.T, port uint16, n int) []net.Conn {
+	t.Helper()
+	var cs []net.Conn
+	for i := 0; i < n; i++ {
+		c, err := net.DialTimeout("tcp", net.JoinHostPort(eppTestVIP, fmt.Sprint(port)), 2*time.Second)
+		if err != nil {
+			t.Fatalf("silent %d: %v", i, err)
+		}
+		t.Cleanup(func() { c.Close() })
+		cs = append(cs, c)
+	}
+	return cs
+}
+
+// TestTLSHandshakeBudget: a TLS listener's client has until the listener's
+// header-completion deadline (timeoutTcpInspect, 10 s by default) to complete
+// its TLS handshake, counted from the accept, however it sends it; when a
 // handshake does not complete, the reason is counted
 // (loxilb_proxy_tls_handshake_drops_total) and, for a deadline or an error,
 // logged as a [TLS_HS] line with the client's address.
 //
-// The handshake runs on the listener shard, which accepts nothing else
-// meanwhile, so the budget stays short; what it must not do is spend itself
-// on the number of segments a client sends. A budget of ten tries cut the
-// client that sent its ClientHello in pieces, and cut a client that answered
-// the server 0.6 s after the server's flight once the server had asked for
-// another key share (a Go client in FIPS mode on 100m of CPU, offering only
-// an ML-KEM hybrid share: the Run:ai cluster installer's pre-install hook).
+// The handshake runs on the worker that owns the connection, one step per
+// event, so a slow client holds no thread and the budget can be as long as
+// the header deadline. Run on the listener shard with a budget of ten
+// tries, it cut the client that sent its ClientHello in pieces and a client
+// that answered the server 0.6 s after the server's flight once the server
+// had asked for another key share (a Go client in FIPS mode on 100m of CPU,
+// offering only an ML-KEM hybrid share: the Run:ai cluster installer's
+// pre-install hook); with 1 s of time, a client that answers after 1.5 s.
 func TestTLSHandshakeBudget(t *testing.T) {
 	if mh.zr == nil || mh.dpEbpf == nil {
 		t.Skip("loxinet harness not initialized (run the whole package as root)")
 	}
-	const port = 28510
+	const port, shortPort = 28510, 28514
 	upTestCert(t)
 	ep, _ := upTestBackend(t, false)
-	s := upServ(port, "/", true)
-	if _, err := eppTestAddRule(s, []cmn.LbEndPointArg{ep}); err != nil {
-		t.Fatalf("add: %v", err)
-	}
-	t.Cleanup(func() { eppTestDeleteRule(s) })
+	hsAddRule(t, port, ep, nil)
+	hsAddRule(t, shortPort, ep, func(s *cmn.LbServiceArg) { s.TimeoutTcpInspect = 2000 })
+	hsWarm(t, port)
+	hsWarm(t, shortPort)
 	listener := fmt.Sprintf("listener=%s:%d", eppTestVIP, port)
-	logOffset := func() int64 {
-		if fi, err := os.Stat(hsDpLog); err == nil {
-			return fi.Size()
-		}
-		return -1
-	}
+	shortListener := fmt.Sprintf("listener=%s:%d", eppTestVIP, shortPort)
 	x25519 := []tls.CurveID{tls.X25519}
 	hybridOnly := []tls.CurveID{tls.X25519MLKEM768, tls.CurveP256}
-
-	// Until the listener is polled, a connection waits in its backlog and its
-	// first segments arrive before the accept; every case below needs the
-	// accept to come first.
-	for until := time.Now().Add(5 * time.Second); ; {
-		res, _ := hsTry(t, port, &hsConn{}, x25519)
-		if res == "status 200" {
-			break
-		}
-		if time.Now().After(until) {
-			t.Fatalf("the listener does not answer a plain handshake: %s", res)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
 
 	t.Run("ClientHello in pieces", func(t *testing.T) {
 		before := prom.TLSHandshakeDrops()
@@ -217,11 +266,11 @@ func TestTLSHandshakeBudget(t *testing.T) {
 		hsDropsMoved(t, before, [3]uint64{})
 	})
 
-	t.Run("answer at 0.8 s", func(t *testing.T) {
+	t.Run("answer at 1.5 s", func(t *testing.T) {
 		before := prom.TLSHandshakeDrops()
-		c := &hsConn{hold: 800 * time.Millisecond}
+		c := &hsConn{hold: 1500 * time.Millisecond}
 		res, _ := hsTry(t, port, c, x25519)
-		t.Logf("Finished 0.8 s after the server's flight, %d ClientHello: %s", c.hellos, res)
+		t.Logf("Finished 1.5 s after the server's flight, %d ClientHello: %s", c.hellos, res)
 		if res != "status 200" {
 			t.Fatalf("got %s, want status 200", res)
 		}
@@ -242,44 +291,42 @@ func TestTLSHandshakeBudget(t *testing.T) {
 		hsDropsMoved(t, before, [3]uint64{})
 	})
 
-	t.Run("answer at 1.5 s", func(t *testing.T) {
+	t.Run("answer at 5 s, deadline 2 s", func(t *testing.T) {
 		before := prom.TLSHandshakeDrops()
-		from := logOffset()
-		res, local := hsTry(t, port, &hsConn{hold: 1500 * time.Millisecond}, x25519)
-		t.Logf("Finished 1.5 s after the server's flight: %s", res)
+		from := hsLogOffset()
+		res, local := hsTry(t, shortPort, &hsConn{hold: 5 * time.Second}, x25519)
+		t.Logf("Finished 5 s after the server's flight on a 2 s listener: %s", res)
 		if strings.HasPrefix(res, "status") {
-			t.Fatalf("got %s; the handshake is past its budget", res)
+			t.Fatalf("got %s; the handshake is past its deadline", res)
 		}
 		hsDropsMoved(t, before, [3]uint64{1, 0, 0})
 		if from >= 0 {
-			hsLogLine(t, from, "[TLS_HS] peer="+local+" ", listener, "(deadline)")
+			hsLogLine(t, from, "[TLS_HS] peer="+local+" ", shortListener, "(deadline)")
 		}
 	})
 
-	t.Run("silent", func(t *testing.T) {
+	t.Run("silent, deadline 2 s", func(t *testing.T) {
 		before := prom.TLSHandshakeDrops()
-		c, err := net.DialTimeout("tcp", net.JoinHostPort(eppTestVIP, fmt.Sprint(port)), 2*time.Second)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer c.Close()
+		c := hsSilent(t, shortPort, 1)[0]
 		start := time.Now()
-		c.SetReadDeadline(start.Add(5 * time.Second))
-		_, err = c.Read(make([]byte, 1))
+		c.SetReadDeadline(start.Add(8 * time.Second))
+		_, err := c.Read(make([]byte, 1))
 		took := time.Since(start)
-		t.Logf("a connection that sends nothing: closed after %v (%v)", took.Round(time.Millisecond), err)
+		t.Logf("a connection that sends nothing, 2 s listener: closed after %v (%v)", took.Round(time.Millisecond), err)
 		if ne, ok := err.(net.Error); ok && ne.Timeout() {
 			t.Fatalf("still open after %v", took)
 		}
-		if took < 850*time.Millisecond || took > 1400*time.Millisecond {
-			t.Fatalf("closed after %v, want about 1 s", took)
+		// The deadline is checked once a second on a clock of whole seconds:
+		// a connection is cut after more than 2 s and before 4 s.
+		if took < 2*time.Second || took > 4500*time.Millisecond {
+			t.Fatalf("closed after %v, want between 2 and 4.5 s", took)
 		}
 		hsDropsMoved(t, before, [3]uint64{1, 0, 0})
 	})
 
 	t.Run("not TLS", func(t *testing.T) {
 		before := prom.TLSHandshakeDrops()
-		from := logOffset()
+		from := hsLogOffset()
 		c, err := net.DialTimeout("tcp", net.JoinHostPort(eppTestVIP, fmt.Sprint(port)), 2*time.Second)
 		if err != nil {
 			t.Fatal(err)
@@ -297,7 +344,7 @@ func TestTLSHandshakeBudget(t *testing.T) {
 
 	t.Run("client leaves", func(t *testing.T) {
 		before := prom.TLSHandshakeDrops()
-		from := logOffset()
+		from := hsLogOffset()
 		c, err := net.DialTimeout("tcp", net.JoinHostPort(eppTestVIP, fmt.Sprint(port)), 2*time.Second)
 		if err != nil {
 			t.Fatal(err)
@@ -312,7 +359,185 @@ func TestTLSHandshakeBudget(t *testing.T) {
 		}
 	})
 
-	if logOffset() < 0 {
+	hsPendingSettles(t, 0, 3*time.Second)
+	if hsLogOffset() < 0 {
 		t.Logf("no %s here: the [TLS_HS] lines were not checked", hsDpLog)
 	}
+}
+
+// TestTLSHandshakeAcceptNotBlocked: clients that connect to a TLS listener
+// and send nothing do not hold up anyone else's connection. Their handshakes
+// wait on their workers; the listener shard goes on accepting, for the same
+// TLS listener and for a plaintext one. With the handshake on the listener
+// shard, each silent client held every listener's accepts for up to 1 s.
+func TestTLSHandshakeAcceptNotBlocked(t *testing.T) {
+	if mh.zr == nil || mh.dpEbpf == nil {
+		t.Skip("loxinet harness not initialized (run the whole package as root)")
+	}
+	const tlsPort, plainPort = 28516, 28518
+	upTestCert(t)
+	ep, _ := upTestBackend(t, false)
+	hsAddRule(t, tlsPort, ep, nil)
+	plain := upServ(plainPort, "/", false)
+	if _, err := eppTestAddRule(plain, []cmn.LbEndPointArg{ep}); err != nil {
+		t.Fatalf("add plain: %v", err)
+	}
+	t.Cleanup(func() { eppTestDeleteRule(plain) })
+	hsWarm(t, tlsPort)
+	plainGet := func() string {
+		c, br := upDial(t, plainPort, false)
+		defer c.Close()
+		io.WriteString(c, "GET /p HTTP/1.1\r\nHost: "+upTestHost+"\r\nConnection: close\r\n\r\n")
+		resp, err := http.ReadResponse(br, nil)
+		if err != nil {
+			return "read: " + err.Error()
+		}
+		resp.Body.Close()
+		return fmt.Sprintf("status %d", resp.StatusCode)
+	}
+	for until := time.Now().Add(5 * time.Second); plainGet() != "status 200"; time.Sleep(100 * time.Millisecond) {
+		if time.Now().After(until) {
+			t.Fatal("the plaintext listener does not answer")
+		}
+	}
+	p0, _ := prom.TLSHandshakesPending()
+
+	// Each measured request is sent right after 10 new silent clients, so
+	// that every one of them is still waiting when it arrives.
+	silent := hsSilent(t, tlsPort, 10)
+	time.Sleep(50 * time.Millisecond)
+	if p, _ := prom.TLSHandshakesPending(); p < p0+10 {
+		t.Errorf("%d handshakes pending with 10 silent clients, want at least %d", p, p0+10)
+	}
+	start := time.Now()
+	res := plainGet()
+	took := time.Since(start)
+	t.Logf("a plaintext request behind 10 silent TLS clients: %s in %v", res, took.Round(time.Millisecond))
+	if res != "status 200" || took > 500*time.Millisecond {
+		t.Errorf("got %s in %v, want status 200 in under 500 ms", res, took)
+	}
+
+	silent = append(silent, hsSilent(t, tlsPort, 10)...)
+	time.Sleep(50 * time.Millisecond)
+	start = time.Now()
+	res, _ = hsTry(t, tlsPort, &hsConn{}, []tls.CurveID{tls.X25519})
+	took = time.Since(start)
+	t.Logf("a handshake behind 10 more on the same TLS listener: %s in %v", res, took.Round(time.Millisecond))
+	if res != "status 200" || took > 500*time.Millisecond {
+		t.Errorf("got %s in %v, want status 200 in under 500 ms", res, took)
+	}
+
+	for _, c := range silent {
+		c.Close()
+	}
+	hsPendingSettles(t, p0, 3*time.Second)
+}
+
+// TestTLSHandshakeCompletes: a connection whose handshake completed on its
+// worker is the same connection as before: HTTP/2 by ALPN, TLS 1.2, a large
+// body sent straight after the handshake. A rule deleted while handshakes
+// wait on its listener leaves none behind.
+func TestTLSHandshakeCompletes(t *testing.T) {
+	if mh.zr == nil || mh.dpEbpf == nil {
+		t.Skip("loxinet harness not initialized (run the whole package as root)")
+	}
+	const port = 28520
+	upTestCert(t)
+	ep := whBackend(t, "hs")
+	s := hsAddRule(t, port, ep, func(s *cmn.LbServiceArg) {
+		s.BackendProtocol = "both"
+		s.TimeoutTcpInspect = 2000
+	})
+	hsWarm(t, port)
+	tlsConf := func(max uint16, protos ...string) *tls.Config {
+		return &tls.Config{ServerName: upTestHost, InsecureSkipVerify: true, MaxVersion: max, NextProtos: protos}
+	}
+	url := fmt.Sprintf("https://%s:%d/hs", eppTestVIP, port)
+
+	t.Run("HTTP/2 by ALPN", func(t *testing.T) {
+		c := &http.Client{Timeout: 5 * time.Second, Transport: &http2.Transport{TLSClientConfig: tlsConf(0, "h2")}}
+		req, _ := http.NewRequest(http.MethodGet, url, nil)
+		req.Host = upTestHost
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatalf("h2: %v", err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != 200 || resp.ProtoMajor != 2 || !strings.Contains(string(body), `"served":"hs"`) {
+			t.Fatalf("h2: %d %s %s, want 200 over HTTP/2 from the backend", resp.StatusCode, resp.Proto, body)
+		}
+	})
+
+	t.Run("TLS 1.2", func(t *testing.T) {
+		c := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: tlsConf(tls.VersionTLS12, "http/1.1"), DisableKeepAlives: true}}
+		req, _ := http.NewRequest(http.MethodGet, url, nil)
+		req.Host = upTestHost
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatalf("TLS 1.2: %v", err)
+		}
+		io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != 200 || resp.TLS == nil || resp.TLS.Version != tls.VersionTLS12 {
+			t.Fatalf("TLS 1.2: %d, want 200 over TLS 1.2", resp.StatusCode)
+		}
+	})
+
+	t.Run("a large body right after the handshake", func(t *testing.T) {
+		raw, err := net.DialTimeout("tcp", net.JoinHostPort(eppTestVIP, fmt.Sprint(port)), 2*time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer raw.Close()
+		raw.SetDeadline(time.Now().Add(10 * time.Second))
+		tc := tls.Client(raw, tlsConf(0, "http/1.1"))
+		body := bytes.Repeat([]byte("x"), 2<<20)
+		go func() {
+			fmt.Fprintf(tc, "POST /hs HTTP/1.1\r\nHost: %s\r\nContent-Type: application/octet-stream\r\nContent-Length: %d\r\nConnection: close\r\n\r\n", upTestHost, len(body))
+			tc.Write(body)
+		}()
+		resp, err := http.ReadResponse(bufio.NewReader(tc), nil)
+		if err != nil {
+			t.Fatalf("2 MiB POST: %v", err)
+		}
+		io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != 200 {
+			t.Fatalf("2 MiB POST: %d, want 200", resp.StatusCode)
+		}
+	})
+
+	t.Run("rule deleted while handshakes wait", func(t *testing.T) {
+		p0, _ := prom.TLSHandshakesPending()
+		before := prom.TLSHandshakeDrops()
+		silent := hsSilent(t, port, 5)
+		time.Sleep(50 * time.Millisecond)
+		if _, err := eppTestDeleteRule(s); err != nil {
+			t.Fatalf("delete: %v", err)
+		}
+		// The listener stays without a rule and answers no_route: a client
+		// that completes its handshake now gets that answer.
+		var res string
+		for until := time.Now().Add(5 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+			if res, _ = hsTry(t, port, &hsConn{}, []tls.CurveID{tls.X25519}); res == "status 503" || time.Now().After(until) {
+				break
+			}
+		}
+		if res != "status 503" {
+			t.Fatalf("a handshake on the rule-less listener: %s, want status 503 (no_route)", res)
+		}
+		// The rule's 2 s deadline went with it: the waiting handshakes end at
+		// the default 10 s, counted from their accept, checked once a second.
+		for i, c := range silent {
+			c.SetReadDeadline(time.Now().Add(14 * time.Second))
+			if _, err := c.Read(make([]byte, 1)); err != nil {
+				if ne, ok := err.(net.Error); ok && ne.Timeout() {
+					t.Fatalf("silent %d still open 14 s after the delete", i)
+				}
+			}
+		}
+		hsDropsMoved(t, before, [3]uint64{5, 0, 0})
+		hsPendingSettles(t, p0, 3*time.Second)
+	})
 }

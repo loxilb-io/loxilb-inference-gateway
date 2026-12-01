@@ -201,8 +201,12 @@ typedef struct proxy_metrics_snapshot {
 
     // Frontend TLS handshakes that did not complete, by why they ended: [0] deadline, [1] error, [2] peer closed. TAIL-APPEND ONLY — same three-way lockstep.
     uint64_t tls_hs_drops[3];
+
+    // Frontend TLS handshakes waiting now, and the ones evicted at LLB_TLS_HS_MAX_PENDING. TAIL-APPEND ONLY — same three-way lockstep.
+    uint64_t tls_hs_pending;
+    uint64_t tls_hs_evicted;
 } proxy_metrics_snapshot_t;
-_Static_assert(sizeof(proxy_metrics_snapshot_t) == 6120,
+_Static_assert(sizeof(proxy_metrics_snapshot_t) == 6136,
                "proxy_metrics_snapshot_t: keep the C, Go and stub mirrors aligned");
 
 // C function from sockproxy.c
@@ -731,9 +735,15 @@ var (
 	proxyTLSHandshakeDropsTotal = datapathMetrics.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "loxilb_proxy_tls_handshake_drops_total",
-			Help: "Client connections closed on a TLS listener before their TLS handshake completed, by reason. deadline: the handshake did not complete within 1 s of the accept (the listener shard runs each handshake to its end before it accepts the next connection, so the budget is bounded); error: a TLS protocol failure (not TLS at all, no shared cipher or version, a bad certificate); peer_closed: the client closed or reset during the handshake, which TCP and TLS-hello probes do all the time. deadline and error are logged as [TLS_HS] lines with the client address.",
+			Help: "Client connections closed on a TLS listener before their TLS handshake completed, by reason. deadline: the handshake did not complete within the listener's timeoutTcpInspect (default 10 s) of the accept; error: a TLS protocol failure (not TLS at all, no shared cipher or version, a bad certificate); peer_closed: the client closed or reset during the handshake, which TCP and TLS-hello probes do all the time; evicted: cut to make room for a new client when LLB_TLS_HS_MAX_PENDING handshakes were already waiting. deadline, error and evicted are logged as [TLS_HS] lines with the client address.",
 		},
 		[]string{"reason"},
+	)
+	proxyTLSHandshakesPending = datapathMetrics.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "loxilb_proxy_tls_handshakes_pending",
+			Help: "Client connections on TLS listeners whose TLS handshake is in progress right now. Bounded by LLB_TLS_HS_MAX_PENDING: at the bound the one that has waited longest is cut (loxilb_proxy_tls_handshake_drops_total{reason=\"evicted\"}). A level near the bound is a flood of connections that do not finish their handshake.",
+		},
 	)
 
 	// The process accept valve (LLB_PD_MAX_TOTAL_INFLIGHT): what it holds,
@@ -899,10 +909,15 @@ var (
 // tls_hs_drops array (enum sp_tls_hs_end in sockproxy_tls_hs.h).
 var tlsHandshakeDropReasons = [...]string{"deadline", "error", "peer_closed"}
 
+// tlsHandshakeEvictedReason is the reason label of the handshakes evicted at
+// the pending bound, which the snapshot counts apart (tls_hs_evicted).
+const tlsHandshakeEvictedReason = "evicted"
+
 func init() {
 	for _, reason := range tlsHandshakeDropReasons {
 		proxyTLSHandshakeDropsTotal.WithLabelValues(reason)
 	}
+	proxyTLSHandshakeDropsTotal.WithLabelValues(tlsHandshakeEvictedReason)
 }
 
 // pdKvT15MissReasonLabels enumerates the canonical guard reasons used by the
@@ -1245,6 +1260,7 @@ func RunSockproxyMetrics(ctx context.Context) {
 		proxyCacheConnsQueued.Set(float64(current.cache_conns_queued))
 		proxyContextInflight.Set(float64(current.proxy_context_inflight))
 		proxyAcceptBound.Set(float64(current.proxy_accept_bound))
+		proxyTLSHandshakesPending.Set(float64(current.tls_hs_pending))
 
 		// 3. Update COUNTERS (delta from cumulative C atomics with overflow protection)
 		if current.conversation_hits >= prevSockproxyMetrics.conversation_hits {
@@ -1422,6 +1438,10 @@ func RunSockproxyMetrics(ctx context.Context) {
 				delta := current.tls_hs_drops[i] - prevSockproxyMetrics.tls_hs_drops[i]
 				proxyTLSHandshakeDropsTotal.WithLabelValues(reason).Add(float64(delta))
 			}
+		}
+		if current.tls_hs_evicted >= prevSockproxyMetrics.tls_hs_evicted {
+			delta := current.tls_hs_evicted - prevSockproxyMetrics.tls_hs_evicted
+			proxyTLSHandshakeDropsTotal.WithLabelValues(tlsHandshakeEvictedReason).Add(float64(delta))
 		}
 		if current.proxy_accept_blocked >= prevSockproxyMetrics.proxy_accept_blocked {
 			delta := current.proxy_accept_blocked - prevSockproxyMetrics.proxy_accept_blocked
@@ -1612,6 +1632,14 @@ func ClearKvServiceSeries(serviceID string) {
 func TLSHandshakeDrops() [3]uint64 {
 	m := C.proxy_get_metrics()
 	return [3]uint64{uint64(m.tls_hs_drops[0]), uint64(m.tls_hs_drops[1]), uint64(m.tls_hs_drops[2])}
+}
+
+// TLSHandshakesPending returns the datapath's count of frontend TLS
+// handshakes waiting now, and of those evicted at the pending bound so far.
+// Test-only getter, like TLSHandshakeDrops.
+func TLSHandshakesPending() (pending, evicted uint64) {
+	m := C.proxy_get_metrics()
+	return uint64(m.tls_hs_pending), uint64(m.tls_hs_evicted)
 }
 
 // KvTier15SpillValue returns the current spill-counter value for epIdx.
