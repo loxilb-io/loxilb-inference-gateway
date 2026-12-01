@@ -51,7 +51,7 @@ inference-gateway delta is enumerated in detail.
   `peer_closed`, `evicted`), those waiting now in
   `loxilb_proxy_tls_handshakes_pending`, and a deadline, an error or an
   eviction is logged as a `[TLS_HS]` line with the client's address, the
-  listener and the time since the accept. Requires the datapath at `TBD`.
+  listener and the time since the accept. Requires the datapath at `e13a19c`.
 - A client connection that the notifier refused to register, which happens
   under load, kept its socket, its TLS session and its `connectionLimit`
   unit after it was dropped. The unit counted against the rule's limit and
