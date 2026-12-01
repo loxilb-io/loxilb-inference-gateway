@@ -15,6 +15,10 @@ inference-gateway delta is enumerated in detail.
 
 ### Changed
 
+- On a listener with an L7 policy, several requests sent in one write are
+  refused with 400; a request refused while an earlier answer is still being
+  sent may cut that answer, unless the rule holds a half-closed client.
+
 - **Behaviour change.** A fullproxy rule that repeats the host, `path_prefix`
   and `model_name` of a rule already on its listener with another
   `path_match_mode` is refused with 400, naming that rule. `disabled` (or no
@@ -30,6 +34,21 @@ inference-gateway delta is enumerated in detail.
   path without a pool.
 
 ### Fixed
+
+- A request the gateway could not frame reached the backend unparsed on rules
+  other than AI-gateway and MCP rules - the framer's verdict was acted on only
+  on those rules - such a request is now refused with 400 and the connection
+  closed on every rule.
+
+- A listener's L7 policy did not apply to the second and later requests on a
+  kept connection - it was decided when the backend connection was set up -
+  every request is now decided, and the forwarded chain and the route's
+  header operations now also apply to every request.
+
+- With trusted ranges, a client outside them could put addresses of its
+  choosing in the forwarded chain the backend received - the chain was
+  extended for any peer - it is now extended only for a trusted peer and
+  replaced otherwise.
 
 - **A TLS handshake no longer holds up other connections, and has the
   listener's deadline however the client sends it.** A TLS listener ran each
