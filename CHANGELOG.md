@@ -45,12 +45,12 @@ inference-gateway delta is enumerated in detail.
   as a `[TLS_HS]` line with the client's address, the listener and the time
   since the accept. The handshake still runs on the listener shard, so a
   client that sends nothing holds up the accepts of every fullproxy listener
-  for up to that 1 s. Requires the datapath at `TBD`.
+  for up to that 1 s. Requires the datapath at `1a53d53`.
 - A client connection that the notifier refused to register, which happens
   under load, kept its socket, its TLS session and its `connectionLimit`
   unit after it was dropped. The unit counted against the rule's limit and
   in `activeConnections` for good. All three are now released. Requires the
-  datapath at `TBD`.
+  datapath at `1a53d53`.
 - After a cluster failover, strict KV-exact rules on the new master stayed
   fenced and were served without exact routing until each was deleted and
   created again (sending the same rule again is answered 409). A standby has
