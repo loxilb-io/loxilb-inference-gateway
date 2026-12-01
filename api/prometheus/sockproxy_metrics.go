@@ -198,8 +198,11 @@ typedef struct proxy_metrics_snapshot {
     uint64_t pd_prefill_inflight;
     uint64_t pd_decode_inflight;
     uint64_t pd_parked_connections;
+
+    // Frontend TLS handshakes that did not complete, by why they ended: [0] deadline, [1] error, [2] peer closed. TAIL-APPEND ONLY — same three-way lockstep.
+    uint64_t tls_hs_drops[3];
 } proxy_metrics_snapshot_t;
-_Static_assert(sizeof(proxy_metrics_snapshot_t) == 6096,
+_Static_assert(sizeof(proxy_metrics_snapshot_t) == 6120,
                "proxy_metrics_snapshot_t: keep the C, Go and stub mirrors aligned");
 
 // C function from sockproxy.c
@@ -724,6 +727,15 @@ var (
 		},
 	)
 
+	// Frontend TLS handshakes that did not complete (CounterVec by reason)
+	proxyTLSHandshakeDropsTotal = datapathMetrics.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "loxilb_proxy_tls_handshake_drops_total",
+			Help: "Client connections closed on a TLS listener before their TLS handshake completed, by reason. deadline: the handshake did not complete within 1 s of the accept (the listener shard runs each handshake to its end before it accepts the next connection, so the budget is bounded); error: a TLS protocol failure (not TLS at all, no shared cipher or version, a bad certificate); peer_closed: the client closed or reset during the handshake, which TCP and TLS-hello probes do all the time. deadline and error are logged as [TLS_HS] lines with the client address.",
+		},
+		[]string{"reason"},
+	)
+
 	// The process accept valve (LLB_PD_MAX_TOTAL_INFLIGHT): what it holds,
 	// what it held back, and its bound.
 	proxyContextInflight = datapathMetrics.NewGauge(
@@ -881,6 +893,17 @@ var (
 		},
 	)
 )
+
+// tlsHandshakeDropReasons are the reason labels of
+// loxilb_proxy_tls_handshake_drops_total, in the order of the snapshot's
+// tls_hs_drops array (enum sp_tls_hs_end in sockproxy_tls_hs.h).
+var tlsHandshakeDropReasons = [...]string{"deadline", "error", "peer_closed"}
+
+func init() {
+	for _, reason := range tlsHandshakeDropReasons {
+		proxyTLSHandshakeDropsTotal.WithLabelValues(reason)
+	}
+}
 
 // pdKvT15MissReasonLabels enumerates the canonical guard reasons used by the
 // Tier 1.5 miss-reason CounterVec. Keep aligned with the pd_kv_t15_miss_*
@@ -1394,6 +1417,12 @@ func RunSockproxyMetrics(ctx context.Context) {
 			delta := current.hdr_deadline_drops - prevSockproxyMetrics.hdr_deadline_drops
 			proxyHeaderDeadlineDropsTotal.Add(float64(delta))
 		}
+		for i, reason := range tlsHandshakeDropReasons {
+			if current.tls_hs_drops[i] >= prevSockproxyMetrics.tls_hs_drops[i] {
+				delta := current.tls_hs_drops[i] - prevSockproxyMetrics.tls_hs_drops[i]
+				proxyTLSHandshakeDropsTotal.WithLabelValues(reason).Add(float64(delta))
+			}
+		}
 		if current.proxy_accept_blocked >= prevSockproxyMetrics.proxy_accept_blocked {
 			delta := current.proxy_accept_blocked - prevSockproxyMetrics.proxy_accept_blocked
 			proxyAcceptBlockedTotal.Add(float64(delta))
@@ -1574,6 +1603,15 @@ func ClearKvEpSeries(service, epIdx string) {
 // watchdog counter) when a whole service is torn down.
 func ClearKvServiceSeries(serviceID string) {
 	kvZeroHitWatchdogTotal.DeleteLabelValues(serviceID)
+}
+
+// TLSHandshakeDrops returns the datapath's cumulative counts of frontend TLS
+// handshakes that did not complete, in tlsHandshakeDropReasons order.
+// Test-only getter: it reads the C snapshot directly instead of the exported
+// counter, so a datapath test sees the count without running the collector.
+func TLSHandshakeDrops() [3]uint64 {
+	m := C.proxy_get_metrics()
+	return [3]uint64{uint64(m.tls_hs_drops[0]), uint64(m.tls_hs_drops[1]), uint64(m.tls_hs_drops[2])}
 }
 
 // KvTier15SpillValue returns the current spill-counter value for epIdx.

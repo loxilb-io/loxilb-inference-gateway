@@ -180,8 +180,11 @@ typedef struct proxy_metrics_snapshot {
     uint64_t pd_prefill_inflight;
     uint64_t pd_decode_inflight;
     uint64_t pd_parked_connections;
+
+    /* Frontend TLS handshakes that did not complete, by why they ended: [0] deadline, [1] error, [2] peer closed. TAIL-APPEND ONLY — same three-way lockstep. */
+    uint64_t tls_hs_drops[3];
 } proxy_metrics_snapshot_t;
-_Static_assert(sizeof(proxy_metrics_snapshot_t) == 6096,
+_Static_assert(sizeof(proxy_metrics_snapshot_t) == 6120,
                "proxy_metrics_snapshot_t: keep the C, Go and stub mirrors aligned");
 
 __attribute__((weak))
