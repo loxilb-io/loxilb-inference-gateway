@@ -31,6 +31,26 @@ inference-gateway delta is enumerated in detail.
 
 ### Fixed
 
+- **A TLS handshake has 1 s from the accept, however the client sends it.**
+  A TLS listener allowed the handshake ten `SSL_accept` calls of up to 100 ms
+  each, and every segment the client sent used one up. A client that sent
+  its ClientHello in pieces was cut before it finished, and one that took
+  about 0.6 s to answer the server's flight was cut once the server had asked
+  it for another key share (a HelloRetryRequest): a Go client in FIPS mode
+  that offers only an ML-KEM hybrid key share, on little CPU, failed most of
+  the time. The handshake now has 1 s of wall-clock time from the accept,
+  whatever it is sent in. A handshake that does not complete is counted by
+  reason in the new `loxilb_proxy_tls_handshake_drops_total{reason}`
+  (`deadline`, `error`, `peer_closed`), and a deadline or an error is logged
+  as a `[TLS_HS]` line with the client's address, the listener and the time
+  since the accept. The handshake still runs on the listener shard, so a
+  client that sends nothing holds up the accepts of every fullproxy listener
+  for up to that 1 s. Requires the datapath at `1a53d53`.
+- A client connection that the notifier refused to register, which happens
+  under load, kept its socket, its TLS session and its `connectionLimit`
+  unit after it was dropped. The unit counted against the rule's limit and
+  in `activeConnections` for good. All three are now released. Requires the
+  datapath at `1a53d53`.
 - After a cluster failover, strict KV-exact rules on the new master stayed
   fenced and were served without exact routing until each was deleted and
   created again (sending the same rule again is answered 409). A standby has
@@ -108,6 +128,13 @@ inference-gateway delta is enumerated in detail.
 
 ### Upgrade notes
 
+- **A frontend TLS handshake that fails is logged as `[TLS_HS]`**, at warn
+  for a deadline or an error and at debug for a client that closed, at most
+  one line per second for each reason with the number that ended the same
+  way in between. The `ssl-accept failed <OpenSSL error>` line, which was
+  written at error for every failure, a client that closed during its
+  handshake included, is gone. A log query or alert that matched it should
+  match `[TLS_HS]`, or use `loxilb_proxy_tls_handshake_drops_total`.
 - **Rules that differ only in `path_match_mode` are kept by a restore.** A
   snapshot or `lbconfig.txt` from an earlier build that holds such a pair is
   restored whole, with an error logged that names both rules; the pair

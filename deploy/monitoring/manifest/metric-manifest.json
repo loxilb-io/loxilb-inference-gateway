@@ -1,18 +1,18 @@
 {
  "schema_version": 1,
  "provenance": {
-  "generated_at": "2026-11-30T07:35:22+00:00",
-  "source_revision": "e6e63550e0e8d23a486cb352c5681fbcb48afa3a"
+  "generated_at": "2026-12-01T05:35:07+00:00",
+  "source_revision": "e7c440274899e753147400846e4ecb63458c48e0"
  },
  "contract": {
-  "total": 360,
+  "total": 361,
   "owners": {
-   "loxilb": 337,
+   "loxilb": 338,
    "loxilb-ai-controller": 19,
    "loxilb-kv-agent": 4
   },
   "classes": {
-   "default": 304,
+   "default": 305,
    "dpu-doca": 24,
    "aictrl-bridge": 8,
    "kv-agent-health": 1,
@@ -21,11 +21,11 @@
   }
  },
  "coverage": {
-  "default_families": 304,
+  "default_families": 305,
   "default_referenced": 184,
   "default_waived": 25,
-  "default_unreferenced": 95,
-  "writer_classified": 304,
+  "default_unreferenced": 96,
+  "writer_classified": 305,
   "writer_unclassified": 0,
   "writer_unverified": 80
  },
@@ -1583,7 +1583,7 @@
    "privacy": "none",
    "consumers": [],
    "waiver": "Info metric (constant 1) for PromQL joins and legend enrichment of engine identity; standalone display would duplicate configuration.",
-   "source": "api/prometheus/sockproxy_metrics.go:485",
+   "source": "api/prometheus/sockproxy_metrics.go:488",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -1593,7 +1593,7 @@
      "symbol": "SetAiEngineInfo",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1525,
+     "def_line": 1554,
      "writes": "aiEngineInfo"
     },
     {
@@ -2514,7 +2514,7 @@
     "loxilb-alerts.yml"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:1851",
+   "source": "api/prometheus/sockproxy_metrics.go:1889",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -2524,7 +2524,7 @@
      "symbol": "IncKvAttestEcho",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1917,
+     "def_line": 1955,
      "writes": "kvAttestEchoTotal"
     },
     {
@@ -2627,7 +2627,7 @@
     "loxilb-alerts.yml"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:1843",
+   "source": "api/prometheus/sockproxy_metrics.go:1881",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -2637,7 +2637,7 @@
      "symbol": "IncKvAttestProbeFail",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1912,
+     "def_line": 1950,
      "writes": "kvAttestProbeFailTotal"
     },
     {
@@ -2741,7 +2741,7 @@
     "loxilb-alerts.yml"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:1824",
+   "source": "api/prometheus/sockproxy_metrics.go:1862",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -2751,7 +2751,7 @@
      "symbol": "SetKvAttestState",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1887,
+     "def_line": 1925,
      "writes": "kvAttestState",
      "note": "publishes the ladder position; the empty state at :1576 is the teardown clear, not a value"
     },
@@ -2864,7 +2864,7 @@
     "loxilb-alerts.yml"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:1835",
+   "source": "api/prometheus/sockproxy_metrics.go:1873",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -2874,7 +2874,7 @@
      "symbol": "SetKvAttestEnforcementFault",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1903,
+     "def_line": 1941,
      "writes": "kvAttestEnforcementFault"
     },
     {
@@ -2986,7 +2986,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:1863",
+   "source": "api/prometheus/sockproxy_metrics.go:1901",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -2996,7 +2996,7 @@
      "symbol": "IncKvTrtllmDrainOwnershipFault",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1923,
+     "def_line": 1961,
      "writes": "kvTrtllmDrainOwnFaultTotal"
     },
     {
@@ -3078,7 +3078,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:1871",
+   "source": "api/prometheus/sockproxy_metrics.go:1909",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -3088,7 +3088,7 @@
      "symbol": "IncKvTrtllmDrainOwnershipHeal",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1928,
+     "def_line": 1966,
      "writes": "kvTrtllmDrainOwnHealTotal"
     },
     {
@@ -3172,7 +3172,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:497",
+   "source": "api/prometheus/sockproxy_metrics.go:500",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -3182,7 +3182,7 @@
      "symbol": "IncLlamacppProbeWarning",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1531,
+     "def_line": 1560,
      "writes": "llamacppProbeWarnTotal"
     },
     {
@@ -3848,7 +3848,7 @@
    "privacy": "none",
    "consumers": [],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:861",
+   "source": "api/prometheus/sockproxy_metrics.go:873",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -3858,7 +3858,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdTerminatorSynthesizedTotal",
      "note": "delta of the C snapshot's pd_terminator_synthesized, which the sweep in loxilb-ebpf common/sockproxy_health.c increments once per terminator it writes"
     },
@@ -4049,7 +4049,7 @@
    "privacy": "none",
    "consumers": [],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:869",
+   "source": "api/prometheus/sockproxy_metrics.go:881",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -4059,7 +4059,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "reapFallbackTotal",
      "note": "delta of the C snapshot's reap_fallback, which pd_reap_respond in loxilb-ebpf common/sockproxy_health.c increments on its health-thread fallback"
     },
@@ -4263,7 +4263,7 @@
    "privacy": "none",
    "consumers": [],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:877",
+   "source": "api/prometheus/sockproxy_metrics.go:889",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -4273,7 +4273,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "routeHostMissingTotal",
      "note": "delta of the C snapshot's route_host_missing, which proxy_setup_ep__ in loxilb-ebpf common/sockproxy_ep.c increments on a model-routed listener only"
     },
@@ -8752,7 +8752,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:624",
+   "source": "api/prometheus/sockproxy_metrics.go:627",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -8762,7 +8762,7 @@
      "symbol": "IncKvInventoryCapHit",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1769,
+     "def_line": 1807,
      "writes": "kvInvCapEvictionsTotal"
     },
     {
@@ -8833,7 +8833,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:582",
+   "source": "api/prometheus/sockproxy_metrics.go:585",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -8843,7 +8843,7 @@
      "symbol": "SetKvInventoryFresh",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1741,
+     "def_line": 1779,
      "writes": "kvInventoryFresh"
     },
     {
@@ -8915,7 +8915,7 @@
     "loxilb-recording.yml"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:541",
+   "source": "api/prometheus/sockproxy_metrics.go:544",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -8925,7 +8925,7 @@
      "symbol": "SetKvSubscriberConnected",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1726,
+     "def_line": 1764,
      "writes": "kvSubscriberConnected"
     },
     {
@@ -8996,7 +8996,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:567",
+   "source": "api/prometheus/sockproxy_metrics.go:570",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -9006,7 +9006,7 @@
      "symbol": "SetKvSubscriberLastEvent",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1733,
+     "def_line": 1771,
      "writes": "kvSubscriberLastEventTs"
     },
     {
@@ -9076,7 +9076,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:552",
+   "source": "api/prometheus/sockproxy_metrics.go:555",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -9086,7 +9086,7 @@
      "symbol": "IncKvSubscriberReconnect",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1747,
+     "def_line": 1785,
      "writes": "kvSubscriberReconnectTotal"
     },
     {
@@ -9164,7 +9164,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:593",
+   "source": "api/prometheus/sockproxy_metrics.go:596",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -9174,7 +9174,7 @@
      "symbol": "IncKvSubscriberRecvError",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1753,
+     "def_line": 1791,
      "writes": "kvSubscriberRecvErrorTotal"
     },
     {
@@ -9245,7 +9245,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:609",
+   "source": "api/prometheus/sockproxy_metrics.go:612",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -9255,7 +9255,7 @@
      "symbol": "IncKvSubscriberWireReject",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1760,
+     "def_line": 1798,
      "writes": "kvSubscriberWireRejectTotal"
     },
     {
@@ -9747,7 +9747,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:805",
+   "source": "api/prometheus/sockproxy_metrics.go:817",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -9757,7 +9757,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "lbSelectFailureShutdownTotal"
     },
     {
@@ -10476,7 +10476,7 @@
    "privacy": "none",
    "consumers": [],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:712",
+   "source": "api/prometheus/sockproxy_metrics.go:715",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -10486,7 +10486,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdAdmissionOverflowShedTotal",
      "note": "family added by the D-8 fix: the C counter pd_admission_overflow_shed_total (sockproxy_pd.c, overflow valve of the bounded-admission layer) existed and incremented before the fix but was read by NOTHING -- pd_admission_stats_get had no case for it, so it never reached the snapshot, the Go registry, or /metrics. With queueing enabled (LLB_PD_QUEUE_DEPTH_PER_EP > 0) the plain shed branch is unreachable and this valve is the ONLY shed that can fire, so before the fix every overload drop on a queueing deployment was invisible"
     },
@@ -10549,7 +10549,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:700",
+   "source": "api/prometheus/sockproxy_metrics.go:703",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -10559,7 +10559,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdAdmissionQueuedTotal"
     },
     {
@@ -10621,7 +10621,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:692",
+   "source": "api/prometheus/sockproxy_metrics.go:695",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -10631,7 +10631,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdAdmissionShedTotal"
     },
     {
@@ -10693,7 +10693,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:427",
+   "source": "api/prometheus/sockproxy_metrics.go:430",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -10703,7 +10703,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdCbFlipsTotal"
     },
     {
@@ -10765,7 +10765,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:749",
+   "source": "api/prometheus/sockproxy_metrics.go:761",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -10775,7 +10775,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdCbProactiveHealTotal"
     },
     {
@@ -10837,7 +10837,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:781",
+   "source": "api/prometheus/sockproxy_metrics.go:793",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -10847,7 +10847,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdConnectFailoverTotal"
     },
     {
@@ -10910,7 +10910,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:797",
+   "source": "api/prometheus/sockproxy_metrics.go:809",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -10920,7 +10920,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdConnectRetrySameEpOkTotal",
      "note": "the success half of the same-endpoint retry pair; retry_total minus this is the failed-retry residual. The gate (sockproxy_ep.c:1053-1070) has three terms and NONE of them reads an engine: ep_cfd < 0 (the initial connect failed), rt_budget > 0 (pd_connect_retry_budget() -- 1 for P/D disagg or KV-exact, 0 for plain LB, a per-rule CONFIG property) and the retry's own connect() >= 0. It is not on the pd_sg_ path at all. The reason it outlived every other pd_* family is narrower than 'hard to reach': no arm had ever produced a connect that FAILS and then SUCCEEDS on the same endpoint, because the retry is in-process and immediate, so the fault has to be count-based at the TCP handshake rather than time-based."
     },
@@ -10984,7 +10984,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:791",
+   "source": "api/prometheus/sockproxy_metrics.go:803",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -10994,7 +10994,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdConnectRetrySameEpTotal"
     },
     {
@@ -11233,7 +11233,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:765",
+   "source": "api/prometheus/sockproxy_metrics.go:777",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -11243,7 +11243,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdDecodeEpDiedTotal"
     },
     {
@@ -11344,7 +11344,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:773",
+   "source": "api/prometheus/sockproxy_metrics.go:785",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -11354,7 +11354,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdDecodeZeroByteEofTotal"
     },
     {
@@ -11418,7 +11418,7 @@
    "privacy": "none",
    "consumers": [],
    "waiver": "Info metric (constant 1) mapping ep_idx to endpoint IP for PromQL joins; standalone display would duplicate configuration.",
-   "source": "api/prometheus/sockproxy_metrics.go:473",
+   "source": "api/prometheus/sockproxy_metrics.go:476",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -11428,7 +11428,7 @@
      "symbol": "SetKvEpInfo",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1519,
+     "def_line": 1548,
      "writes": "pdEpInfo",
      "note": "ClearKvEpInfo (:1215) deletes the child on teardown, so a departed endpoint leaves no stale identity series"
     },
@@ -11478,7 +11478,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:435",
+   "source": "api/prometheus/sockproxy_metrics.go:438",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -11488,7 +11488,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdFallbackToNormalTotal"
     },
     {
@@ -11553,7 +11553,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:445",
+   "source": "api/prometheus/sockproxy_metrics.go:448",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -11563,7 +11563,7 @@
      "symbol": "SetKvBlocksGauge",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1489,
+     "def_line": 1518,
      "writes": "pdKvBlocks"
     },
     {
@@ -11642,7 +11642,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:655",
+   "source": "api/prometheus/sockproxy_metrics.go:658",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -11652,7 +11652,7 @@
      "symbol": "IncKvTier15ColdSeedCounter",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1511,
+     "def_line": 1540,
      "writes": "kvTier15ColdSeedsTotal"
     },
     {
@@ -11688,7 +11688,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:525",
+   "source": "api/prometheus/sockproxy_metrics.go:528",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -11698,7 +11698,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdKvT15FallthroughTotal",
      "note": "the Tier-1.5 identity partner of pd_kv_tier15_hits_total: a KV-exact lookup that found no usable winner and fell through"
     },
@@ -11763,7 +11763,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:457",
+   "source": "api/prometheus/sockproxy_metrics.go:460",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -11773,7 +11773,7 @@
      "symbol": "IncKvTier15HitCounter",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1495,
+     "def_line": 1524,
      "writes": "pdKvTier15HitsTotal"
     },
     {
@@ -11805,7 +11805,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:514",
+   "source": "api/prometheus/sockproxy_metrics.go:517",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -11815,7 +11815,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdKvT15MissReasonTotal",
      "note": "the per-reason counts are lifted out of the C snapshot at :1072; package init at :760 pre-creates every reason child first, so the series exist at 0 before any increment"
     },
@@ -11880,7 +11880,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:640",
+   "source": "api/prometheus/sockproxy_metrics.go:643",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -11890,7 +11890,7 @@
      "symbol": "IncKvTier15SpillCounter",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1503,
+     "def_line": 1532,
      "writes": "kvTier15SpillsTotal"
     },
     {
@@ -11923,7 +11923,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:672",
+   "source": "api/prometheus/sockproxy_metrics.go:675",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -11933,7 +11933,7 @@
      "symbol": "IncKvZeroHitWatchdog",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1797,
+     "def_line": 1835,
      "writes": "kvZeroHitWatchdogTotal"
     },
     {
@@ -12025,7 +12025,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:757",
+   "source": "api/prometheus/sockproxy_metrics.go:769",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -12035,7 +12035,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdPrefillEpDiedTotal"
     },
     {
@@ -12136,7 +12136,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:411",
+   "source": "api/prometheus/sockproxy_metrics.go:414",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -12146,7 +12146,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdSessionsActive"
     },
     {
@@ -12208,7 +12208,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:821",
+   "source": "api/prometheus/sockproxy_metrics.go:833",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -12218,7 +12218,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdSgDecodeCloseDrainTotal",
      "note": "SGLang-specific in the sense that the C counter only moves on a rule whose kvEngineType is sglang with pd_disagg_mode -- per-rule API fields, NOT a property of the deployment. Proven driven on a CPU mock with no SGLang engine present; on any other dialect this stays 0 while still being exported. The single increment statement is sockproxy_pd_sglang.c:111, reached from THREE callers of pd_sg_close_drain(): sockproxy_http.c:4949 and :4996 pass count_close=1 and are both proven driven; sockproxy_http.c:4408 (pd_cleanup) passes 0 and is the arm's control."
     },
@@ -12281,7 +12281,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:845",
+   "source": "api/prometheus/sockproxy_metrics.go:857",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -12291,7 +12291,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdSgOversizeRejectTotal",
      "note": "SGLang-specific: the C counter only moves for an SGLang P/D deployment, so on any other engine this stays 0 while still being exported"
     },
@@ -12354,7 +12354,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:813",
+   "source": "api/prometheus/sockproxy_metrics.go:825",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -12364,7 +12364,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdSgPrefillAbortDecodeTotal",
      "note": "SGLang-specific in the sense that the C counter only moves on a rule whose kvEngineType is sglang with pd_disagg_mode -- per-rule API fields, NOT a property of the deployment. Proven driven on a CPU mock with no SGLang engine present. TWO increment statements, both proven: sockproxy_pd_sglang.c:144 inside pd_sg_abort_pair(), itself reached by three callers that each name themselves in the log line (:350 'prefill error status', sockproxy_http.c:4881 'drain leg death', :956 'pair retry failed'); and sockproxy_health.c:711, the reaper's rendezvous wedge, whose increment sits inside if(pd_sg_active) and whose else logs 'P/D decode first-byte timeout' without counting."
     },
@@ -12427,7 +12427,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:837",
+   "source": "api/prometheus/sockproxy_metrics.go:849",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -12437,7 +12437,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdSgPrefillRejectRelayTotal",
      "note": "SGLang-specific in the sense that the C counter only moves on a rule whose kvEngineType is sglang -- a per-rule API field, NOT a property of the deployment. Proven driven on a CPU mock with no SGLang engine present; on any other dialect this stays 0 while still being exported."
     },
@@ -12500,7 +12500,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:829",
+   "source": "api/prometheus/sockproxy_metrics.go:841",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -12510,7 +12510,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdSgRoomRetryTotal",
      "note": "SGLang-specific in the sense that the C counter only moves on a rule whose kvEngineType is sglang -- a per-rule API field, NOT a property of the deployment. Proven driven on a CPU mock with no SGLang engine present; on any other dialect this stays 0 while still being exported."
     },
@@ -12573,7 +12573,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:419",
+   "source": "api/prometheus/sockproxy_metrics.go:422",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -12583,7 +12583,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdTrieNodes",
      "note": "size of the Tier-1 prefix trie; 0 means the trie is empty, which is a real state and not an absent feature"
     },
@@ -12646,7 +12646,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:853",
+   "source": "api/prometheus/sockproxy_metrics.go:865",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -12656,7 +12656,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "pdTrtCtxEarlyExitTotal",
      "note": "single C writer, pd_trt_early_exit_relay in the TRT-LLM dialect module, reached from the sequential prefill-then-decode handler once the buffered context response is parsed. The earlier note on this row read 'SGLang-specific: the C counter only moves for an SGLang P/D deployment' \u2014 that was a copy of the pd_sg_* note onto a pd_trt_* row and was wrong twice over: this family is not on the SGLang path at all, and its gate reads no engine internals of any dialect. Driven runtime evidence below."
     },
@@ -13464,7 +13464,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:735",
+   "source": "api/prometheus/sockproxy_metrics.go:747",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -13474,7 +13474,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyAcceptBlockedTotal"
     },
     {
@@ -13537,7 +13537,7 @@
     "loxilb-alerts.yml"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:741",
+   "source": "api/prometheus/sockproxy_metrics.go:753",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -13547,7 +13547,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyAcceptBound"
     },
     {
@@ -13610,7 +13610,7 @@
     "loxilb-overview.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:295",
+   "source": "api/prometheus/sockproxy_metrics.go:298",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -13620,7 +13620,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyActiveConnections"
     },
     {
@@ -13682,7 +13682,7 @@
     "loxilb-l7.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:303",
+   "source": "api/prometheus/sockproxy_metrics.go:306",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -13692,7 +13692,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyActiveSslConnections"
     },
     {
@@ -13754,7 +13754,7 @@
     "loxilb-l7.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:233",
+   "source": "api/prometheus/sockproxy_metrics.go:236",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -13764,7 +13764,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyCacheBackpressureRatio",
      "note": "computed as cache_backpressure_active / active_connections, and 0 when there are no connections rather than NaN"
     },
@@ -13827,7 +13827,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:271",
+   "source": "api/prometheus/sockproxy_metrics.go:274",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -13837,7 +13837,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyCacheBytes"
     },
     {
@@ -13899,7 +13899,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:277",
+   "source": "api/prometheus/sockproxy_metrics.go:280",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -13909,7 +13909,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyCacheBytesMaxConn"
     },
     {
@@ -13971,7 +13971,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:283",
+   "source": "api/prometheus/sockproxy_metrics.go:286",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -13981,7 +13981,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyCacheConnsQueued"
     },
     {
@@ -14043,7 +14043,7 @@
     "loxilb-l7.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:343",
+   "source": "api/prometheus/sockproxy_metrics.go:346",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -14053,7 +14053,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyCacheDrainPartialTotal"
     },
     {
@@ -14115,7 +14115,7 @@
     "loxilb-l7.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:259",
+   "source": "api/prometheus/sockproxy_metrics.go:262",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -14125,7 +14125,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyCacheHighWaterEventsTotal"
     },
     {
@@ -14187,7 +14187,7 @@
     "loxilb-l7.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:319",
+   "source": "api/prometheus/sockproxy_metrics.go:322",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -14197,7 +14197,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyChunkedResponsesTotal"
     },
     {
@@ -14299,7 +14299,7 @@
     "loxilb-alerts.yml"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:729",
+   "source": "api/prometheus/sockproxy_metrics.go:741",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -14309,7 +14309,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyContextInflight"
     },
     {
@@ -14371,7 +14371,7 @@
     "loxilb-l7.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:245",
+   "source": "api/prometheus/sockproxy_metrics.go:248",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -14381,7 +14381,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyConversationHitsTotal",
      "note": "counter advanced by the per-period delta of the C-side cumulative value, so a datapath restart cannot replay history as one burst"
     },
@@ -14444,7 +14444,7 @@
     "loxilb-l7.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:251",
+   "source": "api/prometheus/sockproxy_metrics.go:254",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -14454,7 +14454,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyConversationMissesTotal"
     },
     {
@@ -14516,7 +14516,7 @@
     "loxilb-l7.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:311",
+   "source": "api/prometheus/sockproxy_metrics.go:314",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -14526,7 +14526,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyConversationSessions"
     },
     {
@@ -14588,7 +14588,7 @@
     "loxilb-l7.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:359",
+   "source": "api/prometheus/sockproxy_metrics.go:362",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -14598,7 +14598,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyConversationTtlExpiredTotal"
     },
     {
@@ -14660,7 +14660,7 @@
     "loxilb-l7.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:351",
+   "source": "api/prometheus/sockproxy_metrics.go:354",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -14670,7 +14670,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyGracefulCloseTotal"
     },
     {
@@ -15404,7 +15404,7 @@
    "privacy": "none",
    "consumers": [],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:720",
+   "source": "api/prometheus/sockproxy_metrics.go:723",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "verified-runtime",
@@ -15414,7 +15414,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyHeaderDeadlineDropsTotal"
     },
     {
@@ -15476,7 +15476,7 @@
     "loxilb-l7.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:331",
+   "source": "api/prometheus/sockproxy_metrics.go:334",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -15486,7 +15486,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyHttp2SessionsTotal"
     },
     {
@@ -15553,7 +15553,7 @@
     "loxilb-recording.yml"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:379",
+   "source": "api/prometheus/sockproxy_metrics.go:382",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -15563,7 +15563,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyHttpResponsesByStatus",
      "note": "one child per status class at :989, with the delta applied at :993"
     },
@@ -15627,7 +15627,7 @@
     "loxilb-overview.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:371",
+   "source": "api/prometheus/sockproxy_metrics.go:374",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -15637,7 +15637,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyHttpResponsesTotal"
     },
     {
@@ -15700,7 +15700,7 @@
     "loxilb-l7.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:1010",
+   "source": "api/prometheus/sockproxy_metrics.go:1033",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
@@ -15710,7 +15710,7 @@
      "symbol": "Collect",
      "kind": "method",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1027,
+     "def_line": 1050,
      "writes": "ttfbDesc",
      "receiver": "ttfbCollector",
      "note": "emits a ConstHistogram built from the C-side cumulative buckets rather than observing into a Go histogram, so the exporter cannot double-count what the datapath already counted"
@@ -15719,8 +15719,8 @@
      "symbol": "init",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1041,
-     "call_line": 1042,
+     "def_line": 1064,
+     "call_line": 1065,
      "calls": "ttfbCollector",
      "entry_point": "registry-collector",
      "note": "registered once with the default registry, the same one the promauto families in this file use"
@@ -15901,7 +15901,7 @@
     "loxilb-ai.json"
    ],
    "waiver": "",
-   "source": "api/prometheus/sockproxy_metrics.go:399",
+   "source": "api/prometheus/sockproxy_metrics.go:402",
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
@@ -15911,7 +15911,7 @@
      "symbol": "RunSockproxyMetrics",
      "kind": "func",
      "file": "api/prometheus/sockproxy_metrics.go",
-     "def_line": 1207,
+     "def_line": 1230,
      "writes": "proxyPdKvParamsOverflowTotal"
     },
     {
@@ -16607,6 +16607,79 @@
     }
    ],
    "verification_evidence": "source verification 2026-10-11: api/prometheus/stream_abandon_metrics.go Collect emits this family from streamAbandonStore on every scrape, every series present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (streamAbandonFromC). stream_abandon_metrics_test.go drives the merge and the collector. A stalled-client drill on a GPU bed read /metrics around one aborted stream on 2026-10-11 (reason stall_abort +1, the window gauge at its configured 20) and around one client that left (client_gone +1); that run is not recorded as this family's runtime qualification here."
+  },
+  {
+   "name": "loxilb_proxy_tls_handshake_drops_total",
+   "owner": "loxilb",
+   "class": "default",
+   "packaged": true,
+   "type": "counter",
+   "definition_mechanism": "promauto",
+   "labels": [
+    "reason"
+   ],
+   "activation": "DP+P",
+   "priority": "diagnostic",
+   "privacy": "none",
+   "consumers": [],
+   "waiver": "",
+   "source": "api/prometheus/sockproxy_metrics.go:731",
+   "release_scope": "release",
+   "runtime_scope": "gateway-default",
+   "implementation_status": "conditional-with-proven-writer",
+   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1). The reason children (deadline, error, peer_closed) are pre-created at package init, so the series exist at 0 from the first scrape; a child moves only on a TLS listener whose client did not complete its handshake.",
+   "writer_sources": [
+    {
+     "symbol": "RunSockproxyMetrics",
+     "kind": "func",
+     "file": "api/prometheus/sockproxy_metrics.go",
+     "def_line": 1230,
+     "writes": "proxyTLSHandshakeDropsTotal",
+     "note": "the per-reason counts are lifted out of the C snapshot's tls_hs_drops array at :1423; package init at :904 pre-creates every reason child first"
+    },
+    {
+     "symbol": "Init",
+     "kind": "func",
+     "file": "api/prometheus/prometheus.go",
+     "def_line": 795,
+     "call_line": 841,
+     "calls": "RunSockproxyMetrics",
+     "note": "Owned worker generation; Init passes this worker to startMetricWorkers. System/listen workers always run; native workers require datapathAvailable."
+    },
+    {
+     "symbol": "PrometheusInit",
+     "kind": "method",
+     "receiver": "loxiNetH",
+     "file": "pkg/loxinet/loxinet.go",
+     "def_line": 178,
+     "call_line": 179,
+     "calls": "prometheusInitFn",
+     "via": {
+      "var": "prometheusInitFn",
+      "file": "pkg/loxinet/loxinet.go",
+      "line": 175
+     }
+    },
+    {
+     "symbol": "loxiNetInit",
+     "kind": "func",
+     "file": "pkg/loxinet/loxinet.go",
+     "def_line": 381,
+     "call_line": 859,
+     "calls": "PrometheusInit",
+     "note": "guarded by opts.Opts.Prometheus"
+    },
+    {
+     "symbol": "Main",
+     "kind": "func",
+     "file": "pkg/loxinet/loxinet.go",
+     "def_line": 1426,
+     "call_line": 1427,
+     "calls": "loxiNetInit",
+     "entry_point": "main"
+    }
+   ],
+   "verification_evidence": "source verification 2026-12-01: api/prometheus/sockproxy_metrics.go:1423 adds the delta of each tls_hs_drops entry of the C proxy_get_metrics() snapshot to its reason child; the C side increments global_stats.tls_hs_drops[end] in proxy_tls_hs_drop (loxilb-ebpf common/sockproxy_http.c), called from handle_new_connection for every frontend handshake that did not complete. pkg/loxinet TestTLSHandshakeBudget drives deadline, error and peer_closed on a live datapath and reads the C counts through prometheus.TLSHandshakeDrops; it does not read the exported family. Not yet observed on a bed."
   },
   {
    "name": "loxilb_requests_total",

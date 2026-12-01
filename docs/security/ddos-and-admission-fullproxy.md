@@ -97,6 +97,39 @@ byte, whether it keeps trickling bytes or goes silent; the drop is counted in
 it is keyed on the request's headers being complete, not on the `Host` header having been
 seen, so sending `Host:` first does not disarm it. It never bounds a body upload.
 
+## TLS handshake (TLS listeners)
+
+A client on a TLS listener has 1 s from the accept to complete its TLS handshake; one that
+has not is closed. The 1 s is wall-clock time: it does not depend on how many segments the
+client sends the handshake in, or on whether the listener had to ask the client for another
+key share (a HelloRetryRequest, which costs one more round trip). It is not configurable.
+The handshake runs on the listener shard, the one thread that accepts for every fullproxy
+listener of the process, so while a handshake waits, no listener accepts: a client that
+connects and sends nothing holds up new connections on every listener for up to that 1 s.
+Connections already accepted are not affected.
+
+A handshake that does not complete is counted in `loxilb_proxy_tls_handshake_drops_total`
+by `reason`:
+
+| reason | the handshake |
+|---|---|
+| `deadline` | did not complete within the 1 s |
+| `error` | failed in TLS: bytes that are not TLS, no common version or cipher, a client certificate the listener refuses |
+| `peer_closed` | was ended by the client, with a close or a reset; TCP and TLS-hello health probes end this way |
+
+A `deadline` or an `error` is also written to the datapath log at warn, a `peer_closed` at
+debug, as at most one line per second for each reason:
+
+```
+[TLS_HS] peer=10.0.0.7:51544 listener=10.0.0.1:443 dropped after 1001 ms (deadline), 0 more since the last line
+[TLS_HS] peer=10.0.0.8:40112 listener=10.0.0.1:443 dropped after 1 ms (error: error:0A00009C:SSL routines::http request), 3 more since the last line
+```
+
+`peer` is the client's address as accepted, `dropped after` the time since the accept, and
+`more since the last line` the handshakes that ended the same way without a line of their
+own. A client that keeps hitting `deadline` is too slow for the 1 s, typically one with
+little CPU or far away.
+
 ## inactiveTimeOut (idle reap)
 
 A fullproxy rule's `inactiveTimeOut` (seconds) reaps a client connection that has been
