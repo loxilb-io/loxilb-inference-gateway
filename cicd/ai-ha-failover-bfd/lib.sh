@@ -32,6 +32,11 @@ MODEL_JWT=llama-70b   # the realm's role is model:llama-70b
 MODEL_FC=ha-fo-fc
 MODEL_AFF=ha-fo-aff
 MODEL_WIT=ha-fo-wit
+PORT_KV=2025          # strict KV-exact (SGLang attestation simulators, P/D)
+MODEL_KV=Qwen/Qwen3-0.6B
+KV_PROFILE=qwen3-06b-completions-v1
+KV_PREFILL=hfe2       # simulators: prefill on hfe2, decode on hfe3 (HTTP 80, ZMQ 5557)
+KV_DECODE=hfe3
 
 node_cip() { [ "$1" = llb1 ] && echo 10.10.10.11 || echo 10.10.10.12; }
 node_bip() { [ "$1" = llb1 ] && echo 31.31.31.11 || echo 31.31.31.12; }

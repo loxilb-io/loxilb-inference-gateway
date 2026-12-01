@@ -19,7 +19,7 @@ fi
 # Monitors and backends are host processes inside a netns: match this
 # scenario's own command lines.
 for d in /proc/[0-9]*/cmdline; do
-  if tr "\0" " " < "$d" 2>/dev/null | grep -q "hdr_echo.py ha-fo-\|hafo_backend.py ha-fo-\|ai-ha-failover-bfd/hafo_tools.py\|tcpdump -i docker0 -nn -tt -l udp port 3784"; then
+  if tr "\0" " " < "$d" 2>/dev/null | grep -q "hdr_echo.py ha-fo-\|hafo_backend.py ha-fo-\|kv_hash/sglang_attest_sim.py --tokenizer\|ai-ha-failover-bfd/hafo_tools.py\|tcpdump -i docker0 -nn -tt -l udp port 3784"; then
     p="${d#/proc/}"; p="${p%/cmdline}"
     sudo kill -9 "$p" 2>/dev/null
   fi
@@ -51,6 +51,7 @@ fi
 rm -f "${CFGDIR}"/.keys "${CFGDIR}"/.fresh "${CFGDIR}"/.env "${CFGDIR}"/.cfg-list "${CFGDIR}"/.cfg-list.llb2 \
       "${CFGDIR}"/.llb1-bridge-ip "${CFGDIR}"/.llb2-bridge-ip "${CFGDIR}"/.llb1-cmdline "${CFGDIR}"/.llb2-cmdline \
       "${CFGDIR}"/.unhealthy "${CFGDIR}"/.burst-headers "${CFGDIR}"/.pg-ip "${CFGDIR}"/.startup-times "${CFGDIR}"/.images-before "${CFGDIR}"/.owned
-sudo rm -rf "${CFGDIR}/llb1_config" "${CFGDIR}/llb2_config"
+sudo rm -rf "${CFGDIR}/llb1_config" "${CFGDIR}/llb2_config" "${CFGDIR}/.kv-stage" "${CFGDIR}/.kv-tokenizers"
+rm -f "${CFGDIR}/.kv-sim-pids"
 rm -f /tmp/hafo-nonce.* 2>/dev/null
 echo "ai-ha-failover-bfd rmconfig done"

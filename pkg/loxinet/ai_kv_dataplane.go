@@ -175,9 +175,17 @@ var (
 	kvSvcInstallMu = make(map[uint32]*sync.Mutex)
 )
 
-// kvRecreateRetryNs paces the retries of a re-create's install after it
-// failed for good (nanoseconds; tests shorten it).
+// kvRecreateRetryNs paces the retries of an install after it failed for good
+// (a re-create's, and a create's whose pool did not exist yet; nanoseconds;
+// tests shorten it).
 var kvRecreateRetryNs atomic.Int64
+
+// kvSvcInstallWake holds, per rule, the wake channel of the install retry
+// waiting for its pool (guarded by kvSvcMu). A take-over wakes it when it
+// pushes the listeners of the VIP it now holds (RulesSyncToClusterState): the
+// push creates the pool, and the retry takes the word within a second instead
+// of at its next slow attempt.
+var kvSvcInstallWake = make(map[uint32]chan struct{})
 
 func init() { kvRecreateRetryNs.Store(int64(30 * time.Second)) }
 
@@ -524,13 +532,39 @@ func kvDataplaneContractInstall(svcID uint32, setter kvContractSetter,
 // asynchronously by the DP worker, so the first attempts may miss it). A
 // full install ACK hands the rule to the attestation controller, the
 // only path to eligible=1.
+//
+// A rule whose pool does not exist yet is the usual case on a standby: the
+// VIP is on the peer, so the listener is created when this gateway takes the
+// VIP over. When the 20 attempts find no pool, the
+// install keeps being tried, quietly, until the word is acknowledged, a
+// re-create takes over, or the rule is deleted (kvStrictInstallRetry).
 func kvDataplaneContractInstallAsync(svcID uint32) {
 	go func() {
 		if kvDataplaneContractInstall(svcID, kvContractSetter_get(),
 			20, 200*time.Millisecond) == nil {
 			kvAttestActivate(svcID)
+			return
+		}
+		if kvStrictInstallRetry(svcID, 0) {
+			kvAttestActivate(svcID)
 		}
 	}()
+}
+
+// KvStrictInstallWake hurries the install retry of a rule, if one waits: the
+// caller has just pushed the rule's pool to the data plane. Does nothing for a
+// rule whose word is installed or that has no retry waiting.
+func KvStrictInstallWake(svcID uint32) {
+	kvSvcMu.RLock()
+	ch := kvSvcInstallWake[svcID]
+	kvSvcMu.RUnlock()
+	if ch == nil {
+		return
+	}
+	select {
+	case ch <- struct{}{}:
+	default:
+	}
 }
 
 // kvStrictPoolRecreated is called when a replace removes a rule's data-plane
@@ -581,16 +615,43 @@ func kvStrictPoolRecreated(svcID uint32) {
 		// on a slow pace until it takes, a later re-create supersedes it,
 		// or the rule is deleted.
 		KvAttestKick(svcID, KvAttestReasonBindingDataplanePending)
-		kvStrictRecreateRetry(svcID, gen)
+		if kvStrictInstallRetry(svcID, gen) {
+			tk.LogIt(tk.LogInfo, "kv-contract: svc %d re-created pool's word installed on retry\n", svcID)
+			kvAttestActivate(svcID)
+		}
 	}()
 }
 
-// kvStrictRecreateRetry tries a failed re-create's install again, one
-// attempt every kvRecreateRetryNs, until it is acknowledged (the ladder
-// then runs again), superseded, or the rule is gone.
-func kvStrictRecreateRetry(svcID uint32, gen uint64) {
+// kvStrictInstallRetry tries an install that failed for good again, one
+// attempt every kvRecreateRetryNs, until it is acknowledged, superseded, or
+// the rule is gone. A wake (KvStrictInstallWake) runs up to 20 attempts 200 ms
+// apart at once, then the slow pace again. A failed attempt writes nothing to
+// the log: on a standby that never takes over, this runs for the rule's life.
+// It reports whether the word was acknowledged for a rule that still exists.
+func kvStrictInstallRetry(svcID uint32, gen uint64) bool {
+	wake := make(chan struct{}, 1)
+	kvSvcMu.Lock()
+	kvSvcInstallWake[svcID] = wake
+	kvSvcMu.Unlock()
+	defer func() {
+		kvSvcMu.Lock()
+		if kvSvcInstallWake[svcID] == wake {
+			delete(kvSvcInstallWake, svcID)
+		}
+		kvSvcMu.Unlock()
+	}()
+	burst := 0
 	for {
-		time.Sleep(time.Duration(kvRecreateRetryNs.Load()))
+		pace := time.Duration(kvRecreateRetryNs.Load())
+		if burst > 0 {
+			pace = 200 * time.Millisecond
+			burst--
+		}
+		select {
+		case <-time.After(pace):
+		case <-wake:
+			burst = 20
+		}
 		setter := kvContractSetter_get()
 		if setter == nil {
 			continue
@@ -602,13 +663,11 @@ func kvStrictRecreateRetry(svcID uint32, gen uint64) {
 		if !done {
 			continue
 		}
-		if err == nil {
-			if _, ok := kvSvcContractSnapshot(svcID); ok {
-				tk.LogIt(tk.LogInfo, "kv-contract: svc %d re-created pool's word installed on retry\n", svcID)
-				kvAttestActivate(svcID)
-			}
+		if err != nil {
+			return false
 		}
-		return
+		_, ok := kvSvcContractSnapshot(svcID)
+		return ok
 	}
 }
 

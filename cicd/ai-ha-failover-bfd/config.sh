@@ -122,6 +122,29 @@ for i in $(seq 1 180); do
 done
 
 echo "#########################################"
+echo "Staging the strict KV-exact profile (both nodes, read-only)"
+echo "#########################################"
+# The profile registry and tokenizer stage of cicd/kv-sglang-attest, for the
+# strict KV-exact rule FAILOVER-14 fails over.
+KVHASH="${CFGDIR}/../common/kv_hash"
+KV_TOK_SLUG="Qwen__Qwen3-0.6B"
+KV_TOK_SRC="${KVHASH}/fixtures/tokenizers/${KV_TOK_SLUG}/tokenizer.json"
+KV_TOK_SHA=$(sha256sum "${KV_TOK_SRC}" | cut -d' ' -f1)
+KV_STAGE="${CFGDIR}/.kv-stage"; KV_TOKSTAGE="${CFGDIR}/.kv-tokenizers"
+sudo rm -rf "$KV_STAGE" "$KV_TOKSTAGE"
+mkdir -p "$KV_STAGE/artifacts/sha256" "$KV_STAGE/manifests" "$KV_STAGE/probefixtures/$KV_PROFILE/sglang" "$KV_TOKSTAGE/$KV_TOK_SLUG"
+cp "$KV_TOK_SRC" "$KV_STAGE/artifacts/sha256/$KV_TOK_SHA"; cp "$KV_TOK_SRC" "$KV_TOKSTAGE/$KV_TOK_SLUG/tokenizer.json"
+printf 'profileId: %s\nbaseModel: %s\ntokenizerArtifact: sha256/%s\ntokenizerSha256: %s\nsupportedApis:\n  - completions\naliasPolicy: base_model_only\n' \
+  "$KV_PROFILE" "$MODEL_KV" "$KV_TOK_SHA" "$KV_TOK_SHA" > "$KV_STAGE/$KV_PROFILE.yaml"
+printf 'profileId: %s\nimageDigest: sha256:0000000000000000000000000000000000000000000000000000000000000002\nengineVersion: "0.5.18"\nmodelRevision: "c1899de289a04d12100db370d81485cdf75e47ca"\n' \
+  "$KV_PROFILE" > "$KV_STAGE/manifests/$KV_PROFILE.yaml"
+cp "${KVHASH}/fixtures/probefixtures/$KV_PROFILE"/*.json "$KV_STAGE/probefixtures/$KV_PROFILE/sglang/"
+sudo chown -R root:root "$KV_STAGE" "$KV_TOKSTAGE"
+sudo find "$KV_STAGE" "$KV_TOKSTAGE" -type d -exec chmod 0755 {} \;
+sudo find "$KV_STAGE" "$KV_TOKSTAGE" -type f -exec chmod 0644 {} \;
+KV_DOCKER_ARGS="-e LOXILB_KV_ATTEST_PROBE_CADENCE_S=5 -v $KV_STAGE:/etc/loxilb/kvprofiles:ro -v $KV_TOKSTAGE:/etc/loxilb/tokenizers:ro"
+
+echo "#########################################"
 echo "Spawning the two-node BFD pair"
 echo "#########################################"
 pick_config=yes
@@ -132,10 +155,10 @@ done
 AIKEY_ARGS="--loglevel info --aikey-db-host $PG_IP --aikey-db-port 5432 --aikey-db-user aigwuser \
     --aikey-db-name $PG_DB --aikey-db-password-file /etc/loxilb/aikey_password"
 SPAWN_T0=$(now_ms)
-spawn_docker_host --dock-type loxilb --dock-name llb1 --with-ka in --extra-args "$AIKEY_ARGS"
+spawn_docker_host --dock-type loxilb --dock-name llb1 --with-ka in --extra-args "$AIKEY_ARGS" --docker-args "$KV_DOCKER_ARGS"
 LLB1_T0=$SPAWN_T0
 LLB2_T0=$(now_ms)
-spawn_docker_host --dock-type loxilb --dock-name llb2 --with-ka in --extra-args "$AIKEY_ARGS"
+spawn_docker_host --dock-type loxilb --dock-name llb2 --with-ka in --extra-args "$AIKEY_ARGS" --docker-args "$KV_DOCKER_ARGS"
 pick_config=""
 
 get_llb_peerIP llb1
@@ -214,6 +237,22 @@ for i in $(seq 1 50); do
   [ "$i" = 50 ] && fatal "witness backend on $WITNESS_HOST:$WITNESS_PORT not ready"
 done
 echo "  witness backend ready on $WITNESS_HOST:$WITNESS_PORT"
+# Two SGLang attestation simulators for the strict KV-exact rule (FAILOVER-14).
+: > "${CFGDIR}/.kv-sim-pids"
+for b in $KV_PREFILL $KV_DECODE; do
+  nohup sudo ip netns exec "$b" python3 "${KVHASH}/sglang_attest_sim.py" --tokenizer "$KV_TOK_SRC" \
+    --model "$MODEL_KV" --http-port 80 --zmq-port 5557 --dp-ranks 1 --block-size 16 \
+    > "/tmp/ha-fo-kvsim-$b.log" 2>&1 &
+  echo $! >> "${CFGDIR}/.kv-sim-pids"
+done
+for b in $KV_PREFILL $KV_DECODE; do
+  for i in $(seq 1 50); do
+    $hexec "$b" curl -sf --max-time 1 http://127.0.0.1:80/get_server_info | grep -q '0.5.18' && break
+    sleep 0.2
+    [ "$i" = 50 ] && fatal "SGLang simulator on $b not serving (/tmp/ha-fo-kvsim-$b.log)"
+  done
+done
+echo "  SGLang simulators ready on $KV_PREFILL (prefill) and $KV_DECODE (decode)"
 
 echo "#########################################"
 echo "Waiting for both REST APIs, then for the roles"
@@ -265,6 +304,9 @@ rule $PORT_JWT $MODEL_JWT "$EPS1" ',"api_key_auth":"jwt","jwt_auth_profile":"kc"
 rule $PORT_FC  $MODEL_FC  "$EPSW" ',"fc_mode":"enforce","fc_max_outstanding":2,"fc_max_queue_depth":4,"fc_max_queue_wait_ms":20000'
 rule $PORT_WIT $MODEL_WIT "$EPSW" ',"api_key_auth":"required"'
 rule $PORT_AFF $MODEL_AFF "$EPS4" ',"session_header_name":"X-Conversation-Id","monitor":true,"probetype":"tcp","probeport":8080,"probeTimeout":3,"probeRetries":1'
+# Strict KV-exact (FAILOVER-14): sent to both nodes like every rule, so the
+# BACKUP keeps it without a listener until it takes the VIP over.
+cfg POST /config/loadbalancer '{"serviceArguments":{"externalIP":"'"$VIP"'","port":'"$PORT_KV"',"protocol":"tcp","sel":0,"mode":4,"host":"'"$VIP"'","pd_disagg_mode":true,"probeRetries":1,"kvExactMode":1,"kvZmqPort":5557,"kvBlockSize":16,"kvDpRankCount":1,"kvEngineType":"sglang","model_name":"'"$MODEL_KV"'","kvExactApiMode":"completions","kvModelProfile":"'"$KV_PROFILE"'"},"endpoints":[{"endpointIP":"'"$(be_ip $KV_PREFILL)"'","targetPort":80,"weight":1,"ep_role":1},{"endpointIP":"'"$(be_ip $KV_DECODE)"'","targetPort":80,"weight":1,"ep_role":2}]}'
 # Tenants. The debt tenants have a bound of 10 tokens/min; a case puts one in
 # debt with a single answer that reports 60 tokens (the witness backend), so
 # the debt outlasts a failover. How long a refusal must last is never assumed:
