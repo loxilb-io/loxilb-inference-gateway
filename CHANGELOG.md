@@ -57,6 +57,15 @@ inference-gateway delta is enumerated in detail.
   unit after it was dropped. The unit counted against the rule's limit and
   in `activeConnections` for good. All three are now released. Requires the
   datapath at `1a53d53`.
+- L4: a SYN that a rule's `connectionLimit` refuses no longer takes a session
+  on an endpoint. The endpoint was chosen before the limit was checked, so a
+  least-connections rule at its limit counted a session on an endpoint for
+  each refused SYN, and each retransmission of it, that no connection held.
+  The next connections went to the other endpoints until the data plane
+  recounted the sessions, and the recount was reported in
+  `loxilb_lb_conn_count_corrections_total`. A round-robin rule's turn moved
+  on the same way. The limit is now checked before an endpoint is chosen.
+  Requires the datapath at `05c6b73`.
 - After a cluster failover, strict KV-exact rules on the new master stayed
   fenced and were served without exact routing until each was deleted and
   created again (sending the same rule again is answered 409). A standby has
