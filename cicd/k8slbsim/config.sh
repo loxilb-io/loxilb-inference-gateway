@@ -17,6 +17,8 @@ echo "#########################################"
 echo "Connecting and configuring  hosts"
 echo "#########################################"
 
+config_t0=$(date +%s)
+
 
 connect_docker_hosts n1p1 llb1
 connect_docker_hosts n1p2 llb1
@@ -59,6 +61,13 @@ $hexec n2p1 ip addr add 33.33.33.1/24 dev vxlan60
 $hexec n3p1 ip addr add 34.34.34.1/24 dev vxlan60
 $hexec llb1 ip route add 33.33.33.1/32 via 60.60.60.2
 $hexec llb1 ip route add 34.34.34.1/32 via 60.60.60.3
+
+# loxilb answers this request only after its datapath queue has run what was
+# queued before it, and that queue also loads the eBPF program onto each
+# interface added above, seconds per interface on hosted runners. Behind those
+# loads the request can outlast loxicmd's 10 s. Wait until the connected
+# routes, queued after the loads, are in the datapath.
+wait_loxilb_dp_routes llb1 "$config_t0"
 
 ##Create LB rule
 $dexec llb1 loxicmd create lb 20.20.20.1 --tcp=2020:8080 --endpoints=31.31.31.1:1,33.33.33.1:1,34.34.34.1:1

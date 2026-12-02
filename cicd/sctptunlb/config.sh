@@ -17,6 +17,8 @@ echo "#########################################"
 echo "Connecting and configuring  hosts"
 echo "#########################################"
 
+config_t0=$(date +%s)
+
 
 connect_docker_hosts h1 llb1
 connect_docker_hosts h2 llb1
@@ -75,6 +77,13 @@ do
     $hexec $1 ethtool --offload $2 rx off tx off >/dev/null 2>&1
     $hexec $1 ethtool -K $2 gso off tso off >/dev/null 2>&1
 done
+
+# loxilb answers this request only after its datapath queue has run what was
+# queued before it, and that queue also loads the eBPF program onto each
+# interface added above, seconds per interface on hosted runners. Behind those
+# loads the request can outlast loxicmd's 10 s. Wait until the connected
+# routes, queued after the loads, are in the datapath.
+wait_loxilb_dp_routes llb2 "$config_t0"
 
 ##Create LB rule
 $dexec llb2 loxicmd create lb 88.88.88.88 --sctp=2020:8080 --endpoints=25.25.25.1:1,26.26.26.1:1,27.27.27.1:1
