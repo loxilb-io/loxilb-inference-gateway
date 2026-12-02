@@ -65,7 +65,7 @@ inference-gateway delta is enumerated in detail.
   recounted the sessions, and the recount was reported in
   `loxilb_lb_conn_count_corrections_total`. A round-robin rule's turn moved
   on the same way. The limit is now checked before an endpoint is chosen.
-  Requires the datapath at `TBD`.
+  Requires the datapath at `05c6b73`.
 - After a cluster failover, strict KV-exact rules on the new master stayed
   fenced and were served without exact routing until each was deleted and
   created again (sending the same rule again is answered 409). A standby has
