@@ -18,8 +18,8 @@
 # side: a rule that is applied again, changed in place or given another
 # endpoint while it has connections keeps every count. Arm H overwrites a
 # per-endpoint count and expects the gateway to correct that too. Arm I: a SYN
-# the limit refuses is not a connection; the per-endpoint count it takes is
-# given back by the same comparison.
+# the limit refuses is not a connection and takes no per-endpoint count, so
+# the gateway has nothing to correct.
 source ../common.sh
 
 SCENARIO=SCENARIO-tcplbconnlimit-reuse
@@ -481,12 +481,14 @@ fi
 # endpoint more and with that endpoint removed again. None of these is a new
 # rule, so the live count, the per-endpoint sessions and the cumulative
 # statistics stay as they are, and the limit goes on counting the connections
-# that were open before.
+# that were open before. The SYN the limit refuses at the end takes no
+# session (arm I), so the arm costs no correction.
 # ---------------------------------------------------------------------------
 if [[ " $ARMS " == *" G "* ]]; then
 echo "  -- Arm G: rule applied again under live connections"
 VIP=20.20.20.9
 EP3=31.31.31.2
+reported=$(corrections)
 code=$(post_lc_rule $VIP 3 60 $EP $EP2)
 [[ "$code" == "200" ]] && result "re-apply: least-connections rule, connectionLimit 3" "OK" || result "re-apply: least-connections rule, connectionLimit 3" "FAILED" "HTTP $code"
 sleep 2
@@ -524,6 +526,7 @@ fi
 release
 expect_counted "re-apply: closed connections give their slots back" 0
 delete_rule $VIP > /dev/null
+expect_corrections "re-apply: the refused SYN cost no correction" "$reported" 0 0
 sleep 1
 fi
 
@@ -577,17 +580,17 @@ fi
 
 # ---------------------------------------------------------------------------
 # Arm I: a least-connections rule at its connectionLimit refuses SYNs. A
-# refused SYN is not a connection, but the datapath selects an endpoint for it
-# before it applies the limit, and selection takes a per-endpoint session. The
-# gateway gives those sessions back the next time it compares the quiet rule
-# with the connections that exist: within RECONCILE_BOUND of the last refused
-# SYN the counts are the open connections again, so when the limit is raised
-# the next connections are still spread evenly. Three refused attempts send at
-# most two SYNs each, and a comparison can fall between them, so the arm costs
-# one to six corrections.
+# refused SYN is not a connection, and the datapath applies the limit before it
+# selects an endpoint, so the SYN takes no per-endpoint session either. The
+# counts read once, right after the refused SYNs, are the open connections; the
+# gateway has nothing to correct; and when the limit is raised the next
+# connections are spread evenly. Three refused attempts send up to two SYNs
+# each. When the selection came first, every one of them left a session that no
+# connection held until the gateway next compared the rule with its
+# connections, and least-connections saw that endpoint as busier until then.
 # ---------------------------------------------------------------------------
 if [[ " $ARMS " == *" I "* ]]; then
-echo "  -- Arm I: sessions taken by refused SYNs are given back"
+echo "  -- Arm I: SYNs refused by the limit take no session"
 VIP=20.20.20.11
 fails_before=$FAILS
 reported=$(corrections)
@@ -598,10 +601,10 @@ hold l3h1 $VIP 2 300 > /dev/null
 expect_sessions "lc-refuse: one session counted on each endpoint" "1,1"
 refused=$(hold l3h2 $VIP 3 0)
 [[ "$(attempts "$refused" timeout)" == "3" ]] && result "lc-refuse: three more SYNs dropped by the limit" "OK" || result "lc-refuse: three more SYNs dropped by the limit" "FAILED" "$(tr '\n' ' ' < "$refused")"
-echo "    sessions right after the refused SYNs: [$(sessions)]"
-got=$(wait_reading sessions "1,1")
-[[ "$got" == "1,1" ]] && result "lc-refuse: refused SYNs' sessions given back within ${RECONCILE_BOUND}s" "OK" "sessions [$got]" || result "lc-refuse: refused SYNs' sessions given back within ${RECONCILE_BOUND}s" "FAILED" "sessions [$got], want [1,1]"
-expect_corrections "lc-refuse: the refused SYNs cost one to six corrections" "$reported" 1 6
+# Read once: a session a refused SYN took would read here until the gateway's
+# next comparison, and a poll could wait past it.
+got=$(sessions)
+[[ "$got" == "1,1" ]] && result "lc-refuse: the refused SYNs took no session" "OK" "sessions [$got]" || result "lc-refuse: the refused SYNs took no session" "FAILED" "sessions [$got], want [1,1]"
 code=$(post_lc_rule $VIP 6 240 $EP $EP2)
 [[ "$code" == "200" ]] && result "lc-refuse: connectionLimit raised to 6 in place" "OK" || result "lc-refuse: connectionLimit raised to 6 in place" "FAILED" "HTTP $code"
 sleep 1
@@ -613,12 +616,13 @@ expect_sessions "lc-refuse: three sessions counted on each endpoint" "3,3"
 release
 expect_sessions "lc-refuse: closed connections leave both endpoints" ""
 delete_rule $VIP > /dev/null
+expect_corrections "lc-refuse: the refused SYNs cost no correction" "$reported" 0 0
 [[ "$FAILS" -gt "$fails_before" ]] && correction_log
 fi
 
 # A correction means some path lost count. The gateway may report only the
-# ones the arms accounted for: the two that arms E and H provoke, and the
-# ones arms D and I cause by SYNs that are counted without a connection.
+# ones the arms accounted for: the two that arms E and H provoke, and the one
+# arm D may cause by a SYN that is counted without a connection.
 reported=$(corrections)
 if [[ "$reported" == "$EXPECTED_CORRECTIONS" ]]; then
   result "no counter correction except the accounted ones" "OK" "$reported reported"
