@@ -282,6 +282,7 @@ for v in "nopolicy 2055" "policy 2056"; do
   set -- $v
   r=$(client $2 slowhead:8 plain); echo "    HD slow $1 (deadline 3 s): $r"
   r=$(client $2 trickle:0.05:20 plain); echo "    HD trickle $1 (deadline 3 s, one byte every 50 ms): $r"
+  r=$(client $2 h2trickle:0.05:20 plain); echo "    HD h2 trickle $1 (deadline 3 s, an HTTP/2 header block one byte every 50 ms): $r"
 done
 for v in "plain 2051" "policy 2052" "ai 2053" "mcp 2054"; do
   set -- $v
@@ -411,6 +412,14 @@ for f in twohost unframeable reject; do
   echo "    Q4 $f: $(echo "$r" | jq -c '{statuses,closed,body1_len,body1_received,second_status_at,r1_reached,r2_reached}')"
   chk "Q4-$f" "no second status line inside request 1's body" true "$(echo "$r" | jq '.second_status_at == null or .second_status_at == .body1_len')"
   chk "Q4-$f" "request 2 at a backend" false "$(field "$r" r2_reached)"
+done
+
+echo "--- OW: request 2, a POST whose body has not arrived, refused while request 1 is held at the backend (policy listener): nothing written before request 1's answer"
+for f in reject twohost; do
+  r=$(client 2041 "heldpost:$f:$EVS" plain)
+  echo "    OW $f: $(echo "$r" | jq -c '{statuses,closed,r1_reached,r2_reached}')"
+  chk "OW-$f" "no refusal written ahead of request 1's answer" false "$(field "$r" refusal_first)"
+  chk "OW-$f" "request 2 at a backend" false "$(field "$r" r2_reached)"
 done
 
 echo "  record: gateway=$($dexec llb1 /root/loxilb-io/loxilb/loxilb --version 2>&1 | tr '\n' ' ' | cut -c1-160)"

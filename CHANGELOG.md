@@ -28,6 +28,15 @@ inference-gateway delta is enumerated in detail.
   answered when the second head is complete; if it never completes, the
   connection ends at the header deadline without an answer.
 
+- A kept connection whose backend connection ends while the client is still
+  sending the head of its next request is closed without an answer; the
+  gateway answered 502 before.
+
+- On a plain or AI-gateway rule, a read that holds a request followed by one
+  whose head is refused (two `Host` lines, for example) ends the connection
+  without an answer; on a listener with an L7 policy such a read is refused
+  with 400.
+
 - **Behaviour change.** A fullproxy rule that repeats the host, `path_prefix`
   and `model_name` of a rule already on its listener with another
   `path_match_mode` is refused with 400, naming that rule. `disabled` (or no

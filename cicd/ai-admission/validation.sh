@@ -1324,12 +1324,15 @@ chk RG11 "the backend reset under both: one 502, no stage" "502 absent" "$(print
 chk RG12 "it carries no X-Request-Id: not the next request's" absent "$(printf '%s' "$RGQ" | jq -r '.headers["x-request-id"] // "absent"')"
 # One kept connection: a request served, then the first lines of the next
 # one, and the backend closes its kept connection (an idle timeout) while
-# that request is still being read. The 502 is the next request's answer and
-# carries its own ID.
+# that request's head is still arriving. By the owner's decision the
+# connection is closed without an answer here: the gateway begins a request
+# only once its head is whole, and the 502 for this case is written on the
+# client's own worker in a later change. (It used to be a 502 carrying the ID
+# line of the partial head.)
 $hexec l3h1 python3 "$(pwd)/h1_client.py" kept_partial $VIP $PORT_H1 --nonce-prefix capRGs --close-after-ms 2000 --timeout 20 > /tmp/ai-admission-RGs.out 2>&1
 RGS=$(grep '"nonce": "capRGs-next", "status"' /tmp/ai-admission-RGs.out 2>/dev/null | head -n1)
-chk RG13 "first request served; the kept backend connection closed under the next one's head: 502" "200 502" "$(grep '"summary": "kept_partial"' /tmp/ai-admission-RGs.out | jq -r '"\(.first) \(.second)"')"
-chk RG14 "no stage, and the next request's own X-Request-Id" "absent capRGs-next" "$(printf '%s' "$RGS" | jq -r '"\(.headers["x-loxilb-refusal-stage"] // "absent") \(.headers["x-request-id"] // "absent")"')"
+chk RG13 "first request served; the kept backend connection closed under the next one's head: closed, no answer" "200 CLOSED" "$(grep '"summary": "kept_partial"' /tmp/ai-admission-RGs.out | jq -r '"\(.first) \(.second)"')"
+chk RG14 "no status and no body for the next request" "CLOSED 0" "$(printf '%s' "$RGS" | jq -r '"\(.status) \(.body|length)"')"
 # One kept connection: a request the backend holds, and while its answer is
 # owed a request the parser cannot frame. Nothing is written for the second;
 # the first request's completion keeps its own ID.

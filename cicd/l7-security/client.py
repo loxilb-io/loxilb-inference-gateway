@@ -60,6 +60,16 @@ Cases:
                      (two Host lines; a request the gateway cannot frame; GET
                      /admin under a REJECT); reports whether request 1's body
                      arrived whole and where a second status line landed
+  heldpost:<reject|twohost>:<events>
+                     request 1 held at the backend (X-Hold: 3); 0.5 s later the
+                     head of a POST whose declared body is never sent (POST
+                     /admin under a PATH REJECT, or two Host lines); reports
+                     every status the client got, in order
+  h2trickle:<interval_s>:<wait>
+                     an HTTP/2 header block whose CONTINUATION frames come one
+                     byte at a time, never ending; when the connection ends
+  pairhost:<get|chat>:<events>
+                     a valid request and one with two Host lines in one write
   stick:<row>:<n>:<events>
                      <n> connections, each GET /ok with the row's header
                      line; reports how many backends took them
@@ -650,6 +660,68 @@ elif case.startswith("trickle:"):
         except (ConnectionError, ssl.SSLError): closed = round(time.time() - t0, 2); break
         time.sleep(iv)
     out.update({"closed_secs": closed, "bytes_sent": i})
+elif case.startswith("heldpost:"):
+    _, form, evs = case.split(":", 2)
+    t = ntag("hp-" + form); before = {f: nlines(f) for f in evs.split(",")}
+    r2 = {"reject": "POST /admin HTTP/1.1\r\nHost: app.example\r\n",
+          "twohost": "POST /ok HTTP/1.1\r\nHost: app.example\r\nHost: app.example\r\n"}[form]
+    s = conn()
+    s.sendall(("GET /ok HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\nX-Hold: 3\r\n\r\n" % t).encode())
+    time.sleep(0.5)
+    try:
+        s.sendall((r2 + "X-Seq: %s-r2\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n" % t).encode())
+    except OSError:
+        pass
+    got, closed = drain(s, 6)
+    time.sleep(0.5); new = records(evs, before)
+    st = stat(got)
+    out.update({"form": form, "statuses": st, "closed": closed,
+                "refusal_first": bool(st) and st[0] in (400, 403),
+                "r1_reached": any(x["seq"] == t for x in new), "r2_reached": any(x["seq"] == t + "-r2" for x in new)})
+elif case.startswith("pairhost:"):
+    # A valid request and one with two Host lines, in one write.
+    _, kind, evs = case.split(":", 2)
+    t = ntag("ph-" + kind); before = {f: nlines(f) for f in evs.split(",")}
+    r1 = req1(kind, t)
+    r2 = ("GET /ok HTTP/1.1\r\nHost: app.example\r\nHost: app.example\r\nX-Seq: %s-r2\r\n\r\n" % t).encode()
+    s = conn(); got, closed = steps(s, [(0, r1 + r2)], 4)
+    time.sleep(0.5); new = records(evs, before)
+    out.update({"kind": kind, "statuses": stat(got), "closed": closed, "bytes": len(got),
+                "r1_reached": any(x["seq"] == t for x in new), "r2_reached": any(x["seq"] == t + "-r2" for x in new)})
+elif case.startswith("h2trickle:"):
+    # h2trickle:<interval_s>:<wait>: HTTP/2 with prior knowledge; a HEADERS
+    # frame without END_HEADERS, then the rest of its header block in
+    # CONTINUATION frames of one byte each, one every interval, never
+    # ending; when the connection ends.
+    import struct
+    _, iv, wait = case.split(":"); iv = float(iv); wait = float(wait)
+    def frame(ftype, flags, sid, payload):
+        return struct.pack(">I", len(payload))[1:] + bytes([ftype, flags]) + struct.pack(">I", sid) + payload
+    def hint(v, prefix_bits, first):
+        lim = (1 << prefix_bits) - 1
+        if v < lim: return bytes([first | v])
+        out = [first | lim]; v -= lim
+        while v >= 128: out.append((v & 127) | 128); v >>= 7
+        return bytes(out + [v])
+    def lit(name, value):   # literal header field without indexing, new name
+        return b"\x00" + hint(len(name), 7, 0) + name + hint(len(value), 7, 0) + value
+    first = b"\x82\x86\x84" + b"\x41" + hint(len(b"app.example"), 7, 0) + b"app.example"
+    rest = lit(b"x-slow", b"a" * 2000)
+    s = conn(); t0 = time.time(); closed = None; i = 0; s.settimeout(0.01)
+    try:
+        s.sendall(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n" + frame(4, 0, 0, b"") + frame(1, 0, 1, first))
+    except OSError:
+        closed = 0.0
+    while closed is None and time.time() - t0 < wait and i < len(rest):
+        try: s.sendall(frame(9, 0, 1, rest[i:i + 1])); i += 1
+        except OSError: closed = round(time.time() - t0, 2); break
+        try:
+            d = s.recv(65536)
+            if not d: closed = round(time.time() - t0, 2); break
+        except socket.timeout: pass
+        except (ConnectionError, ssl.SSLError): closed = round(time.time() - t0, 2); break
+        time.sleep(iv)
+    out.update({"closed_secs": closed, "fragments_sent": i})
 elif case == "xff_ka":
     F = "X-Forwarded-For: 203.0.113.66\r\n"
     s = conn(); s.sendall(("GET /allowed HTTP/1.1\r\n" + H + F + "X-Smuggled: xff-first\r\n\r\n").encode())
