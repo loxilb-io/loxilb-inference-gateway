@@ -20,6 +20,49 @@ Cases:
                      close or <limit_s>
   xff_ka             two requests on one connection, each with a
                      client-written X-Forwarded-For
+  a_then_bad         one write holding a complete GET /allowed and a request
+                     the gateway cannot frame
+  sweep:<row>:<events,...>
+                     the row's request head sent whole once, then cut at every
+                     byte offset of the head into two writes 30 ms apart; each
+                     answer and what the backends recorded for it (by its X-Seq)
+                     must equal the whole send's. Reports the offsets that differ.
+  bypass:<get|chat>:<pad|line>:<events>
+                     request 1 and the first bytes of request 2 (GET /admin,
+                     which a PATH REJECT refuses) in one write; 0.5 s later
+                     the rest, which alone reads as an allowed request (pad)
+                     or completes request 2's request line (line). Reports
+                     whether request 2 reached a backend.
+  sseend:<events>    GET /stream; while it streams, the first bytes of GET
+                     /admin; after its end, the rest (alone: GET /ok)
+  ferr_body:<nonhttp|badhead>:<path>:<events>
+                     a read the framer refuses, then a POST whose body comes
+                     in a later read, then GET /ok
+  kept429:<events>   a held request fills a ceiling of one; a second
+                     connection's chat request, its body in two reads, is
+                     refused 429 with the connection kept; then a chat
+                     request on that connection after the hold ends
+  legit:<cont100|bodyreads|chunked>:<get|chat>:<events>
+                     a request whose later reads begin inside it (after
+                     100-continue, a body in three reads, a chunked body in
+                     three reads), then a second request on the connection
+  parked:<events>    a held request fills a ceiling of one with a queue of
+                     one; a second connection's chat request, its body in two
+                     reads, waits, resumes, is answered; then a second request
+  hrow:<row>:<events>
+                     one request of the HROWS table on its own connection; a
+                     '|' in the row marks where a second write begins (30 ms
+                     later). {TOK} is the token in .l7tok next to this file.
+                     Reports the answers and what each backend recorded.
+  queued:<twohost|unframeable|reject>:<events>[:chat]
+                     a client with a 4 KB receive buffer asks for an 8 MiB
+                     answer and reads nothing for 5 s, then sends request 2
+                     (two Host lines; a request the gateway cannot frame; GET
+                     /admin under a REJECT); reports whether request 1's body
+                     arrived whole and where a second status line landed
+  stick:<row>:<n>:<events>
+                     <n> connections, each GET /ok with the row's header
+                     line; reports how many backends took them
 """
 import json, socket, ssl, sys, time
 vip, port, case = sys.argv[1], int(sys.argv[2]), sys.argv[3]
@@ -58,6 +101,46 @@ def one(payload, wait=3):
     return {"statuses": stat(got), "closed": closed, "bytes": len(got)}
 
 
+
+def nlines(f):
+    try: return sum(1 for _ in open(f))
+    except FileNotFoundError: return 0
+
+
+def records(evs, before):
+    new = []
+    for f in evs.split(","):
+        try:
+            for l in list(open(f))[before[f]:]:
+                d = json.loads(l); new.append({"line": d.get("line"), "seq": d.get("seq")})
+        except FileNotFoundError:
+            pass
+    return new
+
+
+def steps(s, plan, wait):
+    """Writes each (delay, bytes) of plan on s, then reads until close or wait."""
+    for d, b in plan:
+        if d: time.sleep(d)
+        try: s.sendall(b)
+        except (ConnectionError, ssl.SSLError): break
+    return drain(s, wait)
+
+
+def ntag(name):
+    return "%s-%d" % (name, int(time.time() * 1000) % 100000000)
+
+
+CHAT = b'{"model":"rs-model","messages":[{"role":"user","content":"hi"}]}'
+
+
+def req1(kind, seq):
+    if kind == "chat":
+        return (b"POST /v1/chat/completions HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\n"
+                b"Content-Type: application/json\r\nContent-Length: %d\r\n\r\n" % (seq.encode(), len(CHAT)) + CHAT)
+    return b"GET /ok HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\n\r\n" % seq.encode()
+
+
 ONE = {
     "dup_cl": "POST /allowed HTTP/1.1\r\n" + H + "Content-Length: 5\r\nContent-Length: 5\r\n\r\nhello",
     "obs_fold": "GET /allowed HTTP/1.1\r\n" + H + "X-A: a\r\n b\r\n\r\n",
@@ -68,6 +151,9 @@ ONE = {
 }
 
 out = {"case": case, "mode": mode}
+# The rows sent as a pipelined request 2 (plsweep).
+ROWS2 = {"hdr": ("/ok", "Host: app.example\r\nX-Smuggled: admin\r\n")}
+
 if case in ONE:
     out.update(one(ONE[case].encode()))
 elif case == "nonhttp":
@@ -106,6 +192,464 @@ elif case == "ka_admin":
     except (ConnectionError, ssl.SSLError):
         b, closed = b"", True
     out.update({"statuses": stat(a) + stat(b), "closed": closed})
+elif case == "a_then_bad":
+    out.update(one(("GET /allowed HTTP/1.1\r\n" + H + "X-Smuggled: a-first\r\n\r\n").encode() +
+                   b"XYZ /admin HTTP/1.1\r\n\r\n"))
+elif case.startswith("sweep:"):
+    _, row, evs = case.split(":", 2)
+    ROWS = {  # path and headers of the row (Host first unless the row sets it)
+        "hdr":       ("/ok", "Host: app.example\r\nX-Smuggled: admin\r\n"),
+        "path":      ("/admin", "Host: app.example\r\n"),
+        "cookie":    ("/ok", "Host: app.example\r\nCookie: role=admin\r\n"),
+        "query":     ("/ok?role=admin", "Host: app.example\r\n"),
+        "host":      ("/ok", "Host: admin.example\r\n"),
+        "hostroute": ("/ok", "Host: app.example\r\n"),
+        "pathroute": ("/admin/x", "Host: app.example\r\n"),
+        "xapikey":   ("/ok", "Host: app.example\r\nX-Api-Key: k-should-not-pass\r\n"),
+        "identity":  ("/ok", "Host: app.example\r\nX-Auth-User: someone\r\n"),
+        "xff":       ("/ok", "Host: app.example\r\nX-Forwarded-For: 203.0.113.66\r\n"),
+    }
+    path, hdrs = ROWS[row]
+    def head(seq): return ("GET %s HTTP/1.1\r\n%sX-Seq: %s\r\nConnection: close\r\n\r\n" % (path, hdrs, seq)).encode()
+    def send(seq, cut):
+        h = head(seq)
+        try:
+            s = conn()
+            if cut: s.sendall(h[:cut]); time.sleep(0.03); s.sendall(h[cut:])
+            else: s.sendall(h)
+            got, _ = drain(s, 2)
+        except (ConnectionError, ssl.SSLError, OSError):
+            got = b""
+        return stat(got)
+    def records(seq):
+        out = []
+        for f in evs.split(","):
+            try:
+                for l in open(f):
+                    d = json.loads(l)
+                    if d.get("seq") == seq:
+                        out.append({k: d.get(k) for k in ("line", "host", "x_smuggled", "cookie", "x_api_key", "x_auth", "xff", "xfh")} | {"be": f})
+            except FileNotFoundError:
+                pass
+        return out
+    tag = "%s-%s-%d" % (row, mode, int(time.time() * 1000) % 100000000)  # unique per run of a row
+    w = send(tag + "-w", 0); time.sleep(0.3); wr = records(tag + "-w")
+    n = len(head(tag + "-o000")); bad_status, bad_backend = [], []
+    for k in range(1, n):
+        seq = tag + "-o%03d" % k
+        st = send(seq, k)
+        if st != w: bad_status.append([k, st])
+    time.sleep(0.5)
+    for k in range(1, n):
+        r = records(tag + "-o%03d" % k)
+        if r != wr:
+            bad_backend.append([k, r[:1]])
+    out.update({"row": row, "whole": w, "whole_backend": wr[:1], "offsets": n - 1,
+                "status_differs": bad_status[:8], "status_differs_n": len(bad_status),
+                "backend_differs": bad_backend[:4], "backend_differs_n": len(bad_backend)})
+elif case.startswith("plsweep:"):
+    # Request 1 (allowed, kept) and the row's request as a pipelined request 2,
+    # first in one write, then with request 2 cut at every byte (the second
+    # write 30 ms later). Both answers and both backend records must equal
+    # the single write's.
+    _, row, evs = case.split(":", 2)
+    path, hdrs = ROWS2[row]
+    tag = "pl-%s-%s-%d" % (row, mode, int(time.time() * 1000) % 100000000)
+    r1 = lambda t: ("GET /ok HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s-1\r\n\r\n" % t).encode()
+    r2 = lambda t: ("GET %s HTTP/1.1\r\n%sX-Seq: %s-2\r\nConnection: close\r\n\r\n" % (path, hdrs, t)).encode()
+    def send(t, cut):
+        a, b = r1(t), r2(t)
+        try:
+            s = conn()
+            if cut: s.sendall(a + b[:cut]); time.sleep(0.03); s.sendall(b[cut:])
+            else: s.sendall(a + b)
+            got, _ = drain(s, 2)
+        except (ConnectionError, ssl.SSLError, OSError):
+            got = b""
+        return stat(got)
+    def records(t):
+        out_ = []
+        for f in evs.split(","):
+            try:
+                for l in open(f):
+                    d = json.loads(l)
+                    if d.get("seq") in (t + "-1", t + "-2"):
+                        out_.append({k: d.get(k) for k in ("line", "host", "x_smuggled", "cookie")} | {"n": d["seq"][-1], "be": f})
+            except FileNotFoundError:
+                pass
+        return out_
+    w = send(tag + "-w", 0); time.sleep(0.3); wr = records(tag + "-w")
+    n = len(r2(tag + "-o000")); bad_status, bad_backend = [], []
+    for k in range(1, n):
+        st = send(tag + "-o%03d" % k, k)
+        if st != w: bad_status.append([k, st])
+    time.sleep(0.5)
+    for k in range(1, n):
+        r = records(tag + "-o%03d" % k)
+        if r != wr: bad_backend.append([k, r[:2]])
+    out.update({"row": row, "whole": w, "whole_backend": wr, "offsets": n - 1,
+                "status_differs": bad_status[:8], "status_differs_n": len(bad_status),
+                "backend_differs": bad_backend[:3], "backend_differs_n": len(bad_backend)})
+elif case == "h2preface":
+    # The HTTP/2 prior-knowledge preface, whole and cut at every byte, then
+    # an empty SETTINGS frame: does the gateway answer with an HTTP/2 frame
+    # (a SETTINGS frame, type 4), the same for every cut as for the whole?
+    pre = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"; settings = b"\x00\x00\x00\x04\x00\x00\x00\x00\x00"
+    def h2(cut):
+        try:
+            s = conn()
+            if cut: s.sendall(pre[:cut]); time.sleep(0.03); s.sendall(pre[cut:] + settings)
+            else: s.sendall(pre + settings)
+            got, _ = drain(s, 1)
+        except (ConnectionError, ssl.SSLError, OSError):
+            got = b""
+        return "h2" if len(got) >= 9 and got[3] == 4 else ("http1" if got.startswith(b"HTTP/1.") else ("closed" if not got else "other"))
+    w = h2(0); differ = [[k, r] for k in range(1, len(pre)) for r in [h2(k)] if r != w]
+    out.update({"whole": w, "differs": differ, "differs_n": len(differ)})
+elif case.startswith("refused_then:"):
+    # A read the request framer refuses, then 300 ms later a valid request on
+    # the same connection: every answer, the close, and what the backend
+    # recorded (request lines, Host, X-Smuggled, key and auth presence).
+    _, first, evs = case.split(":", 2)
+    tag = "rf-%s-%d" % (first, int(time.time() * 1000) % 100000000)
+    firsts = {"nonhttp": b"\x16\x03\x01\x00\x05hello",
+              "badhead": b"GET /admin HTTP/1.1\r\nHost: admin.example\r\nX-Smuggled: admin\r\nX-Api-Key: k-refused\r\nNoColon\r\n\r\n"}
+    def nlines(f):
+        try: return sum(1 for _ in open(f))
+        except FileNotFoundError: return 0
+    before = {f: nlines(f) for f in evs.split(",")}
+    s = conn(); s.sendall(firsts[first]); g1, c1 = drain(s, 0.3)
+    if not c1:
+        try: s.sendall(("GET /ok HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\nConnection: close\r\n\r\n" % tag).encode())
+        except OSError: c1 = True
+    g2, c2 = drain(s, 2) if not c1 else (b"", True)
+    time.sleep(0.5); new = []
+    for f in evs.split(","):
+        try:
+            for l in list(open(f))[before[f]:]:
+                d = json.loads(l)
+                new.append({k: d.get(k) for k in ("line", "host", "x_smuggled", "x_api_key", "x_auth", "seq")})
+        except FileNotFoundError:
+            pass
+    out.update({"first": first, "after_first": stat(g1), "closed_after_first": c1,
+                "after_second": stat(g2), "closed": c2, "backend": new})
+elif case.startswith("slowhead:"):
+    # A head sent one byte per second: when the connection ends, and what the
+    # client got.
+    # slowhead:<wait>[:<send_secs>]: with send_secs, one byte a second for
+    # that long, then silence until the close or <wait>.
+    parts = case.split(":"); wait = float(parts[1])
+    send_secs = float(parts[2]) if len(parts) > 2 else wait
+    head = b"GET /ok HTTP/1.1\r\nHost: app.example\r\nX-Slow: " + b"a" * 64
+    s = conn(); t0 = time.time(); closed = None; got = b""; i = 0
+    s.settimeout(0.05)
+    while time.time() - t0 < wait:
+        if i < len(head) and time.time() - t0 >= i and i < send_secs:
+            try: s.sendall(head[i:i + 1]); i += 1
+            except OSError: closed = round(time.time() - t0, 2); break
+        try:
+            d = s.recv(65536)
+            if not d: closed = round(time.time() - t0, 2); break
+            got += d
+        except socket.timeout: pass
+        except (ConnectionError, ssl.SSLError): closed = round(time.time() - t0, 2); break
+    out.update({"statuses": stat(got), "closed_secs": closed, "bytes_sent": i})
+elif case == "bighead":
+    # A head larger than the gateway's 1 MiB receive buffer: what the client
+    # gets and when.
+    head = b"GET /ok HTTP/1.1\r\nHost: app.example\r\nX-Big: " + b"a" * (1100 * 1024) + b"\r\n\r\n"
+    s = conn(); t0 = time.time(); err = None
+    try: s.sendall(head)
+    except OSError as e: err = type(e).__name__
+    got, closed = drain(s, 3)
+    out.update({"statuses": stat(got), "closed": closed, "secs": round(time.time() - t0, 2), "send_error": err,
+                "body": got.split(b"\r\n\r\n", 1)[-1][:80].decode("latin-1")})
+elif case == "pl_crlf":
+    # A request and a trailing CRLF in one write: answered at once.
+    s = conn(); t0 = time.time()
+    s.sendall(b"GET /ok HTTP/1.1\r\nHost: app.example\r\n\r\n\r\n")
+    s.settimeout(5); got = b""
+    while b"\r\n\r\n" not in got:
+        d = s.recv(65536)
+        if not d: break
+        got += d
+    out.update({"statuses": stat(got), "secs": round(time.time() - t0, 2)})
+elif case.startswith("pl_incomplete:"):
+    # Request 1 and the first bytes of request 2, never completed: what the
+    # client gets for request 1, and when the connection ends.
+    wait = float(case.split(":")[1])
+    s = conn(); t0 = time.time()
+    s.sendall(b"GET /ok HTTP/1.1\r\nHost: app.example\r\n\r\nGET /ok HTTP/1.1\r\nHo")
+    s.settimeout(0.2); got = b""; first = None; closed = None
+    while time.time() - t0 < wait:
+        try:
+            d = s.recv(65536)
+            if not d: closed = round(time.time() - t0, 2); break
+            if first is None: first = round(time.time() - t0, 2)
+            got += d
+        except socket.timeout: pass
+        except (ConnectionError, ssl.SSLError): closed = round(time.time() - t0, 2); break
+    out.update({"statuses": stat(got), "first_answer_secs": first, "closed_secs": closed})
+elif case.startswith("deadline2:"):
+    # Request 1 answered; 2 s later the first bytes of request 2 and nothing
+    # more: when the connection ends, counted from request 2's first byte.
+    wait = float(case.split(":")[1])
+    s = conn(); s.sendall(b"GET /ok HTTP/1.1\r\nHost: app.example\r\n\r\n")
+    got1, _ = drain(s, 1); time.sleep(1)
+    t0 = time.time(); s.sendall(b"GET /ok HTTP/1.1\r\nHo")
+    s.settimeout(0.2); closed = None; got = b""
+    while time.time() - t0 < wait:
+        try:
+            d = s.recv(65536)
+            if not d: closed = round(time.time() - t0, 2); break
+            got += d
+        except socket.timeout: pass
+        except (ConnectionError, ssl.SSLError): closed = round(time.time() - t0, 2); break
+    out.update({"first": stat(got1), "after": stat(got), "closed_after_req2_first_byte": closed})
+elif case.startswith("rshape:"):
+    # Bytes shaped like a response, sent by a client: what the client gets and
+    # what reaches the backend (every new backend record, in order).
+    _, v, evs = case.split(":", 2)
+    tag = "rs-%s-%d" % (v, int(time.time() * 1000) % 100000000)
+    req = ("GET /ok HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\nConnection: close\r\n\r\n" % tag).encode()
+    payload = {"cl0": b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n",
+               "cl0_then_req": b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n" + req,
+               "nocl_then_req": b"HTTP/1.1 200 OK\r\nX-A: b\r\n\r\n" + req}[v]
+    def nlines(f):
+        try: return sum(1 for _ in open(f))
+        except FileNotFoundError: return 0
+    before = {f: nlines(f) for f in evs.split(",")}
+    r = one(payload, 3); time.sleep(0.5)
+    new = []
+    for f in evs.split(","):
+        try:
+            for l in list(open(f))[before[f]:]:
+                d = json.loads(l); new.append({"line": d.get("line"), "seq": d.get("seq"), "be": f})
+        except FileNotFoundError:
+            pass
+    out.update(r); out.update({"variant": v, "backend": new, "request_reached": any(x["seq"] == tag for x in new)})
+elif case.startswith("rsfollow:"):
+    # Bytes shaped like a response, then a request the listener's policy must
+    # refuse (or, with "none", no prefix: the control), in one write or two
+    # (30 ms apart). Records what the client gets and whether the refused
+    # request reached a backend.
+    _, v, path, split, evs = case.split(":", 4)
+    tag = "rf-%s-%s-%s-%d" % (v, path.strip("/"), split, int(time.time() * 1000) % 100000000)
+    req = ("GET %s HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\nConnection: close\r\n\r\n" % (path, tag)).encode()
+    pre = {"none": b"", "cl0": b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n",
+           "nocl": b"HTTP/1.1 200 OK\r\nX-A: b\r\n\r\n"}[v]
+    def nlines(f):
+        try: return sum(1 for _ in open(f))
+        except FileNotFoundError: return 0
+    before = {f: nlines(f) for f in evs.split(",")}
+    s = conn()
+    if split == "two" and pre:
+        s.sendall(pre); time.sleep(0.03); s.sendall(req)
+    else:
+        s.sendall(pre + req)
+    got, closed = drain(s, 3); time.sleep(0.5)
+    new = []
+    for f in evs.split(","):
+        try:
+            for l in list(open(f))[before[f]:]:
+                d = json.loads(l); new.append({"line": d.get("line"), "seq": d.get("seq")})
+        except FileNotFoundError:
+            pass
+    out.update({"statuses": stat(got), "closed": closed, "backend": new,
+                "refused_reached": any(x["seq"] == tag for x in new)})
+elif case.startswith("bypass:"):
+    _, kind, form, evs = case.split(":", 3)
+    t = ntag("bp-%s-%s" % (kind, form)); before = {f: nlines(f) for f in evs.split(",")}
+    r2 = b"GET /admin HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\n" % t.encode()
+    if form == "pad":
+        a = req1(kind, t + "-r1") + r2 + b"X-Pad: "
+        b = b"GET /ok HTTP/1.1\r\nHost: app.example\r\n\r\n"
+    else:
+        full = r2 + b"\r\n"; a = req1(kind, t + "-r1") + full[:8]; b = full[8:]
+    s = conn(); got, closed = steps(s, [(0, a), (0.5, b)], 3); time.sleep(0.5)
+    new = records(evs, before)
+    out.update({"statuses": stat(got), "closed": closed, "backend": new,
+                "r1_reached": any(x["seq"] == t + "-r1" for x in new),
+                "refused_reached": any(x["seq"] == t for x in new)})
+elif case.startswith("sseend:"):
+    evs = case.split(":", 1)[1]
+    t = ntag("sse"); before = {f: nlines(f) for f in evs.split(",")}
+    a = b"GET /stream HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s-r1\r\n\r\n" % t.encode()
+    p1 = b"GET /admin HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\nX-Pad: " % t.encode()
+    p2 = b"GET /ok HTTP/1.1\r\nHost: app.example\r\n\r\n"
+    s = conn(); got, closed = steps(s, [(0, a), (1.0, p1), (3.0, p2)], 3); time.sleep(0.5)
+    new = records(evs, before)
+    out.update({"statuses": stat(got), "closed": closed, "backend": new,
+                "refused_reached": any(x["seq"] == t for x in new)})
+elif case.startswith("ferr_body:"):
+    _, bad, path, evs = case.split(":", 3)
+    t = ntag("fe-%s" % bad); before = {f: nlines(f) for f in evs.split(",")}
+    pre = {"nonhttp": b"\x16\x03\x01\x00\x05hello", "badhead": b"GET /ok HTTP/1.1\r\nHost: app.example\r\nX-A: a\r\n b\r\n\r\n"}[bad]
+    head = b"POST %s HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\nContent-Length: 10\r\n\r\n" % (path.encode(), t.encode())
+    tail = b"GET /ok HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s-r3\r\n\r\n" % t.encode()
+    s = conn(); got, closed = steps(s, [(0, pre), (0.3, head), (0.3, b"0123456789"), (0.3, tail)], 3); time.sleep(0.5)
+    new = records(evs, before)
+    out.update({"statuses": stat(got), "closed": closed, "backend": new,
+                "post_reached": any(x["seq"] == t for x in new), "r3_reached": any(x["seq"] == t + "-r3" for x in new)})
+elif case.startswith("kept429:") or case.startswith("parked:"):
+    evs = case.split(":", 1)[1]; nm = case.split(":", 1)[0]
+    t = ntag(nm); before = {f: nlines(f) for f in evs.split(",")}
+    import threading
+    hold = {}
+    def holder():
+        h = conn()
+        hb = (b"POST /v1/chat/completions HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s-hold\r\nX-Hold: 3\r\n"
+              b"Content-Type: application/json\r\nContent-Length: %d\r\n\r\n" % (t.encode(), len(CHAT)) + CHAT)
+        g, _ = steps(h, [(0, hb)], 5); hold["statuses"] = stat(g)
+    th = threading.Thread(target=holder); th.start(); time.sleep(0.5)
+    head = (b"POST /v1/chat/completions HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\n"
+            b"Content-Type: application/json\r\nContent-Length: %d\r\n\r\n" % (t.encode(), len(CHAT)))
+    s = conn(); g1, c1 = steps(s, [(0, head + CHAT[:20]), (0.3, CHAT[20:])], 1.5 if nm == "kept429" else 5)
+    g2, c2 = (b"", c1)
+    if not c1:
+        g2, c2 = steps(s, [(2.0 if nm == "kept429" else 0, req1("chat", t + "-r2"))], 3)
+    th.join(); time.sleep(0.5)
+    new = records(evs, before)
+    out.update({"holder": hold.get("statuses"), "statuses": stat(g1) + stat(g2), "closed": c2, "backend": new,
+                "second_reached": any(x["seq"] == t for x in new), "r2_reached": any(x["seq"] == t + "-r2" for x in new)})
+elif case.startswith("legit:"):
+    _, form, kind, evs = case.split(":", 3)
+    t = ntag("lg-%s-%s" % (form, kind)); before = {f: nlines(f) for f in evs.split(",")}
+    path = b"/v1/chat/completions" if kind == "chat" else b"/ok"
+    body = CHAT if kind == "chat" else b"x" * 3000
+    base = b"POST %s HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\nContent-Type: application/json\r\n" % (path, t.encode())
+    if form == "cont100":
+        plan = [(0, base + b"Expect: 100-continue\r\nContent-Length: %d\r\n\r\n" % len(body)), (0.5, body)]
+    elif form == "bodyreads":
+        k = len(body) // 3
+        plan = [(0, base + b"Content-Length: %d\r\n\r\n" % len(body) + body[:k]), (0.2, body[k:2 * k]), (0.2, body[2 * k:])]
+    else:
+        k = len(body) // 3; ch = lambda b: b"%x\r\n" % len(b) + b + b"\r\n"
+        plan = [(0, base + b"Transfer-Encoding: chunked\r\n\r\n" + ch(body[:k])), (0.2, ch(body[k:2 * k])), (0.2, ch(body[2 * k:]) + b"0\r\n\r\n")]
+    s = conn(); g1, c1 = steps(s, plan, 1.5)
+    g2, c2 = (b"", c1)
+    if not c1:
+        g2, c2 = steps(s, [(0, req1(kind, t + "-r2"))], 2)
+    time.sleep(0.5); new = records(evs, before)
+    out.update({"statuses": stat(g1) + stat(g2), "closed": c2, "backend": new,
+                "r1_reached": any(x["seq"] == t for x in new), "r2_reached": any(x["seq"] == t + "-r2" for x in new)})
+elif case.startswith("hrow:") or case.startswith("stick:"):
+    import os
+    try: TOK = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".l7tok")).read().strip()
+    except FileNotFoundError: TOK = ""
+    LONG = "X-" + "a" * 140
+    BEARER = "Authorization: Bearer " + TOK + "\r\n"
+    HROWS = {  # method, path, header lines ('|' = the second write), body
+        # prefix names, whole heads
+        "hostovr_pol":   ("GET", "/ok", "Host: admin.example\r\nHost-Override: app.example\r\n", ""),
+        "hostname_pol":  ("GET", "/ok", "Host: admin.example\r\nHostname: app.example\r\n", ""),
+        "hostovr_route": ("GET", "/ok", "Host: app.example\r\nHost-Override: other.example\r\n", ""),
+        "hostovr_ok":    ("GET", "/ok", "Host: app.example\r\nHost-Override: admin.example\r\n", ""),
+        "longname":      ("GET", "/ok", "Host: admin.example\r\n" + LONG + ": app.example\r\n", ""),
+        "twohost":       ("GET", "/ok", "Host: admin.example\r\nHost: app.example\r\n", ""),
+        "emptyhost":     ("GET", "/ok", "Host: \r\n", ""),
+        "authx":         ("POST", "/v1/chat/completions", "Host: app.example\r\nAuthorization-X: Bearer " + TOK + "\r\n", CHAT),
+        "xmodelver":     ("POST", "/v1/chat/completions", "Host: app.example\r\n" + BEARER + "X-Model-Version: other-model\r\n", CHAT),
+        "xapikeyid":     ("POST", "/v1/chat/completions", "Host: app.example\r\n" + BEARER + "X-Api-Key-Id: k-not-a-key\r\n", CHAT),
+        # controls
+        "bearer_ok":     ("POST", "/v1/chat/completions", "Host: app.example\r\n" + BEARER, CHAT),
+        "bearer_none":   ("POST", "/v1/chat/completions", "Host: app.example\r\n", CHAT),
+        "xapikey_ctl":   ("POST", "/v1/chat/completions", "Host: app.example\r\n" + BEARER + "X-Api-Key: k-not-a-key\r\n", CHAT),
+        "host_ok":       ("GET", "/ok", "Host: app.example\r\n", ""),
+        # the audit's split rows
+        "bearer_splitname": ("POST", "/v1/chat/completions", "Host: app.example\r\nX-|Authorization: Bearer " + TOK + "\r\n", CHAT),
+        "bearer_splitval_bad": ("POST", "/v1/chat/completions", "Host: app.example\r\nAuthorization: Bearer junk|" + TOK + "\r\n", CHAT),
+        "bearer_splitval_ok": ("POST", "/v1/chat/completions", "Host: app.example\r\nAuthorization: Bearer " + TOK[:40] + "|" + TOK[40:] + "\r\n", CHAT),
+        "xapikey_splitname": ("POST", "/v1/chat/completions", "Host: app.example\r\n" + BEARER + "Foo-|X-Api-Key: k-not-a-key\r\n", CHAT),
+    }
+    def rec(evs, seq):
+        r = []
+        for f in evs.split(","):
+            try:
+                for l in open(f):
+                    d = json.loads(l)
+                    if d.get("seq") == seq:
+                        r.append({"be": f.rsplit("-", 1)[-1].split(".")[0], "host": d.get("host"), "xfh": d.get("xfh"),
+                                  "x_api_key": d.get("x_api_key")})
+            except FileNotFoundError:
+                pass
+        return r
+    if case.startswith("hrow:"):
+        _, row, evs = case.split(":", 2)
+        m, path, hdrs, body = HROWS[row]
+        seq = ntag("hr-" + row)
+        extra = ("Content-Type: application/json\r\nContent-Length: %d\r\n" % len(body)) if body else ""
+        text = "%s %s HTTP/1.1\r\n%sX-Seq: %s\r\n%sConnection: close\r\n\r\n" % (m, path, hdrs, seq, extra)
+        parts = [p.encode() for p in text.split("|")]
+        parts[-1] += body.encode() if isinstance(body, str) else body
+        plan = [(0 if i == 0 else 0.03, p) for i, p in enumerate(parts)]
+        try:
+            s = conn(); got, closed = steps(s, plan, 3)
+        except (ConnectionError, ssl.SSLError, OSError):
+            got, closed = b"", True
+        time.sleep(0.5)
+        stage = [l.split(b":", 1)[1].strip().decode() for l in got.split(b"\r\n") if l.lower().startswith(b"x-loxilb-refusal-stage:")]
+        out.update({"row": row, "statuses": stat(got), "stage": stage, "closed": closed, "backend": rec(evs, seq)})
+    else:
+        _, row, n, evs = case.split(":", 3)
+        line = {"cookie2": "Cookie2: sid=l7sticky\r\n", "cookie": "Cookie: sid=l7sticky\r\n"}[row]
+        seqs = []
+        for i in range(int(n)):
+            seq = ntag("st-%s-%d" % (row, i)); seqs.append(seq)
+            try:
+                s = conn(); s.sendall(("GET /ok HTTP/1.1\r\nHost: app.example\r\n%sX-Seq: %s\r\nConnection: close\r\n\r\n" % (line, seq)).encode())
+                drain(s, 1)
+            except (ConnectionError, ssl.SSLError, OSError):
+                pass
+        time.sleep(0.5)
+        bes = [x["be"] for q in seqs for x in rec(evs, q)]
+        out.update({"row": row, "reached": len(bes), "backends": sorted(set(bes))})
+elif case.startswith("queued:"):
+    _, form, evs = case.split(":", 2)
+    kind = "get"
+    if evs.endswith(":chat"): evs, kind = evs[:-5], "chat"
+    t = ntag("q-" + form); before = {f: nlines(f) for f in evs.split(",")}
+    R2 = {"twohost": "GET /ok HTTP/1.1\r\nHost: app.example\r\nHost: app.example\r\nX-Seq: %s-r2\r\n\r\n",
+          "unframeable": "POST /ok HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s-r2\r\nContent-Length: 5\r\nContent-Length: 6\r\n\r\nhello!",
+          "reject": "GET /admin HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s-r2\r\n\r\n"}[form] % t
+    raw = socket.socket(); raw.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+    raw.connect((vip, port)); s = raw
+    if kind == "chat":
+        s.sendall(("POST /v1/chat/completions HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\nX-Big: 1\r\n"
+                   "Content-Type: application/json\r\nContent-Length: %d\r\n\r\n" % (t, len(CHAT))).encode() + CHAT)
+    else:
+        s.sendall(("GET /big HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\n\r\n" % t).encode())
+    time.sleep(5)
+    try: s.sendall(R2.encode())
+    except OSError: pass
+    got, closed = drain(s, 20)
+    he = got.find(b"\r\n\r\n"); cl = 0
+    for l in got[:he].split(b"\r\n"):
+        if l.lower().startswith(b"content-length:"): cl = int(l.split(b":")[1])
+    body_start = he + 4 if he >= 0 else 0
+    second = got.find(b"HTTP/1.", body_start)
+    body_got = (second if second >= 0 else len(got)) - body_start
+    time.sleep(0.5); new = records(evs, before)
+    out.update({"form": form, "statuses": stat(got), "closed": closed, "body1_len": cl, "body1_received": body_got,
+                "second_status_at": (second - body_start) if second >= 0 else None,
+                "second_status_after_whole_body": second >= 0 and second - body_start == cl,
+                "r1_reached": any(x["seq"] == t for x in new), "r2_reached": any(x["seq"] == t + "-r2" for x in new)})
+elif case.startswith("trickle:"):
+    # trickle:<interval_s>:<wait>: a request head one byte every interval,
+    # never ending, until the close or <wait>; when the connection ends.
+    _, iv, wait = case.split(":"); iv = float(iv); wait = float(wait)
+    head = b"GET /ok HTTP/1.1\r\nHost: app.example\r\nX-Slow: " + b"a" * 4000
+    s = conn(); t0 = time.time(); closed = None; i = 0; s.settimeout(0.01)
+    while time.time() - t0 < wait and i < len(head):
+        try: s.sendall(head[i:i + 1]); i += 1
+        except OSError: closed = round(time.time() - t0, 2); break
+        try:
+            d = s.recv(65536)
+            if not d: closed = round(time.time() - t0, 2); break
+        except socket.timeout: pass
+        except (ConnectionError, ssl.SSLError): closed = round(time.time() - t0, 2); break
+        time.sleep(iv)
+    out.update({"closed_secs": closed, "bytes_sent": i})
 elif case == "xff_ka":
     F = "X-Forwarded-For: 203.0.113.66\r\n"
     s = conn(); s.sendall(("GET /allowed HTTP/1.1\r\n" + H + F + "X-Smuggled: xff-first\r\n\r\n").encode())

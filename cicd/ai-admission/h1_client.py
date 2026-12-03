@@ -30,6 +30,10 @@
       refuses it before it has an ID of its own. Reports both statuses and
       the refusal's headers.
 
+  owed_bad <host> <port> --after-s S [--nonce-prefix P] [--timeout S]
+      A request the backend holds, then (after S seconds, its answer still
+      owed) a request the parser cannot frame, with no ID; then reads what
+      the connection gives until it closes.
   pipelined <host> <port> --after-s S [--nonce-prefix P] [--timeout S]
       ONE connection: a full request with X-Request-Id <P>-first that the
       backend holds and then resets without answering (X-Test-Hold,
@@ -235,6 +239,32 @@ def mode_kept_bad(args):
     return 0
 
 
+def mode_owed_bad(args):
+    host = "%s:%d" % (args.host, args.port)
+    s = socket.create_connection((args.host, args.port), timeout=30)
+    n1 = args.nonce_prefix + "-first"
+    n2 = args.nonce_prefix + "-second"
+    s.sendall(request(host, n1, args.model, hold=True))
+    time.sleep(args.after_s)
+    bad = ("POST /v1/chat/completions HTTP/1.1\r\n"
+           "Host: %s\r\n"
+           "Content-Type: application/json\r\n"
+           "Content-Length: 5\r\n"
+           "Transfer-Encoding: chunked\r\n"
+           "X-Test-Nonce: %s\r\n"
+           "\r\n"
+           "0\r\n\r\n" % (host, n2))
+    s.sendall(bad.encode())
+    print(json.dumps({"nonce": n2, "action": "bad-sent"}), flush=True)
+    try:
+        st, h, b, closed = read_response(s, args.timeout)
+    except OSError:
+        st, h, b, closed = ("CLOSED", {}, b"", True)
+    print(json.dumps({"nonce": n1, "status": st, "closed": closed, "headers": gw_headers(h)}), flush=True)
+    print(json.dumps({"summary": "owed_bad", "first": st}), flush=True)
+    return 0
+
+
 def mode_pipelined(args):
     host = "%s:%d" % (args.host, args.port)
     s = socket.create_connection((args.host, args.port), timeout=30)
@@ -314,7 +344,7 @@ def mode_kept_partial(args):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["disconnect", "kept", "shed_keepalive", "kept_bad", "pipelined",
+    ap.add_argument("mode", choices=["disconnect", "kept", "shed_keepalive", "kept_bad", "owed_bad", "pipelined",
                                      "pipelined_full", "kept_partial"])
     ap.add_argument("host")
     ap.add_argument("port", type=int)
@@ -333,6 +363,8 @@ def main():
         return mode_shed_keepalive(args)
     if args.mode == "kept_bad":
         return mode_kept_bad(args)
+    if args.mode == "owed_bad":
+        return mode_owed_bad(args)
     if args.mode == "pipelined":
         return mode_pipelined(args)
     if args.mode == "pipelined_full":

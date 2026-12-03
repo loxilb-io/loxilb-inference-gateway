@@ -27,6 +27,8 @@ l3h1 (10.10.10.1) ---- llb1 (VIP 10.10.10.254) ---- l3ep1 (31.31.31.1)
 l3ep1:8110  backend.py full      HTTP/1.1; GET /stream answers 6 chunked parts
                                  0.5 s apart; closes a connection idle for 5 s
 l3ep1:8106  backend.py rawclose  reads the first bytes of a stream and closes
+l3ep1:8113  backend.py full      the second backend of the routing rows
+l3ep1:8120  jwt_local.py serve   the JWKS of a signing key made by config.sh
 
 :2101  policy, plain    -> 8110       :2131  policy, plain    -> 8110  (idle 20 s)
 :2102  no policy, plain -> 8110       :2133  policy, HTTPS    -> 8110  (idle 20 s)
@@ -53,6 +55,18 @@ and removes their files (`/tmp/l7sec-*`).
 | RW | `GET /stream`; 0.8 s later a refused request (an unframeable one, or `GET /admin` as request 2) and a valid `GET /window`, in the same write, a second write at once, or 300 ms later; on a policy rule (plain and TLS 1.3), a policy rule with `half_close_mode: hold`, and a no-policy rule (unframeable only) | `GET /window` never at the backend; closed; without hold within 1 s of the refusal; with hold the stream finishes (6 parts and the terminator) and the connection closes within 5 s |
 | RU | a refusal latched as in RW, then 20 new `Connection: close` requests on the same rule, twice | all 20 answered 200 and all 20 at the backend |
 | XF | two requests on one connection, each with `X-Forwarded-For: 203.0.113.66` | client outside the trusted ranges: the backend sees `10.10.10.1` on both; client inside: `203.0.113.66, 10.10.10.1` on both |
+| SP | each row's request head (policy operands: path, header, cookie, query, Host; rule selection by Host and path; X-Api-Key; identity headers; X-Forwarded-For) sent whole, then cut into two writes at every byte; plain and TLS 1.3 | every cut gets the whole send's answer, and the backend records the same request (X-Api-Key and X-Auth-* removed, X-Forwarded-Host on HTTPS) |
+| PL | pipelining: a request and a trailing CRLF; request 2 cut at every byte behind request 1; request 2 never completed; request 2's header deadline | answered at once; every cut as the single write; the connection ends at request 2's deadline |
+| H2P | the HTTP/2 prior-knowledge preface, whole and cut at every byte | HTTP/2 starts alike |
+| RS, RSF, RF, HD | bytes shaped like a response; the same followed by a request the policy must refuse; a read the framer refuses, then a valid request; a head that never completes | recorded (RSF: nothing the policy refuses reaches the backend) |
+| S61 | request 2 begun across the forward of request 1, across a streamed answer's end, after a framer error; a kept local refusal; legitimate later reads (100-continue, a body in three reads, a chunked body, the JSON stream route, a parked request) | no refused request reaches the backend; the legitimate reads are answered as before |
+| PN | a header whose name only begins with one the gateway reads (Host, X-Api-Key, Authorization, X-Model, Cookie) under a HOST REJECT, on host routing, on JWT and apikey-or-jwt listeners and an affinity rule; two Host lines; an empty Host; a header name of 128 bytes or more | the longer name is not read; two Hosts, an empty Host and the long name get 400 and nothing reaches the backend |
+| AU | a bearer header and an X-Api-Key header cut inside the name or the value; HTTP/2 whole fields; X-Forwarded-Host at every cut on HTTPS | a credential is read from its exact, whole header only |
+| Q4 | request 2 refused (two Host lines, an unframeable request, a REJECT) while request 1's large answer is still queued for a client that does not read | no second status line inside request 1's answer; request 2 never at the backend |
+
+The JWT listeners have no key store in this scenario, so a token the gateway
+accepts is refused at the next stage (`503`, refusal stage `ratelimit`); a
+token it refuses gets `401` at `auth`.
 
 ## Run
 

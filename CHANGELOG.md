@@ -19,6 +19,15 @@ inference-gateway delta is enumerated in detail.
   refused with 400; a request refused while an earlier answer is still being
   sent may cut that answer, unless the rule holds a half-closed client.
 
+- A client that sent bytes shaped like an HTTP response got 503 or 400 (AI
+  gateway), 405 (MCP), or no answer (other services) - the routing parser
+  also read responses - such bytes now take the path of any input that is
+  not HTTP: 400 on AI-gateway and MCP services, relayed on others.
+
+- A request followed in the same read by the start of a second one is
+  answered when the second head is complete; if it never completes, the
+  connection ends at the header deadline without an answer.
+
 - **Behaviour change.** A fullproxy rule that repeats the host, `path_prefix`
   and `model_name` of a rule already on its listener with another
   `path_match_mode` is refused with 400, naming that rule. `disabled` (or no
@@ -44,6 +53,16 @@ inference-gateway delta is enumerated in detail.
   kept connection - it was decided when the backend connection was set up -
   every request is now decided, and the forwarded chain and the route's
   header operations now also apply to every request.
+
+- A request whose head arrived in more than one read could be routed,
+  matched by L7 policy or authenticated on part of a header or of the
+  request target - the routing parser was fed each read and kept the last
+  piece of a cut field - the head is now parsed once, whole.
+
+- A header whose name began with Host, X-Api-Key, Authorization, X-Model,
+  X-Request-Id, Cookie or traceparent was read as that header - names were
+  compared by prefix - only the exact name is read; a second or empty Host,
+  and a header name of 128 bytes or more, are refused 400.
 
 - With trusted ranges, a client outside them could put addresses of its
   choosing in the forwarded chain the backend received - the chain was

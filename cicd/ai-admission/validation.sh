@@ -1330,6 +1330,15 @@ $hexec l3h1 python3 "$(pwd)/h1_client.py" kept_partial $VIP $PORT_H1 --nonce-pre
 RGS=$(grep '"nonce": "capRGs-next", "status"' /tmp/ai-admission-RGs.out 2>/dev/null | head -n1)
 chk RG13 "first request served; the kept backend connection closed under the next one's head: 502" "200 502" "$(grep '"summary": "kept_partial"' /tmp/ai-admission-RGs.out | jq -r '"\(.first) \(.second)"')"
 chk RG14 "no stage, and the next request's own X-Request-Id" "absent capRGs-next" "$(printf '%s' "$RGS" | jq -r '"\(.headers["x-loxilb-refusal-stage"] // "absent") \(.headers["x-request-id"] // "absent")"')"
+# One kept connection: a request the backend holds, and while its answer is
+# owed a request the parser cannot frame. Nothing is written for the second;
+# the first request's completion keeps its own ID.
+$hexec l3h1 python3 "$(pwd)/h1_client.py" owed_bad $VIP $PORT_H1 --nonce-prefix capRGo --after-s 1 --timeout 20 > /tmp/ai-admission-RGo.out 2>&1 &
+chk RG15 "owed: the first request reached the backend and is held" 1 "$(wait_receipts capRGo-first 1 15)"
+for i in $(seq 1 10); do grep -q 'bad-sent' /tmp/ai-admission-RGo.out 2>/dev/null && break; sleep 1; done
+sleep 1; release capRGo-first; wait
+chk RG16 "the first request's completion is recorded under its own ID" 1 "$(wait_count_for capRGo-first data.ai.complete 1 20)"
+chk RG17 "and no refusal under it" 0 "$(count_for capRGo-first sec.ai.deny)"
 
 # ── HR: the request ID is not an affinity key ───────────────────────────────
 # A rule with a hash selector (CHWBL, sel 8) of this row's own. A request
