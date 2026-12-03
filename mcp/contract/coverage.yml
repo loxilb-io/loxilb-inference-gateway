@@ -115,6 +115,30 @@ operations:
   tools:
   - ai_kv_inventory_get
   impact: none
+- op: GET /config/ai/mcpauthzprovider
+  excluded: MCP authorization configuration is administered through the management API; no bridge tool is exposed.
+- op: POST /config/ai/mcpauthzprovider
+  excluded: MCP authorization configuration is administered through the management API; no bridge tool is exposed.
+- op: DELETE /config/ai/mcpauthzprovider/{name}
+  excluded: MCP authorization configuration is administered through the management API; no bridge tool is exposed.
+- op: GET /config/ai/mcpauthzprovider/{name}
+  excluded: MCP authorization configuration is administered through the management API; no bridge tool is exposed.
+- op: GET /config/ai/mcpprofile
+  excluded: MCP authorization configuration is administered through the management API; no bridge tool is exposed.
+- op: POST /config/ai/mcpprofile
+  excluded: MCP authorization configuration is administered through the management API; no bridge tool is exposed.
+- op: DELETE /config/ai/mcpprofile/{name}
+  excluded: MCP authorization configuration is administered through the management API; no bridge tool is exposed.
+- op: GET /config/ai/mcpprofile/{name}
+  excluded: MCP authorization configuration is administered through the management API; no bridge tool is exposed.
+- op: GET /config/ai/mcpupstreamcredential
+  excluded: MCP authorization configuration is administered through the management API; no bridge tool is exposed.
+- op: POST /config/ai/mcpupstreamcredential
+  excluded: MCP authorization configuration is administered through the management API; no bridge tool is exposed.
+- op: DELETE /config/ai/mcpupstreamcredential/{name}
+  excluded: MCP authorization configuration is administered through the management API; no bridge tool is exposed.
+- op: GET /config/ai/mcpupstreamcredential/{name}
+  excluded: MCP authorization configuration is administered through the management API; no bridge tool is exposed.
 - op: GET /config/ai/model-profiles
   tools:
   - ai_model_profile_list

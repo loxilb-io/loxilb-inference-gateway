@@ -115,4 +115,15 @@ func TestLbCreateValidatesServiceExtraBeforeRequest(t *testing.T) {
 	if svc["fc_mode"] != "observe" {
 		t.Errorf("fc_mode not forwarded: %v", svc)
 	}
+
+	for _, profile := range []string{"example-profile", ""} {
+		good.ServiceExtra = map[string]any{"mcp_profile": profile}
+		if _, out, err := d.lbCreate(guard.RoleAdmin)(context.Background(), nil, good); err != nil || out.Action != "executed" {
+			t.Fatalf("mcp_profile %q refused: err=%v out=%+v", profile, err, out)
+		}
+		svc, _ := lastBody["serviceArguments"].(map[string]any)
+		if got := svc["mcp_profile"]; got != profile {
+			t.Fatalf("forwarded mcp_profile = %v, want %q", got, profile)
+		}
+	}
 }

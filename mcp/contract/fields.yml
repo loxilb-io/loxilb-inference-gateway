@@ -345,9 +345,12 @@ models:
       eppLastError:
         label: read-back
         desc_sha256: ae1b2c4ad540f9938317bb3cf1c02d8a077763fba06d17d29e6c1411409d6dbc
+      mcp_profile:
+        label: extra-only
+        desc_sha256: 6ec13bf0c5d8f42d03e20a2fe50dd0447b7715ff00c6e453c5ed65048a7cf20c
       mcp_protocol_version:
         label: extra-only
-        desc_sha256: 09bb08ce1e9b5aef261bf4f8e13dc7d43e3b83fbdb8fcccee07e1d98d177208e
+        desc_sha256: 64f5770484261bd789114d4a236b0be63de3d867769111b9e5d9e85068b42505
       session_header_name:
         label: extra-only
         desc_sha256: 16322ff0c74c6c5b58b993d6b303c46a7462bbcadb9e4dab435f04110164e80a
