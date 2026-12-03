@@ -94,7 +94,7 @@ func domainNames(entries []DomainEntry) []string {
 // DeleteOrder is the exact reverse.
 func TestRegistryOrder(t *testing.T) {
 	want := []string{
-		DomainEndpoint, DomainJWTAuthProfile, DomainHalfClose, DomainNetIdentity, DomainLoadBalancer, DomainKvExactBinding,
+		DomainEndpoint, DomainJWTAuthProfile, DomainMCPAuthzProvider, DomainMCPCredential, DomainMCPProfile, DomainHalfClose, DomainNetIdentity, DomainLoadBalancer, DomainKvExactBinding,
 		DomainL7Policy, DomainFirewall, DomainPolicy,
 		DomainMirror, DomainSession, DomainSessionUlCl, DomainIPFilter,
 		DomainSecurityRate, DomainBFD, DomainBGP, DomainBGPPolicyAssignment, DomainIPsec, DomainCORS,

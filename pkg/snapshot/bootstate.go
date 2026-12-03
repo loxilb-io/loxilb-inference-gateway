@@ -15,7 +15,10 @@
  */
 package snapshot
 
-import "sync"
+import (
+	"slices"
+	"sync"
+)
 
 // BootRestoreState is the boot config replay's recorded outcome: what the
 // boot loader found, what it applied, and whether the gateway is running
@@ -86,4 +89,15 @@ func BootRestoreStateGet() BootRestoreState {
 	out := bootState
 	out.Reasons = append([]string(nil), bootState.Reasons...)
 	return out
+}
+
+// RecordBootRuleRefusal records a permanent rule refusal from legacy replay.
+func RecordBootRuleRefusal(reason string) {
+	bootStateMu.Lock()
+	defer bootStateMu.Unlock()
+	bootState.Degraded = true
+	bootState.Succeeded = false
+	if !slices.Contains(bootState.Reasons, reason) {
+		bootState.Reasons = append(bootState.Reasons, reason)
+	}
 }

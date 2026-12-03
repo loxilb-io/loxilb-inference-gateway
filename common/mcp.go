@@ -18,6 +18,8 @@ import (
 )
 
 // MCPStatelessProtocolVersion is the opt-in transport contract implemented by the proxy.
+const MCPManagedProtocolVersion = "2025-11-25"
+
 const MCPStatelessProtocolVersion = "2026-07-28"
 
 // ValidateMCPService refuses settings that would bypass validation or introduce affinity.
@@ -26,8 +28,8 @@ func ValidateMCPService(serv *LbServiceArg) error {
 	if serv.MCPProtocolVersion == "" {
 		return nil
 	}
-	if serv.MCPProtocolVersion != MCPStatelessProtocolVersion {
-		return fmt.Errorf("mcp_protocol_version must be empty or %s", MCPStatelessProtocolVersion)
+	if serv.MCPProtocolVersion != MCPStatelessProtocolVersion && serv.MCPProtocolVersion != MCPManagedProtocolVersion {
+		return fmt.Errorf("mcp_protocol_version must be empty, 2025-11-25 or 2026-07-28")
 	}
 	if serv.Mode != LBModeFullProxy || serv.Proto != "tcp" {
 		return fmt.Errorf("mcp_protocol_version requires mode=fullproxy (4) and protocol=tcp")
@@ -49,6 +51,28 @@ func ValidateMCPService(serv *LbServiceArg) error {
 	}
 	if serv.SockMapMode != "" && serv.SockMapMode != SockMapModeOff {
 		return fmt.Errorf("mcp_protocol_version requires sockMapMode=off (every request must be validated)")
+	}
+	return nil
+}
+
+// ValidateMCPPair checks the effective profile and transport after replacement.
+func ValidateMCPPair(serv *LbServiceArg) error {
+	if serv.MCPProfile != "" && !ValidMCPName(string(serv.MCPProfile)) {
+		return fmt.Errorf("mcp_profile must be empty or match [a-z0-9-]{1,63}")
+	}
+	switch serv.MCPProtocolVersion {
+	case MCPManagedProtocolVersion:
+		if serv.MCPProfile == "" {
+			return fmt.Errorf("mcp_profile is required for mcp_protocol_version 2025-11-25")
+		}
+	case MCPStatelessProtocolVersion:
+		if serv.MCPProfile != "" {
+			return fmt.Errorf("managed MCP 2026-07-28 is not available in v1")
+		}
+	case "":
+		if serv.MCPProfile != "" {
+			return fmt.Errorf("mcp_profile requires mcp_protocol_version 2025-11-25")
+		}
 	}
 	return nil
 }

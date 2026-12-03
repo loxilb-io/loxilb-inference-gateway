@@ -143,7 +143,8 @@ import (
 // and depth for every band).
 // 1.13: bgp_api_adopted explicitly transfers a static speaker to API intent.
 // An absent marker never adopts YAML; migration is restamp-only.
-const SchemaVersion = "1.13"
+// 1.14 adds managed MCP declarations without assigning coverage to older documents.
+const SchemaVersion = "1.14"
 
 // DocKind identifies the document type, matching §4's "kind" field.
 const DocKind = "loxilb-snapshot"
@@ -168,6 +169,9 @@ const (
 const (
 	DomainEndpoint            = "endpoint"
 	DomainJWTAuthProfile      = "jwtauthprofile"
+	DomainMCPAuthzProvider    = "mcpauthzprovider"
+	DomainMCPCredential       = "mcpupstreamcredential"
+	DomainMCPProfile          = "mcpprofile"
 	DomainHalfClose           = "halfclose"
 	DomainNetIdentity         = "netidentity"
 	DomainLoadBalancer        = "loadbalancer"
@@ -250,7 +254,10 @@ type Domains struct {
 	// its profile by name, and restoring the rule first would bring the
 	// service up refusing every request (fail-closed 503) until the
 	// profile followed. Added in schema 1.6; absent in older documents.
-	JWTAuthProfile []cmn.JWTAuthProfileMod `json:"jwtauthprofile,omitempty"`
+	JWTAuthProfile   []cmn.JWTAuthProfileMod      `json:"jwtauthprofile,omitempty"`
+	MCPAuthzProvider []cmn.MCPAuthzProviderConfig `json:"mcpauthzprovider,omitempty"`
+	MCPCredential    []cmn.MCPCredentialConfig    `json:"mcpupstreamcredential,omitempty"`
+	MCPProfile       []cmn.MCPProfileConfig       `json:"mcpprofile,omitempty"`
 	// HalfClose carries the process-wide half-close hold settings
 	// (singleton, Set semantics on apply); nil means the defaults are in
 	// force (not configuration, not captured). Applied BEFORE loadbalancer,

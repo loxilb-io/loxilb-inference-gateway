@@ -67,7 +67,13 @@ var Migrations = []Migration{
 		ToVersion:   "1.2",
 		Apply: func(doc *Document) error {
 			if len(doc.IncludedDomains) == 0 {
-				doc.IncludedDomains = DomainNames()
+				for _, name := range DomainNames() {
+					switch name {
+					case DomainMCPAuthzProvider, DomainMCPCredential, DomainMCPProfile:
+						continue
+					}
+					doc.IncludedDomains = append(doc.IncludedDomains, name)
+				}
 			}
 			return nil
 		},
@@ -180,6 +186,7 @@ var Migrations = []Migration{
 	},
 	{FromVersion: "1.11", ToVersion: "1.12", Apply: func(doc *Document) error { return nil }},
 	{FromVersion: "1.12", ToVersion: "1.13", Apply: func(doc *Document) error { return nil }},
+	{FromVersion: "1.13", ToVersion: "1.14", Apply: func(*Document) error { return nil }},
 }
 
 // ApplyMigrations runs every registered Migration whose FromVersion matches

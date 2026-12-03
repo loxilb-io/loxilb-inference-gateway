@@ -12,6 +12,9 @@ func TestEveryDomainSaveChangeRestore(t *testing.T) {
 	h := newMockHooks()
 	fixture := sampleDocument()
 	fixture.Domains.LoadBalancer[0] = fullFieldLbRule()
+	// The codec fixture has a managed-profile field for field-completeness.
+	// This replacement exercises the independently supported stateless rule.
+	fixture.Domains.LoadBalancer[0].Serv.MCPProfile = ""
 	for _, entry := range ApplyOrder() {
 		if _, _, err := entry.Apply(h, fixture, false); err != nil {
 			t.Fatalf("fixture %s: %v", entry.Name, err)

@@ -167,6 +167,19 @@ func sampleDocument() *Document {
 		{Type: cmn.RecoveryDepKvModelProfiles, ID: "/etc/loxilb/kvprofiles",
 			Generation: "3", Digest: "sha256:5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03", Required: true},
 	}
+	p := cmn.DefaultMCPAuthzProvider()
+	p.Name, p.JWTAuthProfile, p.Audience = "kc-mcp", "kc-main", "ai-gateway"
+	p.ResourceServer = "mcp-fixture"
+	p.TokenEndpoint = "https://idp.example.test/token"
+	doc.Domains.MCPAuthzProvider = []cmn.MCPAuthzProviderConfig{p}
+	doc.Domains.MCPCredential = []cmn.MCPCredentialConfig{{
+		MCPCredentialMetadata: cmn.MCPCredentialMetadata{Name: "credential-fixture", Type: cmn.MCPCredentialBearer},
+		SealedSecret:          goldenEncrypt("synthetic-mcp-golden-fixture"),
+	}}
+	doc.Domains.MCPProfile = []cmn.MCPProfileConfig{{
+		Name: "profile-fixture", AuthzProvider: p.Name, Resource: "fixture",
+		UpstreamCredential: "credential-fixture", ToolScopes: map[string]string{"fixture-tool": "read"},
+	}}
 	return doc
 }
 

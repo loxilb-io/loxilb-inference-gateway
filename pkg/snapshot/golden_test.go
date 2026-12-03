@@ -141,6 +141,12 @@ func legacyGoldenDocument(schemaVersion string) *Document {
 	doc := goldenDocument()
 	doc.SchemaVersion = schemaVersion
 	stripRuleKnobs(doc, schemaVersion)
+	doc.Domains.MCPAuthzProvider = nil
+	doc.Domains.MCPCredential = nil
+	doc.Domains.MCPProfile = nil
+	for _, name := range []string{DomainMCPAuthzProvider, DomainMCPCredential, DomainMCPProfile} {
+		doc.IncludedDomains = withoutDomain(doc.IncludedDomains, name)
+	}
 	// bgppolicyassignment is a 1.12 domain -- every legacy schema predates
 	// it, in content and in declared coverage alike.
 	doc.Domains.BGPPolicyAssignment = nil
@@ -407,7 +413,7 @@ func TestGoldenLegacySchemas(t *testing.T) {
 						t.Fatalf("%s golden gained %q coverage through migration: %v", version, name, doc.IncludedDomains)
 					}
 				}
-				if len(doc.IncludedDomains) != len(Registry)-5 {
+				if len(doc.IncludedDomains) != len(Registry)-3-5 {
 					t.Fatalf("unexpected coverage width for %s: %v", version, doc.IncludedDomains)
 				}
 			case "1.6":
@@ -420,7 +426,7 @@ func TestGoldenLegacySchemas(t *testing.T) {
 						t.Fatalf("1.6 golden gained %q coverage through migration: %v", name, doc.IncludedDomains)
 					}
 				}
-				if len(doc.IncludedDomains) != len(Registry)-4 {
+				if len(doc.IncludedDomains) != len(Registry)-3-4 {
 					t.Fatalf("unexpected coverage width for 1.6: %v", doc.IncludedDomains)
 				}
 			case "1.7":
@@ -432,7 +438,7 @@ func TestGoldenLegacySchemas(t *testing.T) {
 						t.Fatalf("1.7 golden gained %q coverage through migration: %v", name, doc.IncludedDomains)
 					}
 				}
-				if len(doc.IncludedDomains) != len(Registry)-3 {
+				if len(doc.IncludedDomains) != len(Registry)-3-3 {
 					t.Fatalf("unexpected coverage width for 1.7: %v", doc.IncludedDomains)
 				}
 			case "1.8", "1.9", "1.10":
@@ -446,7 +452,7 @@ func TestGoldenLegacySchemas(t *testing.T) {
 						t.Fatalf("%s golden gained netidentity coverage through migration: %v", version, doc.IncludedDomains)
 					}
 				}
-				if len(doc.IncludedDomains) != len(Registry)-2 {
+				if len(doc.IncludedDomains) != len(Registry)-3-2 {
 					t.Fatalf("unexpected coverage width for %s: %v", version, doc.IncludedDomains)
 				}
 				for _, lb := range doc.Domains.LoadBalancer {
@@ -464,7 +470,7 @@ func TestGoldenLegacySchemas(t *testing.T) {
 						t.Fatalf("1.11 golden gained bgppolicyassignment coverage through migration: %v", doc.IncludedDomains)
 					}
 				}
-				if len(doc.IncludedDomains) != len(Registry)-1 {
+				if len(doc.IncludedDomains) != len(Registry)-3-1 {
 					t.Fatalf("unexpected coverage width for 1.11: %v", doc.IncludedDomains)
 				}
 				if len(doc.Domains.NetIdentity) == 0 {
@@ -482,7 +488,7 @@ func TestGoldenLegacySchemas(t *testing.T) {
 				// migration stamps DomainNames(), which now includes
 				// jwtauthprofile, halfclose, auditsink and netidentity -- preserving their
 				// historical "restore replaces everything" semantics.
-				if len(doc.IncludedDomains) != len(Registry) {
+				if len(doc.IncludedDomains) != len(Registry)-3 {
 					t.Fatalf("migration did not stamp full coverage: %v", doc.IncludedDomains)
 				}
 			}

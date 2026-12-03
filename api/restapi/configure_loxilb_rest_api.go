@@ -444,6 +444,18 @@ func configureAPI(api *operations.LoxilbRestAPIAPI) http.Handler {
 	api.AiPostConfigAiJwtauthprofileHandler = ai.PostConfigAiJwtauthprofileHandlerFunc(handler.ConfigPostJWTAuthProfile)
 	api.AiGetConfigAiJwtauthprofileAllHandler = ai.GetConfigAiJwtauthprofileAllHandlerFunc(handler.ConfigGetJWTAuthProfileAll)
 	api.AiDeleteConfigAiJwtauthprofileNameHandler = ai.DeleteConfigAiJwtauthprofileNameHandlerFunc(handler.ConfigDeleteJWTAuthProfile)
+	api.AiPostConfigAiMcpauthzproviderHandler = ai.PostConfigAiMcpauthzproviderHandlerFunc(handler.ConfigPostMCPAuthzProvider)
+	api.AiGetConfigAiMcpauthzproviderAllHandler = ai.GetConfigAiMcpauthzproviderAllHandlerFunc(handler.ConfigGetMCPAuthzProviderAll)
+	api.AiGetConfigAiMcpauthzproviderNameHandler = ai.GetConfigAiMcpauthzproviderNameHandlerFunc(handler.ConfigGetMCPAuthzProvider)
+	api.AiDeleteConfigAiMcpauthzproviderNameHandler = ai.DeleteConfigAiMcpauthzproviderNameHandlerFunc(handler.ConfigDeleteMCPAuthzProvider)
+	api.AiPostConfigAiMcpprofileHandler = ai.PostConfigAiMcpprofileHandlerFunc(handler.ConfigPostMCPProfile)
+	api.AiGetConfigAiMcpprofileAllHandler = ai.GetConfigAiMcpprofileAllHandlerFunc(handler.ConfigGetMCPProfileAll)
+	api.AiGetConfigAiMcpprofileNameHandler = ai.GetConfigAiMcpprofileNameHandlerFunc(handler.ConfigGetMCPProfile)
+	api.AiDeleteConfigAiMcpprofileNameHandler = ai.DeleteConfigAiMcpprofileNameHandlerFunc(handler.ConfigDeleteMCPProfile)
+	api.AiPostConfigAiMcpupstreamcredentialHandler = ai.PostConfigAiMcpupstreamcredentialHandlerFunc(handler.ConfigPostMCPCredential)
+	api.AiGetConfigAiMcpupstreamcredentialAllHandler = ai.GetConfigAiMcpupstreamcredentialAllHandlerFunc(handler.ConfigGetMCPCredentialAll)
+	api.AiGetConfigAiMcpupstreamcredentialNameHandler = ai.GetConfigAiMcpupstreamcredentialNameHandlerFunc(handler.ConfigGetMCPCredential)
+	api.AiDeleteConfigAiMcpupstreamcredentialNameHandler = ai.DeleteConfigAiMcpupstreamcredentialNameHandlerFunc(handler.ConfigDeleteMCPCredential)
 	// AI Gateway network-identity bindings (tenant by source network)
 	api.AiPostConfigAiNetidentityHandler = ai.PostConfigAiNetidentityHandlerFunc(handler.ConfigPostNetIdentity)
 	api.AiGetConfigAiNetidentityAllHandler = ai.GetConfigAiNetidentityAllHandlerFunc(handler.ConfigGetNetIdentityAll)
@@ -628,7 +640,9 @@ func setupGlobalMiddleware(next http.Handler) http.Handler {
 		// The half-close settings take a partial body, so a misspelt field
 		// would pass silently as "omitted"; its handler refuses unknown keys.
 		isHalfClosePost := r.Method == http.MethodPost && r.URL.Path == "/netlox/v1/config/halfclose"
-		if (isLBPost || isLBPatch || isHalfClosePost) && r.Body != nil {
+		isMCPPost := r.Method == http.MethodPost && (r.URL.Path == "/netlox/v1/config/ai/mcpauthzprovider" ||
+			r.URL.Path == "/netlox/v1/config/ai/mcpprofile" || r.URL.Path == "/netlox/v1/config/ai/mcpupstreamcredential")
+		if (isLBPost || isLBPatch || isHalfClosePost || isMCPPost) && r.Body != nil {
 			raw := &bytes.Buffer{}
 			r.Body = &teeReadCloser{Reader: io.TeeReader(r.Body, raw), Closer: r.Body}
 			r = r.WithContext(withRawLoadbalancerBodyBuffer(r.Context(), raw))

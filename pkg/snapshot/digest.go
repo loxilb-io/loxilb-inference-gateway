@@ -273,6 +273,12 @@ func domainItemJSONs(name string, d *Domains) ([]string, error) {
 		return itemJSONs(d.Endpoint)
 	case DomainJWTAuthProfile:
 		return itemJSONs(d.JWTAuthProfile)
+	case DomainMCPAuthzProvider:
+		return itemJSONs(d.MCPAuthzProvider)
+	case DomainMCPCredential:
+		return itemJSONs(d.MCPCredential)
+	case DomainMCPProfile:
+		return itemJSONs(d.MCPProfile)
 	case DomainHalfClose:
 		// Same nil-vs-configured distinction as cors.
 		if d.HalfClose == nil {

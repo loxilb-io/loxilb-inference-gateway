@@ -615,6 +615,7 @@ type ruleEnt struct {
 	tracingCatalogID            uint16 // Resolved catalog_id for tracing (0 = no tracing)
 	backendProtocol             string // Backend protocol capability: "http1", "http2", or "both"
 	mcpProtocolVersion          string
+	mcpProfile                  cmn.MCPProfileName
 	sessionHeaderName           string                  // Custom session header for persist mode (e.g., "mcp-session-id")
 	sseMode                     bool                    // SSE mode: suppress idle-timeout during streaming
 	apiKeyAuth                  string                  // data-plane credential policy AS DECLARED: "", "disabled", "required", "jwt" or "apikey-or-jwt"
@@ -1231,6 +1232,7 @@ func (R *RuleH) GetLBRule() ([]cmn.LbRuleMod, error) {
 		ret.Serv.TraceType = data.traceType             // Tracing catalog
 		ret.Serv.BackendProtocol = data.backendProtocol // Backend protocol capability
 		ret.Serv.MCPProtocolVersion = cmn.MCPVersion(data.mcpProtocolVersion)
+		ret.Serv.MCPProfile = data.mcpProfile
 		ret.Serv.SessionHeaderName = data.sessionHeaderName // Custom session header for persist mode
 		ret.Serv.SSEMode = data.sseMode                     // SSE streaming mode
 		// Surface the RESOLVED policy, never the raw configured string: an
@@ -4212,8 +4214,10 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 
 	// Reject values that cannot be represented by the fixed-size C data-plane
 	// ABI before looking up, allocating, deleting or updating any rule state.
-	if err := cmn.ValidateMCPService(&serv); err != nil {
-		return RuleArgsErr, &cmn.RuleArgumentError{Err: err}
+	if !cmn.MCPProtected(serv) {
+		if err := cmn.ValidateMCPService(&serv); err != nil {
+			return RuleArgsErr, &cmn.RuleArgumentError{Err: err}
+		}
 	}
 	if err := validateLBFixedCStringFields(serv); err != nil {
 		return RuleArgsErr, &cmn.RuleArgumentError{Err: err}
@@ -4666,6 +4670,54 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 	if noEpErr != nil {
 		return RuleArgsErr, &cmn.RuleArgumentError{Err: noEpErr}
 	}
+
+	// Resolve the credential-policy pair the rule will end up with BEFORE
+	// any state is touched, on create and replace alike. The profile rides
+	// the same preserve-on-omit replace semantics as api_key_auth (they are
+	// resolved together on purpose — the mode decides whether a profile is
+	// required, forbidden, or preserved).
+	nextApiKeyAuth := serv.ApiKeyAuth
+	existingJwtProfile := ""
+	if eRule != nil {
+		nextApiKeyAuth = apiKeyAuthOnReplace(eRule.apiKeyAuth, serv.ApiKeyAuth)
+		existingJwtProfile = eRule.jwtAuthProfile
+	}
+	nextJwtAuthProfile := serv.JwtAuthProfile
+	protected := cmn.MCPProtected(serv)
+	if protected {
+		if nextJwtAuthProfile == "" {
+			nextJwtAuthProfile = existingJwtProfile
+		}
+		profile, ok := mh.MCPConfig.profiles[string(serv.MCPProfile)]
+		if !ok {
+			return RuleArgsErr, mcpArgument(fmt.Errorf("mcp_profile %q does not exist", serv.MCPProfile))
+		}
+		provider, ok := mh.MCPConfig.providers[profile.AuthzProvider]
+		if !ok {
+			return RuleArgsErr, mcpArgument(fmt.Errorf("authz_provider %q does not exist", profile.AuthzProvider))
+		}
+		if _, ok := mh.MCPConfig.credentials[profile.UpstreamCredential]; !ok && profile.UpstreamCredential != "" {
+			return RuleArgsErr, mcpArgument(fmt.Errorf("upstream_credential %q does not exist", profile.UpstreamCredential))
+		}
+		depth, wait, err := fcQueueResolve(eRule, &serv)
+		if err != nil {
+			return RuleArgsErr, err
+		}
+		effective := serv
+		effective.ApiKeyAuth, effective.JwtAuthProfile, effective.FcMaxQueueWaitMs = nextApiKeyAuth, nextJwtAuthProfile, wait
+		if err := cmn.ValidateMCPPrerequisites(effective, provider, depth != 0); err != nil {
+			return RuleArgsErr, mcpArgument(err)
+		}
+		if l7RuleHasPolicy(sNetAddr.IP.String(), serv.ServPort, serv.Proto) {
+			return RuleArgsErr, mcpArgument(errors.New("mcp_profile cannot share a listener with an attached L7 policy"))
+		}
+	}
+	if lBActs.mode == cmn.LBModeFullProxy {
+		if err := R.mcpListenerConsistency(eRule, &rt, serv.MCPProfile); err != nil {
+			return RuleArgsErr, mcpArgument(err)
+		}
+	}
+
 	if other := R.lbListenerMCPConflict(eRule, &rt, string(serv.MCPProtocolVersion)); other != nil {
 		return RuleArgsErr, &cmn.RuleArgumentError{Err: fmt.Errorf("mcp_protocol_version: %s shares this address and port with a different MCP transport mode; all overlapping rules must agree", listenerRuleName(&other.tuples))}
 	}
@@ -4690,7 +4742,7 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 	if lBActs.mode == cmn.LBModeFullProxy {
 		if other := R.lbListenerPathModeConflict(eRule, &rt); other != nil {
 			conflict := listenerPathModeConflictError(other)
-			if !lbConfigReplay(&serv) {
+			if protected || !lbConfigReplay(&serv) {
 				return RuleArgsErr, &cmn.RuleArgumentError{Err: conflict}
 			}
 			tk.LogIt(tk.LogError, "lb-rule %s:%d restored with a rule it shares a data-plane pool with, the rule added last sets the pool: %v\n",
@@ -4705,7 +4757,7 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 	if lBActs.mode == cmn.LBModeFullProxy {
 		if other, diff := R.lbListenerTLSConflict(eRule, &rt, listenerTLSOfServ(&serv)); other != nil {
 			conflict := listenerTLSConflictError(other, diff)
-			if !lbConfigReplay(&serv) {
+			if protected || !lbConfigReplay(&serv) {
 				return RuleArgsErr, &cmn.RuleArgumentError{Err: conflict}
 			}
 			tk.LogIt(tk.LogError, "lb-rule %s:%d restored on a listener it disagrees with, the listener's settings apply: %v\n",
@@ -4713,20 +4765,12 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 		}
 	}
 
-	// Resolve the credential-policy pair the rule will end up with BEFORE
-	// any state is touched, on create and replace alike. The profile rides
-	// the same preserve-on-omit replace semantics as api_key_auth (they are
-	// resolved together on purpose — the mode decides whether a profile is
-	// required, forbidden, or preserved).
-	nextApiKeyAuth := serv.ApiKeyAuth
-	existingJwtProfile := ""
-	if eRule != nil {
-		nextApiKeyAuth = apiKeyAuthOnReplace(eRule.apiKeyAuth, serv.ApiKeyAuth)
-		existingJwtProfile = eRule.jwtAuthProfile
-	}
-	nextJwtAuthProfile, jwtProfErr := resolveJwtAuthProfile(nextApiKeyAuth, existingJwtProfile, serv.JwtAuthProfile)
-	if jwtProfErr != nil {
-		return RuleArgsErr, &cmn.RuleArgumentError{Err: jwtProfErr}
+	if !protected {
+		var jwtProfErr error
+		nextJwtAuthProfile, jwtProfErr = resolveJwtAuthProfile(nextApiKeyAuth, existingJwtProfile, serv.JwtAuthProfile)
+		if jwtProfErr != nil {
+			return RuleArgsErr, &cmn.RuleArgumentError{Err: jwtProfErr}
+		}
 	}
 
 	// The admission gate reads the credential policy once per listener, before
@@ -4739,12 +4783,15 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 		want := listenerAuth{apiKeyAuth: nextApiKeyAuth, jwtAuthProfile: nextJwtAuthProfile}
 		if other, diff := R.lbListenerAuthConflict(eRule, &rt, want); other != nil {
 			conflict := listenerAuthConflictError(other, diff)
-			if !lbConfigReplay(&serv) {
+			if protected || !lbConfigReplay(&serv) {
 				return RuleArgsErr, &cmn.RuleArgumentError{Err: conflict}
 			}
 			tk.LogIt(tk.LogError, "lb-rule %s:%d restored on a listener it disagrees with, the listener's credential policy applies: %v\n",
 				serv.ServIP, serv.ServPort, conflict)
 		}
+	}
+	if protected {
+		return RuleArgsErr, mcpArgument(errors.New("not yet available"))
 	}
 	// The PROXY protocol v2 setting is applied per rule; a listener whose rules
 	// differ is allowed and named when a rule is new or its setting changes

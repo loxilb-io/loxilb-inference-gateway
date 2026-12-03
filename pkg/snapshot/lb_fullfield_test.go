@@ -91,6 +91,7 @@ func fullFieldLbRule() cmn.LbRuleMod {
 			TraceType:          "sse",
 			BackendProtocol:    "https",
 			MCPProtocolVersion: cmn.MCPStatelessProtocolVersion,
+			MCPProfile:         "profile-fixture",
 			SessionHeaderName:  "x-session-id",
 			ModelName:          "qwen3-06b",
 			SSEMode:            true,

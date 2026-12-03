@@ -1414,8 +1414,10 @@ type LbServiceArg struct {
 	SessionHeaderName string `json:"session_header_name,omitempty"`
 	// MCPProtocolVersion opts this rule into stateless MCP validation and per-request selection.
 	// Empty preserves legacy transport. Immutable after create; omission preserves on replace.
-	MCPProtocolVersion        MCPVersion `json:"mcp_protocol_version,omitempty"`
-	MCPProtocolVersionPresent bool       `json:"-"`
+	MCPProtocolVersion        MCPVersion     `json:"mcp_protocol_version,omitempty"`
+	MCPProtocolVersionPresent bool           `json:"-"`
+	MCPProfile                MCPProfileName `json:"mcp_profile,omitempty"`
+	MCPProfilePresent         bool           `json:"-"`
 	// ModelName - LB endpoint pool selection key for AI model routing
 	// e.g. "llama-70b", "mistral-7b"; empty = wildcard pool (backward compatible)
 	ModelName string `json:"model_name,omitempty"`
@@ -2695,6 +2697,7 @@ var ErrBgpOnlyMode = errors.New("running in bgp only mode")
 
 // NetHookInterface - Go interface which needs to be implemented to talk to loxinet module
 type NetHookInterface interface {
+	MCPConfigHooks
 	NetMirrorGet() ([]MirrGetMod, error)
 	NetMirrorAdd(*MirrMod) (int, error)
 	NetMirrorDel(*MirrMod) (int, error)

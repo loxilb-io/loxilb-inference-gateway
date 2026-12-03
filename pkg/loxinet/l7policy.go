@@ -45,6 +45,7 @@ package loxinet
 import (
 	"errors"
 	"fmt"
+	"net"
 	"reflect"
 	"sort"
 	"strings"
@@ -224,6 +225,21 @@ func (na *NetAPIStruct) NetL7PolicyAdd(p *cmn.L7PolicyArg) (int, error) {
 		return RuleErrBase, fmt.Errorf("l7policy: load-balancer %q not found", p.LbId)
 	}
 
+	mh.mtx.Lock()
+	protected := false
+	rules := mh.zr.Rules
+	vip := net.ParseIP(lb.Serv.ServIP)
+	for _, peer := range rules.tables[RtLB].eMap {
+		if peer.mcpProfile != "" && peer.tuples.l3Dst.addr.IP.Equal(vip) &&
+			peer.tuples.l4Dst.valMin == lb.Serv.ServPort && peer.tuples.l4Prot.val == l7ProtoToNum(lb.Serv.Proto) {
+			protected = true
+			break
+		}
+	}
+	mh.mtx.Unlock()
+	if protected {
+		return RuleArgsErr, mcpArgument(fmt.Errorf("mcp_profile cannot share a listener with an attached L7 policy"))
+	}
 	if lb.Serv.MCPProtocolVersion != "" {
 		if err := cmn.ValidateMCPL7Policy(p.Rules); err != nil {
 			return RuleArgsErr, &cmn.RuleArgumentError{Err: err}

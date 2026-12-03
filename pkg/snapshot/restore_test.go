@@ -87,7 +87,7 @@ func mutatingCall(call string) bool {
 	if strings.HasSuffix(method, "Add") || strings.HasSuffix(method, "Del") {
 		return true
 	}
-	return method == "NetSecurityRateSet" || method == "NetIPsecConfigSet" || method == "NetGoBGPGCAdd"
+	return strings.HasPrefix(method, "NetMCP") && (strings.HasSuffix(method, "Put") || strings.HasSuffix(method, "Delete") || strings.HasSuffix(method, "Restore")) || method == "NetSecurityRateSet" || method == "NetIPsecConfigSet" || method == "NetGoBGPGCAdd"
 }
 
 func firstMutatingCall(calls []string) string {

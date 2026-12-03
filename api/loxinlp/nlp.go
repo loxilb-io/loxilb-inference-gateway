@@ -16,6 +16,7 @@
 package loxinlp
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -138,6 +139,10 @@ func applyAllConfig(name string) bool {
 	return true
 }
 
+// Boot fallback must never reopen a listener that the snapshot declared
+// protected, even if the legacy file only contains a plain alias.
+var bootMCPProtectedListeners map[string]bool
+
 func applyLoadBalancerConfig() bool {
 	var resp struct {
 		Attr []cmn.LbRuleMod `json:"lbAttr"`
@@ -154,10 +159,21 @@ func applyLoadBalancerConfig() bool {
 		tk.LogIt(tk.LogError, "nlp: Failed to Unmarshal File: %v\n", err)
 		return false
 	}
+	protected := snapshot.ProtectedMCPListeners(resp.Attr)
+	for listener := range bootMCPProtectedListeners {
+		protected[listener] = true
+	}
+	complete := true
 	for _, lb := range resp.Attr {
+		if key := snapshot.MCPListenerKey(lb.Serv); protected[key] {
+			tk.LogIt(tk.LogError, "nlp: loadbalancer listener %q: not yet available\n", key)
+			snapshot.RecordBootRuleRefusal(fmt.Sprintf("loadbalancer listener %q: not yet available", key))
+			complete = false
+			continue
+		}
 		replaySavedLbRule(dropRetiredLbKeys(&lb))
 	}
-	return true
+	return complete
 }
 
 func applySessionConfig() bool {
@@ -1860,6 +1876,9 @@ func applySnapshotBoot() snapshotBootOutcome {
 		// quarantine, the legacy replay proceeds as if it never existed.
 		return bootUnhandled
 	}
+	if doc, err := snapshot.Decode(bytes.NewReader(raw)); err == nil {
+		bootMCPProtectedListeners = snapshot.ProtectedMCPListeners(doc.Domains.LoadBalancer)
+	}
 	hostname, herr := os.Hostname()
 	if herr != nil {
 		hostname = "unknown"
@@ -2075,6 +2094,7 @@ func LbSessionGet(done bool) int {
 	defer snapshot.MarkBootConfigSettled()
 
 	if done {
+		bootMCPProtectedListeners = nil
 
 		// Sweep stale snapshot artifacts (orphaned atomic-write temp files,
 		// surplus pre-restore safety copies) left by a previous run.

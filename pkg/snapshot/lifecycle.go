@@ -162,6 +162,12 @@ var RouteLifecycles = []RouteLifecycle{
 	// state, public key sources only).
 	{Method: "post", Path: "/config/ai/jwtauthprofile", Class: ClassSnapshot, Area: DomainJWTAuthProfile, DesiredState: true},
 	{Method: "delete", Path: "/config/ai/jwtauthprofile/{name}", Class: ClassSnapshot, Area: DomainJWTAuthProfile, DesiredState: true},
+	{Method: "post", Path: "/config/ai/mcpauthzprovider", Class: ClassSnapshot, Area: DomainMCPAuthzProvider, DesiredState: true},
+	{Method: "delete", Path: "/config/ai/mcpauthzprovider/{name}", Class: ClassSnapshot, Area: DomainMCPAuthzProvider, DesiredState: true},
+	{Method: "post", Path: "/config/ai/mcpupstreamcredential", Class: ClassSnapshot, Area: DomainMCPCredential, DesiredState: true},
+	{Method: "delete", Path: "/config/ai/mcpupstreamcredential/{name}", Class: ClassSnapshot, Area: DomainMCPCredential, DesiredState: true},
+	{Method: "post", Path: "/config/ai/mcpprofile", Class: ClassSnapshot, Area: DomainMCPProfile, DesiredState: true},
+	{Method: "delete", Path: "/config/ai/mcpprofile/{name}", Class: ClassSnapshot, Area: DomainMCPProfile, DesiredState: true},
 	// --- AI network-identity bindings: snapshot domain since schema 1.11
 	// (the tenant of requests by source network; in-memory desired state of
 	// this node).
@@ -384,6 +390,9 @@ func RouteLifecycleIndex() map[string]RouteLifecycle {
 var snapshotDomainSet = map[string]bool{
 	DomainEndpoint:            true,
 	DomainJWTAuthProfile:      true,
+	DomainMCPAuthzProvider:    true,
+	DomainMCPCredential:       true,
+	DomainMCPProfile:          true,
 	DomainHalfClose:           true,
 	DomainNetIdentity:         true,
 	DomainLoadBalancer:        true,

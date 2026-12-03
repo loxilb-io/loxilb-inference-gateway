@@ -368,6 +368,11 @@ func (e *Engine) restore(raw []byte, opts RestoreOptions) (*Result, error) {
 		}
 	}
 
+	if err := mcpPreflight(e.Hooks, doc, selected, opts.Boot); err != nil {
+		result.Errors = []string{err.Error()}
+		return result, nil
+	}
+
 	// 3. PLAN -- ordered per-domain {to_delete (live), to_apply (doc)}.
 	// Read-only (Get calls only); dry-run stops here.
 	plan, err := e.stagePlan(doc, selected, opts.Boot)
@@ -754,6 +759,12 @@ func countDomain(name string, d *Domains) int {
 		return len(d.Endpoint)
 	case DomainJWTAuthProfile:
 		return len(d.JWTAuthProfile)
+	case DomainMCPAuthzProvider:
+		return len(d.MCPAuthzProvider)
+	case DomainMCPCredential:
+		return len(d.MCPCredential)
+	case DomainMCPProfile:
+		return len(d.MCPProfile)
 	case DomainHalfClose:
 		if d.HalfClose != nil {
 			return 1
@@ -893,7 +904,7 @@ func (e *Engine) persistPreRestore(doc *Document) (string, error) {
 // would compound the inconsistency rather than resolve it.
 func (e *Engine) stageApply(doc *Document, selected []DomainEntry, boot bool) ([]error, map[string]int) {
 	if !boot {
-		_, wipeErr := Wipe(e.Hooks, entryNames(selected))
+		wipeErr := mcpRestoreWipe(e.Hooks, doc, selected)
 		if wipeErr != nil {
 			return []error{fmt.Errorf("wipe: %w", wipeErr)}, nil
 		}
@@ -1002,7 +1013,7 @@ func (e *Engine) stageVerify(doc *Document, selected []DomainEntry) []error {
 func (e *Engine) rollback(preDoc *Document, selected []DomainEntry) []error {
 	var errs []error
 
-	if _, wipeErr := Wipe(e.Hooks, entryNames(selected)); wipeErr != nil {
+	if wipeErr := mcpRestoreWipe(e.Hooks, preDoc, selected); wipeErr != nil {
 		errs = append(errs, fmt.Errorf("rollback wipe: %w", wipeErr))
 	}
 

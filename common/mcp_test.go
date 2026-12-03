@@ -13,6 +13,7 @@ package common
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"regexp"
 	"strings"
@@ -27,7 +28,7 @@ func TestMCPServiceRefusesIncompatibleSettings(t *testing.T) {
 		name, word string
 		set        func(*LbServiceArg)
 	}{
-		{"version", "mcp_protocol_version", func(s *LbServiceArg) { s.MCPProtocolVersion = "2025-11-25" }},
+		{"version", "mcp_protocol_version", func(s *LbServiceArg) { s.MCPProtocolVersion = "2025-06-18" }},
 		{"nul-version", "mcp_protocol_version", func(s *LbServiceArg) { s.MCPProtocolVersion = MCPStatelessProtocolVersion + "\x00" }},
 		{"nat", "fullproxy", func(s *LbServiceArg) { s.Mode = LBModeFullNAT }},
 		{"udp", "tcp", func(s *LbServiceArg) { s.Proto = "udp" }},
@@ -154,5 +155,117 @@ func TestMCPProtocolVersionDatapathLockstep(t *testing.T) {
 	matches := regexp.MustCompile(`(?m)^#define SP_MCP_VERSION "([^"]+)"$`).FindSubmatch(raw)
 	if len(matches) != 2 || string(matches[1]) != MCPStatelessProtocolVersion {
 		t.Fatal("Go and C MCP version declarations differ")
+	}
+}
+
+func TestMCPConfig1ProviderBounds(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		min, max int32
+		field    func(*MCPAuthzProviderConfig) *int32
+	}{
+		{"snapshot_ttl_sec", 0, 45, func(p *MCPAuthzProviderConfig) *int32 { return &p.SnapshotTTL }},
+		{"lookup_timeout_ms", 100, 5000, func(p *MCPAuthzProviderConfig) *int32 { return &p.LookupTimeout }},
+		{"max_concurrent_lookups", 1, 256, func(p *MCPAuthzProviderConfig) *int32 { return &p.MaxConcurrentLookups }},
+		{"max_pending", 1, 65536, func(p *MCPAuthzProviderConfig) *int32 { return &p.MaxPending }},
+		{"max_snapshots", 1, 1000000, func(p *MCPAuthzProviderConfig) *int32 { return &p.MaxSnapshots }},
+		{"max_resources", 1, 256, func(p *MCPAuthzProviderConfig) *int32 { return &p.MaxResources }},
+		{"max_response_bytes", 4096, 4194304, func(p *MCPAuthzProviderConfig) *int32 { return &p.MaxResponseBytes }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := DefaultMCPAuthzProvider()
+			p.Name, p.JWTAuthProfile, p.Audience, p.ResourceServer = "provider", "jwt", "test", "fixture"
+			p.TokenEndpoint = "https://example.test:9443/token?local=fixture"
+			for _, value := range []int32{tc.min - 1, tc.min, tc.max, tc.max + 1} {
+				*tc.field(&p) = value
+				err := p.Validate(false)
+				if value < tc.min || value > tc.max {
+					want := fmt.Sprintf("%s must be between %d and %d", tc.name, tc.min, tc.max)
+					if err == nil || err.Error() != want {
+						t.Fatalf("invalid bound %d: %v", value, err)
+					}
+				} else if err != nil {
+					t.Fatalf("valid bound %d: %v", value, err)
+				}
+			}
+		})
+	}
+}
+
+func TestMCPConfig1ManagedRulePairing(t *testing.T) {
+	for _, tc := range []struct {
+		version MCPVersion
+		profile MCPProfileName
+		err     string
+	}{
+		{"", "", ""},
+		{"", "profile", "mcp_profile requires mcp_protocol_version 2025-11-25"},
+		{MCPStatelessProtocolVersion, "", ""},
+		{MCPStatelessProtocolVersion, "profile", "managed MCP 2026-07-28 is not available in v1"},
+		{MCPManagedProtocolVersion, "", "mcp_profile is required for mcp_protocol_version 2025-11-25"},
+		{MCPManagedProtocolVersion, "profile", ""},
+	} {
+		s := mcpTestService()
+		s.MCPProtocolVersion, s.MCPProfile = tc.version, tc.profile
+		err := ValidateMCPPair(&s)
+		if (err == nil) != (tc.err == "") || err != nil && err.Error() != tc.err {
+			t.Fatalf("%q/%q: got %v want %q", tc.version, tc.profile, err, tc.err)
+		}
+	}
+}
+
+func TestMCPConfig1ProfileScopeLimit(t *testing.T) {
+	p := MCPProfileConfig{Name: "fixture", AuthzProvider: "provider", Resource: "fixture", ToolScopes: map[string]string{}}
+	for i := 0; i < 64; i++ {
+		p.ToolScopes[fmt.Sprintf("fixture-tool-%d", i)] = "reader"
+	}
+	if err := p.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	p.ToolScopes["too-many"] = "reader"
+	if err := p.Validate(); err == nil || err.Error() != "tool_scopes must contain at most 64 entries" {
+		t.Fatalf("tool limit: %v", err)
+	}
+	p.ToolScopes = map[string]string{strings.Repeat("ä", 64): "reader"}
+	if err := p.Validate(); err == nil {
+		t.Fatal("128-byte name accepted")
+	}
+	p.ToolScopes = map[string]string{"bad\x7f": "reader"}
+	if err := p.Validate(); err == nil {
+		t.Fatal("DEL accepted in a tool name")
+	}
+}
+
+func TestMCPConfig1ProviderEndpointAndJWTChecks(t *testing.T) {
+	p := DefaultMCPAuthzProvider()
+	p.Name, p.JWTAuthProfile, p.Audience, p.ResourceServer = "fixture", "jwt", "aud", "fixture"
+	for _, tc := range []struct {
+		name, endpoint string
+		valid          bool
+	}{
+		{"https-port-and-query", "https://id.example.test:9443/token?client=fixture", true},
+		{"http", "http://id.example.test/token", false},
+		{"missing-host", "https:///token", false},
+		{"relative", "/token", false},
+		{"userinfo", "https://fixture:synthetic@id.example.test/token", false},
+		{"fragment", "https://id.example.test/token#fixture", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p.TokenEndpoint = tc.endpoint
+			err := p.Validate(false)
+			if tc.valid && err != nil {
+				t.Fatal(err)
+			}
+			if !tc.valid {
+				const want = "token_endpoint must be an absolute HTTPS URL with a host and without userinfo or fragment"
+				if err == nil || err.Error() != want {
+					t.Fatalf("endpoint refusal must be secret-free: got error=%t", err != nil)
+				}
+			}
+		})
+	}
+	if err := p.ValidateJWT(JWTAuthProfileMod{Name: "jwt", Audiences: []string{"aud"}, AuthorizationPassthrough: true}); err == nil ||
+		err.Error() != `jwt_auth_profile "jwt" must have authorization_passthrough=false` {
+		t.Fatalf("JWT passthrough refusal: %v", err)
 	}
 }

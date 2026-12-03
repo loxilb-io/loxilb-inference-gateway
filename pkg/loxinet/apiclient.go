@@ -20,7 +20,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
+	"slices"
 	"time"
 
 	cmn "github.com/loxilb-io/loxilb/common"
@@ -380,6 +382,10 @@ func (na *NetAPIStruct) NetLbRuleAdd(lm *cmn.LbRuleMod) (int, error) {
 	if na.BgpPeerMode {
 		return RuleErrBase, errors.New("running in bgp only mode")
 	}
+	// Serialize rule publication with L7 attachment without reversing the
+	// l7PolMux -> mh.mtx lock order.
+	l7PolMux.Lock()
+	defer l7PolMux.Unlock()
 	mh.mtx.Lock()
 	defer mh.mtx.Unlock()
 	var ips []string
@@ -767,6 +773,12 @@ func (na *NetAPIStruct) NetJWTAuthProfileAdd(pm *cmn.JWTAuthProfileMod) (int, er
 	mh.mtx.Lock()
 	defer mh.mtx.Unlock()
 
+	for _, name := range slices.Sorted(maps.Keys(mh.MCPConfig.providers)) {
+		p := mh.MCPConfig.providers[name]
+		if p.JWTAuthProfile == pm.Name && p.ValidateJWT(*pm) != nil {
+			return JwtAuthProfileArgErr, cmn.NewConflictError("jwt_auth_profile %q would invalidate MCP authorization provider %q", pm.Name, name)
+		}
+	}
 	return mh.JWTAuthProfiles.ProfileAdd(pm)
 }
 
@@ -782,6 +794,11 @@ func (na *NetAPIStruct) NetJWTAuthProfileDel(name string) (int, error) {
 	mh.mtx.Lock()
 	defer mh.mtx.Unlock()
 
+	for _, p := range mh.MCPConfig.providers {
+		if p.JWTAuthProfile == name {
+			return JwtAuthProfileArgErr, cmn.NewConflictError("jwt_auth_profile %q is referenced by one or more MCP authorization providers", name)
+		}
+	}
 	return mh.JWTAuthProfiles.ProfileDel(name)
 }
 

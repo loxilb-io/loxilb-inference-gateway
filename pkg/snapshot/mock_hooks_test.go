@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 
 	cmn "github.com/loxilb-io/loxilb/common"
 )
@@ -39,7 +40,10 @@ import (
 // over any hook call by name, for injecting mid-apply failures, "already
 // exists" rollback-tolerance errors, and VERIFY-mismatch drift.
 type mockHooks struct {
-	Calls []string
+	mcpProviders   []cmn.MCPAuthzProviderRead
+	mcpProfiles    []cmn.MCPProfileRead
+	mcpCredentials []cmn.MCPCredentialConfig
+	Calls          []string
 
 	endpoints []cmn.EndPointMod
 	lbRules   []cmn.LbRuleMod
@@ -1189,4 +1193,69 @@ func (m *mockHooks) NetGoBGPPolicyApplyReset(a *cmn.GoBGPPolicyApply) (int, erro
 func (m *mockHooks) NetGoBGPGCReplace(target *cmn.GoBGPGlobalConfig) (int, error) {
 	m.log("NetGoBGPGCReplace")
 	return m.NetGoBGPGCAdd(target)
+}
+
+func (m *mockHooks) NetMCPAuthzProviderPut(p cmn.MCPAuthzProviderConfig, _ bool) error {
+	m.log("NetMCPAuthzProviderPut:%s", p.Name)
+	_ = m.netMCPAuthzProviderDelete(p.Name)
+	m.mcpProviders = append(m.mcpProviders, cmn.MCPAuthzProviderRead{MCPAuthzProviderConfig: p})
+	return nil
+}
+
+func (m *mockHooks) NetMCPAuthzProviderList() ([]cmn.MCPAuthzProviderRead, error) {
+	return slices.Clone(m.mcpProviders), nil
+}
+
+func (m *mockHooks) netMCPAuthzProviderDelete(name string) error {
+	m.mcpProviders = slices.DeleteFunc(m.mcpProviders, func(item cmn.MCPAuthzProviderRead) bool { return item.Name == name })
+	return nil
+}
+
+func (m *mockHooks) NetMCPAuthzProviderDelete(name string) error {
+	m.log("NetMCPAuthzProviderDelete:%s", name)
+	return m.netMCPAuthzProviderDelete(name)
+}
+
+func (m *mockHooks) NetMCPProfilePut(p cmn.MCPProfileConfig) error {
+	m.log("NetMCPProfilePut:%s", p.Name)
+	_ = m.netMCPProfileDelete(p.Name)
+	m.mcpProfiles = append(m.mcpProfiles, cmn.MCPProfileRead{MCPProfileConfig: p})
+	return nil
+}
+
+func (m *mockHooks) NetMCPProfileList() ([]cmn.MCPProfileRead, error) {
+	return slices.Clone(m.mcpProfiles), nil
+}
+
+func (m *mockHooks) netMCPProfileDelete(name string) error {
+	m.mcpProfiles = slices.DeleteFunc(m.mcpProfiles, func(item cmn.MCPProfileRead) bool { return item.Name == name })
+	return nil
+}
+
+func (m *mockHooks) NetMCPProfileDelete(name string) error {
+	m.log("NetMCPProfileDelete:%s", name)
+	return m.netMCPProfileDelete(name)
+}
+
+func (m *mockHooks) NetMCPCredentialRestore(p cmn.MCPCredentialConfig) error {
+	m.log("NetMCPCredentialRestore:%s", p.Name)
+	m.mcpCredentials = slices.DeleteFunc(m.mcpCredentials, func(item cmn.MCPCredentialConfig) bool { return item.Name == p.Name })
+	m.mcpCredentials = append(m.mcpCredentials, p)
+	return nil
+}
+
+func (m *mockHooks) NetMCPCredentialCapture() ([]cmn.MCPCredentialConfig, error) {
+	return slices.Clone(m.mcpCredentials), nil
+}
+
+func (m *mockHooks) NetMCPCredentialDelete(name string) error {
+	m.log("NetMCPCredentialDelete:%s", name)
+	m.mcpCredentials = slices.DeleteFunc(m.mcpCredentials, func(item cmn.MCPCredentialConfig) bool { return item.Name == name })
+	return nil
+}
+
+func (m *mockHooks) NetMCPCredentialPut(cmn.MCPCredentialWrite) error { panic("not used by snapshots") }
+
+func (m *mockHooks) NetMCPCredentialList() ([]cmn.MCPCredentialRead, error) {
+	panic("snapshot should capture desired credential configuration")
 }

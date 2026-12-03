@@ -63,6 +63,9 @@ func ConfigPostLoadbalancer(params operations.PostConfigLoadbalancerParams, prin
 	if err != nil {
 		return errorResponseWithCode(http.StatusBadRequest, "malformed load-balancer body")
 	}
+	if pres.svcIsNull("mcp_profile") {
+		return errorResponseWithCode(http.StatusBadRequest, "mcp_profile must not be null")
+	}
 	if pres.svcIsNull("mcp_protocol_version") {
 		return errorResponseWithCode(http.StatusBadRequest, "mcp_protocol_version must not be null")
 	}
@@ -231,6 +234,8 @@ func ConfigPostLoadbalancer(params operations.PostConfigLoadbalancerParams, prin
 	applyEppArguments(&lbRules.Serv, params.Attr.ServiceArguments)
 
 	// Custom session header configuration - supports both RR and Persist modes
+	lbRules.Serv.MCPProfile = cmn.MCPProfileName(params.Attr.ServiceArguments.McpProfile)
+	lbRules.Serv.MCPProfilePresent = pres.svcPresent("mcp_profile")
 	if pres.svcPresent("mcp_protocol_version") || params.Attr.ServiceArguments.McpProtocolVersion != "" {
 		lbRules.Serv.MCPProtocolVersion = cmn.MCPVersion(params.Attr.ServiceArguments.McpProtocolVersion)
 		lbRules.Serv.MCPProtocolVersionPresent = true
@@ -685,6 +690,7 @@ func serializeLBRule(lb cmn.LbRuleMod) *models.LoadbalanceEntry {
 		tmpSvc.ModelName = lb.Serv.ModelName
 	}
 
+	tmpSvc.McpProfile = string(lb.Serv.MCPProfile)
 	if lb.Serv.MCPProtocolVersion != "" {
 		version := string(lb.Serv.MCPProtocolVersion)
 		tmpSvc.McpProtocolVersion = version

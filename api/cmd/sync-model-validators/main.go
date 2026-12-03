@@ -82,6 +82,32 @@ func synchronize(source []byte) ([]byte, error) {
 	return format.Source(out)
 }
 
+// go-swagger 0.30.3 incorrectly counts the receiver for maxProperties
+// on an inline map. Keep the approved schema and correct that one expression.
+func synchronizeMCPToolScopes(source []byte, model string) ([]byte, error) {
+	signature := []byte("func (m *" + model + ") validateToolScopes(")
+	start := bytes.Index(source, signature)
+	if start < 0 {
+		return nil, fmt.Errorf("missing %s.validateToolScopes", model)
+	}
+	end := bytes.Index(source[start:], []byte("\n}"))
+	if end < 0 {
+		return nil, fmt.Errorf("unterminated %s.validateToolScopes", model)
+	}
+	end += start
+	wrong, correct := []byte("nprops := len(m)"), []byte("nprops := len(m.ToolScopes)")
+	method := source[start:end]
+	if bytes.Count(method, correct) == 1 && bytes.Count(method, wrong) == 0 {
+		return source, nil
+	}
+	if bytes.Count(method, wrong) != 1 || bytes.Contains(method, correct) {
+		return nil, fmt.Errorf("unexpected %s tool-scope validator", model)
+	}
+	result := append([]byte(nil), source[:start]...)
+	result = append(result, bytes.Replace(method, wrong, correct, 1)...)
+	return append(result, source[end:]...), nil
+}
+
 func run(path string, check bool) error {
 	info, err := os.Lstat(path)
 	if err != nil {
@@ -94,7 +120,15 @@ func run(path string, check bool) error {
 	if err != nil {
 		return err
 	}
-	out, err := synchronize(source)
+	var out []byte
+	switch filepath.Base(path) {
+	case "m_c_p_profile_write.go":
+		out, err = synchronizeMCPToolScopes(source, "MCPProfileWrite")
+	case "m_c_p_profile_read.go":
+		out, err = synchronizeMCPToolScopes(source, "MCPProfileRead")
+	default:
+		out, err = synchronize(source)
+	}
 	if err != nil || bytes.Equal(out, source) {
 		return err
 	}

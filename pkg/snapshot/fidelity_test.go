@@ -217,7 +217,7 @@ func TestMigrationStampsFullCoverageOn11Docs(t *testing.T) {
 	if doc.SchemaVersion != SchemaVersion {
 		t.Fatalf("expected migration chain to reach %q, got %q", SchemaVersion, doc.SchemaVersion)
 	}
-	if len(doc.IncludedDomains) != len(Registry) {
+	if len(doc.IncludedDomains) != len(Registry)-3 {
 		t.Fatalf("expected full coverage stamped, got %v", doc.IncludedDomains)
 	}
 }

@@ -252,7 +252,7 @@ paths:
       parameters:
         - name: components
           in: query
-          description: Comma-separated domains (endpoint, jwtauthprofile, halfclose, netidentity, loadbalancer, kvexactbinding, l7policy, firewall, policy, mirror, session, sessionulcl, ipfilter, securityrate, bfd, bgp, bgppolicyassignment, ipsec, cors, tracing, cert, auditsink). Omitted or empty selection captures all supported domains. Inspect included_domains and excluded_domains for actual coverage; certificate material and OTLP header values remain external.
+          description: Comma-separated domains (endpoint, jwtauthprofile, mcpauthzprovider, mcpupstreamcredential, mcpprofile, halfclose, netidentity, loadbalancer, kvexactbinding, l7policy, firewall, policy, mirror, session, sessionulcl, ipfilter, securityrate, bfd, bgp, bgppolicyassignment, ipsec, cors, tracing, cert, auditsink). Omitted or empty selection captures all supported domains. Inspect included_domains and excluded_domains for actual coverage; certificate material and OTLP header values remain external.
           type: string
       produces:
         - application/json
@@ -9333,6 +9333,369 @@ paths:
 #----------------------------------------------
 # AI Gateway — network-identity bindings (tenant by source network)
 #----------------------------------------------
+  '/config/ai/mcpauthzprovider':
+    post:
+      summary: Create or replace an MCP authorization provider
+      operationId: postConfigAiMcpauthzprovider
+      tags: [ai]
+      parameters:
+        - name: attr
+          in: body
+          required: true
+          schema: {$ref: '#/definitions/MCPAuthzProviderWrite'}
+      responses:
+        '200':
+          description: OK
+          schema:
+            $ref: '#/definitions/OperationResult'
+        '400':
+          description: Malformed arguments for API call
+          schema: {$ref: '#/definitions/Error'}
+        '401':
+          $ref: '#/responses/ManagementUnauthorized'
+        '403':
+          $ref: '#/responses/ManagementForbidden'
+        '409':
+          description: Resource conflict or failed dependency
+          schema: {$ref: '#/definitions/Error'}
+        '500':
+          description: Internal service error
+          schema: {$ref: '#/definitions/Error'}
+        '503':
+          description: Management store unavailable or maintenance mode
+          schema: {$ref: '#/definitions/Error'}
+    get:
+      summary: List configured MCP authorization providers
+      operationId: getConfigAiMcpauthzproviderAll
+      tags: [ai]
+      responses:
+        '200':
+          description: OK
+          schema:
+            type: object
+            required: [mcpAuthzProviderAttr]
+            properties:
+              mcpAuthzProviderAttr:
+                type: array
+                items: {$ref: '#/definitions/MCPAuthzProviderRead'}
+        '401':
+          $ref: '#/responses/ManagementUnauthorized'
+        '403':
+          $ref: '#/responses/ManagementForbidden'
+        '500':
+          description: Internal service error
+          schema: {$ref: '#/definitions/Error'}
+        '503':
+          description: Management store unavailable or maintenance mode
+          schema: {$ref: '#/definitions/Error'}
+  '/config/ai/mcpauthzprovider/{name}':
+    get:
+      summary: Read an MCP authorization provider by name
+      operationId: getConfigAiMcpauthzproviderName
+      tags: [ai]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          type: string
+          pattern: '^[a-z0-9-]{1,63}$'
+      responses:
+        '200':
+          description: OK
+          schema:
+            $ref: '#/definitions/MCPAuthzProviderRead'
+        '400':
+          description: Malformed arguments for API call
+          schema: {$ref: '#/definitions/Error'}
+        '401':
+          $ref: '#/responses/ManagementUnauthorized'
+        '403':
+          $ref: '#/responses/ManagementForbidden'
+        '404':
+          description: Resource not found
+          schema: {$ref: '#/definitions/Error'}
+        '500':
+          description: Internal service error
+          schema: {$ref: '#/definitions/Error'}
+        '503':
+          description: Management store unavailable or maintenance mode
+          schema: {$ref: '#/definitions/Error'}
+    delete:
+      summary: Delete an MCP authorization provider by name
+      operationId: deleteConfigAiMcpauthzproviderName
+      tags: [ai]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          type: string
+          pattern: '^[a-z0-9-]{1,63}$'
+      responses:
+        '200':
+          description: OK
+          schema:
+            $ref: '#/definitions/OperationResult'
+        '400':
+          description: Malformed arguments for API call
+          schema: {$ref: '#/definitions/Error'}
+        '401':
+          $ref: '#/responses/ManagementUnauthorized'
+        '403':
+          $ref: '#/responses/ManagementForbidden'
+        '404':
+          description: Resource not found
+          schema: {$ref: '#/definitions/Error'}
+        '409':
+          description: Resource conflict or failed dependency
+          schema: {$ref: '#/definitions/Error'}
+        '500':
+          description: Internal service error
+          schema: {$ref: '#/definitions/Error'}
+        '503':
+          description: Management store unavailable or maintenance mode
+          schema: {$ref: '#/definitions/Error'}
+  '/config/ai/mcpprofile':
+    post:
+      summary: Create or replace an MCP profile
+      operationId: postConfigAiMcpprofile
+      tags: [ai]
+      parameters:
+        - name: attr
+          in: body
+          required: true
+          schema: {$ref: '#/definitions/MCPProfileWrite'}
+      responses:
+        '200':
+          description: OK
+          schema:
+            $ref: '#/definitions/OperationResult'
+        '400':
+          description: Malformed arguments for API call
+          schema: {$ref: '#/definitions/Error'}
+        '401':
+          $ref: '#/responses/ManagementUnauthorized'
+        '403':
+          $ref: '#/responses/ManagementForbidden'
+        '409':
+          description: Resource conflict or failed dependency
+          schema: {$ref: '#/definitions/Error'}
+        '500':
+          description: Internal service error
+          schema: {$ref: '#/definitions/Error'}
+        '503':
+          description: Management store unavailable or maintenance mode
+          schema: {$ref: '#/definitions/Error'}
+    get:
+      summary: List configured MCP profiles
+      operationId: getConfigAiMcpprofileAll
+      tags: [ai]
+      responses:
+        '200':
+          description: OK
+          schema:
+            type: object
+            required: [mcpProfileAttr]
+            properties:
+              mcpProfileAttr:
+                type: array
+                items: {$ref: '#/definitions/MCPProfileRead'}
+        '401':
+          $ref: '#/responses/ManagementUnauthorized'
+        '403':
+          $ref: '#/responses/ManagementForbidden'
+        '500':
+          description: Internal service error
+          schema: {$ref: '#/definitions/Error'}
+        '503':
+          description: Management store unavailable or maintenance mode
+          schema: {$ref: '#/definitions/Error'}
+  '/config/ai/mcpprofile/{name}':
+    get:
+      summary: Read an MCP profile by name
+      operationId: getConfigAiMcpprofileName
+      tags: [ai]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          type: string
+          pattern: '^[a-z0-9-]{1,63}$'
+      responses:
+        '200':
+          description: OK
+          schema:
+            $ref: '#/definitions/MCPProfileRead'
+        '400':
+          description: Malformed arguments for API call
+          schema: {$ref: '#/definitions/Error'}
+        '401':
+          $ref: '#/responses/ManagementUnauthorized'
+        '403':
+          $ref: '#/responses/ManagementForbidden'
+        '404':
+          description: Resource not found
+          schema: {$ref: '#/definitions/Error'}
+        '500':
+          description: Internal service error
+          schema: {$ref: '#/definitions/Error'}
+        '503':
+          description: Management store unavailable or maintenance mode
+          schema: {$ref: '#/definitions/Error'}
+    delete:
+      summary: Delete an MCP profile by name
+      operationId: deleteConfigAiMcpprofileName
+      tags: [ai]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          type: string
+          pattern: '^[a-z0-9-]{1,63}$'
+      responses:
+        '200':
+          description: OK
+          schema:
+            $ref: '#/definitions/OperationResult'
+        '400':
+          description: Malformed arguments for API call
+          schema: {$ref: '#/definitions/Error'}
+        '401':
+          $ref: '#/responses/ManagementUnauthorized'
+        '403':
+          $ref: '#/responses/ManagementForbidden'
+        '404':
+          description: Resource not found
+          schema: {$ref: '#/definitions/Error'}
+        '409':
+          description: Resource conflict or failed dependency
+          schema: {$ref: '#/definitions/Error'}
+        '500':
+          description: Internal service error
+          schema: {$ref: '#/definitions/Error'}
+        '503':
+          description: Management store unavailable or maintenance mode
+          schema: {$ref: '#/definitions/Error'}
+  '/config/ai/mcpupstreamcredential':
+    post:
+      summary: Create or replace an MCP upstream credential
+      operationId: postConfigAiMcpupstreamcredential
+      tags: [ai]
+      parameters:
+        - name: attr
+          in: body
+          required: true
+          schema: {$ref: '#/definitions/MCPUpstreamCredentialWrite'}
+      responses:
+        '200':
+          description: OK
+          schema:
+            $ref: '#/definitions/OperationResult'
+        '400':
+          description: Malformed arguments for API call
+          schema: {$ref: '#/definitions/Error'}
+        '401':
+          $ref: '#/responses/ManagementUnauthorized'
+        '403':
+          $ref: '#/responses/ManagementForbidden'
+        '409':
+          description: Resource conflict or failed dependency
+          schema: {$ref: '#/definitions/Error'}
+        '500':
+          description: Internal service error
+          schema: {$ref: '#/definitions/Error'}
+        '503':
+          description: Management store unavailable or maintenance mode
+          schema: {$ref: '#/definitions/Error'}
+    get:
+      summary: List configured MCP upstream credentials
+      operationId: getConfigAiMcpupstreamcredentialAll
+      tags: [ai]
+      responses:
+        '200':
+          description: OK
+          schema:
+            type: object
+            required: [mcpUpstreamCredentialAttr]
+            properties:
+              mcpUpstreamCredentialAttr:
+                type: array
+                items: {$ref: '#/definitions/MCPUpstreamCredentialRead'}
+        '401':
+          $ref: '#/responses/ManagementUnauthorized'
+        '403':
+          $ref: '#/responses/ManagementForbidden'
+        '500':
+          description: Internal service error
+          schema: {$ref: '#/definitions/Error'}
+        '503':
+          description: Management store unavailable or maintenance mode
+          schema: {$ref: '#/definitions/Error'}
+  '/config/ai/mcpupstreamcredential/{name}':
+    get:
+      summary: Read an MCP upstream credential by name
+      operationId: getConfigAiMcpupstreamcredentialName
+      tags: [ai]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          type: string
+          pattern: '^[a-z0-9-]{1,63}$'
+      responses:
+        '200':
+          description: OK
+          schema:
+            $ref: '#/definitions/MCPUpstreamCredentialRead'
+        '400':
+          description: Malformed arguments for API call
+          schema: {$ref: '#/definitions/Error'}
+        '401':
+          $ref: '#/responses/ManagementUnauthorized'
+        '403':
+          $ref: '#/responses/ManagementForbidden'
+        '404':
+          description: Resource not found
+          schema: {$ref: '#/definitions/Error'}
+        '500':
+          description: Internal service error
+          schema: {$ref: '#/definitions/Error'}
+        '503':
+          description: Management store unavailable or maintenance mode
+          schema: {$ref: '#/definitions/Error'}
+    delete:
+      summary: Delete an MCP upstream credential by name
+      operationId: deleteConfigAiMcpupstreamcredentialName
+      tags: [ai]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          type: string
+          pattern: '^[a-z0-9-]{1,63}$'
+      responses:
+        '200':
+          description: OK
+          schema:
+            $ref: '#/definitions/OperationResult'
+        '400':
+          description: Malformed arguments for API call
+          schema: {$ref: '#/definitions/Error'}
+        '401':
+          $ref: '#/responses/ManagementUnauthorized'
+        '403':
+          $ref: '#/responses/ManagementForbidden'
+        '404':
+          description: Resource not found
+          schema: {$ref: '#/definitions/Error'}
+        '409':
+          description: Resource conflict or failed dependency
+          schema: {$ref: '#/definitions/Error'}
+        '500':
+          description: Internal service error
+          schema: {$ref: '#/definitions/Error'}
+        '503':
+          description: Management store unavailable or maintenance mode
+          schema: {$ref: '#/definitions/Error'}
   '/config/ai/netidentity':
     post:
       summary: Create or replace a network-identity binding
@@ -9649,6 +10012,94 @@ responses:
     schema:
       $ref: '#/definitions/Error'
 definitions:
+  MCPAuthzProviderWrite:
+    type: object
+    required: ["name", "jwt_auth_profile", "token_endpoint", "audience", "resource_server"]
+    properties:
+      name: {"type": "string", "x-nullable": false, "pattern": "^[a-z0-9-]{1,63}$"}
+      type: {"type": "string", "x-nullable": false, "enum": ["keycloak-uma"], "default": "keycloak-uma"}
+      jwt_auth_profile: {"type": "string", "x-nullable": false, "minLength": 1}
+      token_endpoint: {"type": "string", "x-nullable": false, "format": "uri", "description": "Absolute HTTPS URL with a host and optional query string. Userinfo and fragments are rejected."}
+      audience: {"type": "string", "x-nullable": false, "minLength": 1}
+      resource_server: {"type": "string", "x-nullable": false, "minLength": 1}
+      ca_path: {"type": "string", "x-nullable": false, "description": "Node-local PEM CA bundle. An omitted or empty value uses system trust."}
+      snapshot_ttl_sec: {"type": "integer", "x-nullable": false, "format": "int32", "minimum": 0, "maximum": 45, "default": 30}
+      lookup_timeout_ms: {"type": "integer", "x-nullable": false, "format": "int32", "minimum": 100, "maximum": 5000, "default": 1000}
+      max_concurrent_lookups: {"type": "integer", "x-nullable": false, "format": "int32", "minimum": 1, "maximum": 256, "default": 32}
+      max_pending: {"type": "integer", "x-nullable": false, "format": "int32", "minimum": 1, "maximum": 65536, "default": 256}
+      max_snapshots: {"type": "integer", "x-nullable": false, "format": "int32", "minimum": 1, "maximum": 1000000, "default": 10000}
+      max_resources: {"type": "integer", "x-nullable": false, "format": "int32", "minimum": 1, "maximum": 256, "default": 64}
+      max_response_bytes: {"type": "integer", "x-nullable": false, "format": "int32", "minimum": 4096, "maximum": 4194304, "default": 262144}
+  MCPAuthzProviderRead:
+    type: object
+    additionalProperties: false
+    required: ["name", "jwt_auth_profile", "token_endpoint", "audience", "resource_server", "type", "snapshot_ttl_sec", "lookup_timeout_ms", "max_concurrent_lookups", "max_pending", "max_snapshots", "max_resources", "max_response_bytes", "state"]
+    properties:
+      name: {"type": "string", "x-nullable": false, "pattern": "^[a-z0-9-]{1,63}$"}
+      type: {"type": "string", "x-nullable": false, "enum": ["keycloak-uma"], "default": "keycloak-uma"}
+      jwt_auth_profile: {"type": "string", "x-nullable": false, "minLength": 1}
+      token_endpoint: {"type": "string", "x-nullable": false, "format": "uri", "description": "Absolute HTTPS URL with a host and optional query string. Userinfo and fragments are rejected."}
+      audience: {"type": "string", "x-nullable": false, "minLength": 1}
+      resource_server: {"type": "string", "x-nullable": false, "minLength": 1}
+      ca_path: {"type": "string", "x-nullable": false, "description": "Node-local PEM CA bundle. An omitted or empty value uses system trust."}
+      snapshot_ttl_sec: {"type": "integer", "x-nullable": false, "format": "int32", "minimum": 0, "maximum": 45, "default": 30}
+      lookup_timeout_ms: {"type": "integer", "x-nullable": false, "format": "int32", "minimum": 100, "maximum": 5000, "default": 1000}
+      max_concurrent_lookups: {"type": "integer", "x-nullable": false, "format": "int32", "minimum": 1, "maximum": 256, "default": 32}
+      max_pending: {"type": "integer", "x-nullable": false, "format": "int32", "minimum": 1, "maximum": 65536, "default": 256}
+      max_snapshots: {"type": "integer", "x-nullable": false, "format": "int32", "minimum": 1, "maximum": 1000000, "default": 10000}
+      max_resources: {"type": "integer", "x-nullable": false, "format": "int32", "minimum": 1, "maximum": 256, "default": 64}
+      max_response_bytes: {"type": "integer", "x-nullable": false, "format": "int32", "minimum": 4096, "maximum": 4194304, "default": 262144}
+      state: {"type": "string", "x-nullable": false, "enum": ["ready", "ca_unavailable"], "readOnly": true, "description": "Local CA readiness. ca_unavailable means the configured CA bundle file is missing on this node."}
+  MCPProfileWrite:
+    type: object
+    required: ["name", "authz_provider", "resource"]
+    properties:
+      name: {"type": "string", "x-nullable": false, "pattern": "^[a-z0-9-]{1,63}$"}
+      authz_provider: {"type": "string", "x-nullable": false, "minLength": 1}
+      resource: {"type": "string", "x-nullable": false, "minLength": 1}
+      tool_scopes: {"type": "object", "x-nullable": false, "maxProperties": 64, "additionalProperties": {"type": "string", "x-nullable": false, "minLength": 1}, "description": "MCP tool name of 1 to 127 UTF-8 bytes to exact Keycloak scope"}
+      upstream_credential: {"type": "string", "x-nullable": false}
+      description: {"type": "string", "x-nullable": false}
+  MCPProfileRead:
+    type: object
+    additionalProperties: false
+    required: ["name", "authz_provider", "resource", "id", "version", "referenced_by"]
+    properties:
+      name: {"type": "string", "x-nullable": false, "pattern": "^[a-z0-9-]{1,63}$"}
+      authz_provider: {"type": "string", "x-nullable": false, "minLength": 1}
+      resource: {"type": "string", "x-nullable": false, "minLength": 1}
+      tool_scopes: {"type": "object", "x-nullable": false, "maxProperties": 64, "additionalProperties": {"type": "string", "x-nullable": false, "minLength": 1}, "description": "MCP tool name of 1 to 127 UTF-8 bytes to exact Keycloak scope"}
+      upstream_credential: {"type": "string", "x-nullable": false}
+      description: {"type": "string", "x-nullable": false}
+      id: {"type": "integer", "x-nullable": false, "format": "int64", "minimum": 1, "maximum": 4294967295, "readOnly": true}
+      version: {"type": "integer", "x-nullable": false, "format": "int64", "minimum": 1, "readOnly": true}
+      referenced_by: {"type": "array", "x-nullable": false, "items": {"type": "string"}, "readOnly": true}
+  MCPUpstreamCredentialWrite:
+    type: object
+    description: "The selected credential type determines permitted fields and the secret required on create or type change."
+    required: ["name", "type"]
+    properties:
+      name: {"type": "string", "x-nullable": false, "pattern": "^[a-z0-9-]{1,63}$"}
+      type: {"type": "string", "x-nullable": false, "enum": ["oauth2-client-credentials", "static-bearer"]}
+      token_endpoint: {"type": "string", "x-nullable": false, "format": "uri", "description": "Absolute HTTPS URL with a host and optional query string. Userinfo and fragments are rejected."}
+      client_id: {"type": "string", "x-nullable": false, "minLength": 1}
+      scope: {"type": "string", "x-nullable": false}
+      ca_path: {"type": "string", "x-nullable": false, "description": "Node-local PEM CA bundle. An omitted or empty value uses system trust."}
+      client_secret: {"type": "string", "x-nullable": false, "minLength": 1, "x-write-only": true}
+      bearer: {"type": "string", "x-nullable": false, "minLength": 1, "x-write-only": true, "maxLength": 4096}
+  MCPUpstreamCredentialRead:
+    type: object
+    additionalProperties: false
+    required: ["name", "type", "state"]
+    properties:
+      name: {"type": "string", "x-nullable": false, "pattern": "^[a-z0-9-]{1,63}$"}
+      type: {"type": "string", "x-nullable": false, "enum": ["oauth2-client-credentials", "static-bearer"]}
+      token_endpoint: {"type": "string", "x-nullable": false, "format": "uri", "description": "Absolute HTTPS URL with a host and optional query string. Userinfo and fragments are rejected."}
+      client_id: {"type": "string", "x-nullable": false, "minLength": 1}
+      scope: {"type": "string", "x-nullable": false}
+      ca_path: {"type": "string", "x-nullable": false, "description": "Node-local PEM CA bundle. An omitted or empty value uses system trust."}
+      state: {"type": "string", "x-nullable": false, "enum": ["ready", "secret_required", "ca_unavailable"], "readOnly": true}
+      secret_digest: {"type": "string", "x-nullable": false, "pattern": "^[a-f0-9]{16}$", "readOnly": true}
   RestorePlanItem:
     type: object
     description: Per-domain replacement counts computed by PLAN, not a minimal difference. to_delete counts current entries and to_apply counts document entries; dry-run does not exercise all apply-time validation.
@@ -11180,6 +11631,16 @@ definitions:
               policy and an explicit "disabled" are different values), and a
               restored configuration is kept whole with the disagreement
               logged, as for the listener's TLS settings.
+          mcp_profile:
+            type: string
+            x-nullable: false
+            pattern: '^([a-z0-9-]{1,63})?$'
+            description: >-
+              Managed MCP profile name. Omission on create leaves it unset.
+              Omission on replace preserves the stored value. An explicit
+              empty string requests removal, subject to listener and protocol
+              validation. Null is rejected. A protected rule is unavailable
+              until the gateway provides managed data-plane enforcement.
           jwt_auth_profile:
             type: string
             maxLength: 63
@@ -12389,14 +12850,17 @@ definitions:
           mcp_protocol_version:
             type: string
             x-nullable: false
-            enum: ["", "2026-07-28"]
+            enum: ["", "2025-11-25", "2026-07-28"]
             description: >-
-              Explicit stateless MCP transport mode. Omitted or empty on create preserves
-              legacy behavior. Omitted replace preserves the existing value; changing it
-              requires delete and recreate. Requires TCP FullProxy (mode=4), round-robin
-              (sel=0) or weighted round-robin (sel=2), and sockMapMode=off. Session affinity,
-              model routing, P/D disaggregation and KV routing are rejected. Configuration
-              readback does not prove request validation or backend delivery.
+              MCP transport mode. Omitted or empty on create uses ordinary proxy
+              behavior. Omission on replace preserves the stored value. A protocol
+              change requires deleting and recreating the rule. The 2025-11-25 mode
+              requires mcp_profile and remains unavailable until data-plane
+              enforcement. The 2026-07-28 mode is stateless and forbids mcp_profile.
+              Both MCP modes require TCP FullProxy (mode=4), an HTTP/1.1 backend,
+              round-robin (sel=0) or weighted round-robin (sel=2), and sockMapMode=off.
+              Session affinity, egress, model routing, P/D disaggregation and KV
+              routing are rejected. Readback reports configuration.
           session_header_name:
             type: string
             description: >-

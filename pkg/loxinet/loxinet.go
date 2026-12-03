@@ -120,6 +120,7 @@ type loxiNetH struct {
 	// verifier runtime. Always initialized: profile configuration needs no
 	// external store, and a nil holder would turn config calls into panics.
 	JWTAuthProfiles *JWTAuthProfileH
+	MCPConfig       mcpConfig
 
 	// NetIdentity holds the network-identity bindings and the resolver the
 	// admission gate reads. Always initialized, as JWTAuthProfiles is.
@@ -811,6 +812,13 @@ func loxiNetInit() {
 	// response, so the operator recovery path documented on the readiness
 	// surface failed with nothing to read.
 	mh.JWTAuthProfiles = JWTAuthProfileInit()
+	mh.mtx.Lock()
+	mh.MCPConfig = mcpConfig{
+		providers:   make(map[string]cmn.MCPAuthzProviderConfig),
+		profiles:    make(map[string]cmn.MCPProfileRead),
+		credentials: make(map[string]cmn.MCPCredentialConfig),
+	}
+	mh.mtx.Unlock()
 	// Ground the delete guard in the real rule table: a profile still named
 	// by an installed LB rule cannot be removed. Bound here rather than in
 	// the holder so pkg/jwtauth stays free of loxinet types; every path into

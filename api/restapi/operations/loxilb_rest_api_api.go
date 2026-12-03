@@ -627,6 +627,15 @@ func NewLoxilbRestAPIAPI(spec *loads.Document) *LoxilbRestAPIAPI {
 		AiDeleteConfigAiJwtauthprofileNameHandler: ai.DeleteConfigAiJwtauthprofileNameHandlerFunc(func(params ai.DeleteConfigAiJwtauthprofileNameParams, principal interface{}) middleware.Responder {
 			return middleware.NotImplemented("operation ai.DeleteConfigAiJwtauthprofileName has not yet been implemented")
 		}),
+		AiDeleteConfigAiMcpauthzproviderNameHandler: ai.DeleteConfigAiMcpauthzproviderNameHandlerFunc(func(params ai.DeleteConfigAiMcpauthzproviderNameParams, principal interface{}) middleware.Responder {
+			return middleware.NotImplemented("operation ai.DeleteConfigAiMcpauthzproviderName has not yet been implemented")
+		}),
+		AiDeleteConfigAiMcpprofileNameHandler: ai.DeleteConfigAiMcpprofileNameHandlerFunc(func(params ai.DeleteConfigAiMcpprofileNameParams, principal interface{}) middleware.Responder {
+			return middleware.NotImplemented("operation ai.DeleteConfigAiMcpprofileName has not yet been implemented")
+		}),
+		AiDeleteConfigAiMcpupstreamcredentialNameHandler: ai.DeleteConfigAiMcpupstreamcredentialNameHandlerFunc(func(params ai.DeleteConfigAiMcpupstreamcredentialNameParams, principal interface{}) middleware.Responder {
+			return middleware.NotImplemented("operation ai.DeleteConfigAiMcpupstreamcredentialName has not yet been implemented")
+		}),
 		AiDeleteConfigAiNetidentityNameHandler: ai.DeleteConfigAiNetidentityNameHandlerFunc(func(params ai.DeleteConfigAiNetidentityNameParams, principal interface{}) middleware.Responder {
 			return middleware.NotImplemented("operation ai.DeleteConfigAiNetidentityName has not yet been implemented")
 		}),
@@ -662,6 +671,24 @@ func NewLoxilbRestAPIAPI(spec *loads.Document) *LoxilbRestAPIAPI {
 		}),
 		AiGetConfigAiKvInventoryHandler: ai.GetConfigAiKvInventoryHandlerFunc(func(params ai.GetConfigAiKvInventoryParams, principal interface{}) middleware.Responder {
 			return middleware.NotImplemented("operation ai.GetConfigAiKvInventory has not yet been implemented")
+		}),
+		AiGetConfigAiMcpauthzproviderAllHandler: ai.GetConfigAiMcpauthzproviderAllHandlerFunc(func(params ai.GetConfigAiMcpauthzproviderAllParams, principal interface{}) middleware.Responder {
+			return middleware.NotImplemented("operation ai.GetConfigAiMcpauthzproviderAll has not yet been implemented")
+		}),
+		AiGetConfigAiMcpauthzproviderNameHandler: ai.GetConfigAiMcpauthzproviderNameHandlerFunc(func(params ai.GetConfigAiMcpauthzproviderNameParams, principal interface{}) middleware.Responder {
+			return middleware.NotImplemented("operation ai.GetConfigAiMcpauthzproviderName has not yet been implemented")
+		}),
+		AiGetConfigAiMcpprofileAllHandler: ai.GetConfigAiMcpprofileAllHandlerFunc(func(params ai.GetConfigAiMcpprofileAllParams, principal interface{}) middleware.Responder {
+			return middleware.NotImplemented("operation ai.GetConfigAiMcpprofileAll has not yet been implemented")
+		}),
+		AiGetConfigAiMcpprofileNameHandler: ai.GetConfigAiMcpprofileNameHandlerFunc(func(params ai.GetConfigAiMcpprofileNameParams, principal interface{}) middleware.Responder {
+			return middleware.NotImplemented("operation ai.GetConfigAiMcpprofileName has not yet been implemented")
+		}),
+		AiGetConfigAiMcpupstreamcredentialAllHandler: ai.GetConfigAiMcpupstreamcredentialAllHandlerFunc(func(params ai.GetConfigAiMcpupstreamcredentialAllParams, principal interface{}) middleware.Responder {
+			return middleware.NotImplemented("operation ai.GetConfigAiMcpupstreamcredentialAll has not yet been implemented")
+		}),
+		AiGetConfigAiMcpupstreamcredentialNameHandler: ai.GetConfigAiMcpupstreamcredentialNameHandlerFunc(func(params ai.GetConfigAiMcpupstreamcredentialNameParams, principal interface{}) middleware.Responder {
+			return middleware.NotImplemented("operation ai.GetConfigAiMcpupstreamcredentialName has not yet been implemented")
 		}),
 		AiGetConfigAiModelProfilesHandler: ai.GetConfigAiModelProfilesHandlerFunc(func(params ai.GetConfigAiModelProfilesParams, principal interface{}) middleware.Responder {
 			return middleware.NotImplemented("operation ai.GetConfigAiModelProfiles has not yet been implemented")
@@ -743,6 +770,15 @@ func NewLoxilbRestAPIAPI(spec *loads.Document) *LoxilbRestAPIAPI {
 		}),
 		AiPostConfigAiJwtauthprofileHandler: ai.PostConfigAiJwtauthprofileHandlerFunc(func(params ai.PostConfigAiJwtauthprofileParams, principal interface{}) middleware.Responder {
 			return middleware.NotImplemented("operation ai.PostConfigAiJwtauthprofile has not yet been implemented")
+		}),
+		AiPostConfigAiMcpauthzproviderHandler: ai.PostConfigAiMcpauthzproviderHandlerFunc(func(params ai.PostConfigAiMcpauthzproviderParams, principal interface{}) middleware.Responder {
+			return middleware.NotImplemented("operation ai.PostConfigAiMcpauthzprovider has not yet been implemented")
+		}),
+		AiPostConfigAiMcpprofileHandler: ai.PostConfigAiMcpprofileHandlerFunc(func(params ai.PostConfigAiMcpprofileParams, principal interface{}) middleware.Responder {
+			return middleware.NotImplemented("operation ai.PostConfigAiMcpprofile has not yet been implemented")
+		}),
+		AiPostConfigAiMcpupstreamcredentialHandler: ai.PostConfigAiMcpupstreamcredentialHandlerFunc(func(params ai.PostConfigAiMcpupstreamcredentialParams, principal interface{}) middleware.Responder {
+			return middleware.NotImplemented("operation ai.PostConfigAiMcpupstreamcredential has not yet been implemented")
 		}),
 		AiPostConfigAiNetidentityHandler: ai.PostConfigAiNetidentityHandlerFunc(func(params ai.PostConfigAiNetidentityParams, principal interface{}) middleware.Responder {
 			return middleware.NotImplemented("operation ai.PostConfigAiNetidentity has not yet been implemented")
@@ -1225,6 +1261,12 @@ type LoxilbRestAPIAPI struct {
 	AiDeleteConfigAiApikeyKeyIDHandler ai.DeleteConfigAiApikeyKeyIDHandler
 	// AiDeleteConfigAiJwtauthprofileNameHandler sets the operation handler for the delete config ai jwtauthprofile name operation
 	AiDeleteConfigAiJwtauthprofileNameHandler ai.DeleteConfigAiJwtauthprofileNameHandler
+	// AiDeleteConfigAiMcpauthzproviderNameHandler sets the operation handler for the delete config ai mcpauthzprovider name operation
+	AiDeleteConfigAiMcpauthzproviderNameHandler ai.DeleteConfigAiMcpauthzproviderNameHandler
+	// AiDeleteConfigAiMcpprofileNameHandler sets the operation handler for the delete config ai mcpprofile name operation
+	AiDeleteConfigAiMcpprofileNameHandler ai.DeleteConfigAiMcpprofileNameHandler
+	// AiDeleteConfigAiMcpupstreamcredentialNameHandler sets the operation handler for the delete config ai mcpupstreamcredential name operation
+	AiDeleteConfigAiMcpupstreamcredentialNameHandler ai.DeleteConfigAiMcpupstreamcredentialNameHandler
 	// AiDeleteConfigAiNetidentityNameHandler sets the operation handler for the delete config ai netidentity name operation
 	AiDeleteConfigAiNetidentityNameHandler ai.DeleteConfigAiNetidentityNameHandler
 	// AiDeleteConfigAiObjectiveNameHandler sets the operation handler for the delete config ai objective name operation
@@ -1249,6 +1291,18 @@ type LoxilbRestAPIAPI struct {
 	AiGetConfigAiJwtauthprofileAllHandler ai.GetConfigAiJwtauthprofileAllHandler
 	// AiGetConfigAiKvInventoryHandler sets the operation handler for the get config ai kv inventory operation
 	AiGetConfigAiKvInventoryHandler ai.GetConfigAiKvInventoryHandler
+	// AiGetConfigAiMcpauthzproviderAllHandler sets the operation handler for the get config ai mcpauthzprovider all operation
+	AiGetConfigAiMcpauthzproviderAllHandler ai.GetConfigAiMcpauthzproviderAllHandler
+	// AiGetConfigAiMcpauthzproviderNameHandler sets the operation handler for the get config ai mcpauthzprovider name operation
+	AiGetConfigAiMcpauthzproviderNameHandler ai.GetConfigAiMcpauthzproviderNameHandler
+	// AiGetConfigAiMcpprofileAllHandler sets the operation handler for the get config ai mcpprofile all operation
+	AiGetConfigAiMcpprofileAllHandler ai.GetConfigAiMcpprofileAllHandler
+	// AiGetConfigAiMcpprofileNameHandler sets the operation handler for the get config ai mcpprofile name operation
+	AiGetConfigAiMcpprofileNameHandler ai.GetConfigAiMcpprofileNameHandler
+	// AiGetConfigAiMcpupstreamcredentialAllHandler sets the operation handler for the get config ai mcpupstreamcredential all operation
+	AiGetConfigAiMcpupstreamcredentialAllHandler ai.GetConfigAiMcpupstreamcredentialAllHandler
+	// AiGetConfigAiMcpupstreamcredentialNameHandler sets the operation handler for the get config ai mcpupstreamcredential name operation
+	AiGetConfigAiMcpupstreamcredentialNameHandler ai.GetConfigAiMcpupstreamcredentialNameHandler
 	// AiGetConfigAiModelProfilesHandler sets the operation handler for the get config ai model profiles operation
 	AiGetConfigAiModelProfilesHandler ai.GetConfigAiModelProfilesHandler
 	// AiGetConfigAiModelProfilesProfileIDHandler sets the operation handler for the get config ai model profiles profile ID operation
@@ -1303,6 +1357,12 @@ type LoxilbRestAPIAPI struct {
 	AiPostConfigAiApikeyHandler ai.PostConfigAiApikeyHandler
 	// AiPostConfigAiJwtauthprofileHandler sets the operation handler for the post config ai jwtauthprofile operation
 	AiPostConfigAiJwtauthprofileHandler ai.PostConfigAiJwtauthprofileHandler
+	// AiPostConfigAiMcpauthzproviderHandler sets the operation handler for the post config ai mcpauthzprovider operation
+	AiPostConfigAiMcpauthzproviderHandler ai.PostConfigAiMcpauthzproviderHandler
+	// AiPostConfigAiMcpprofileHandler sets the operation handler for the post config ai mcpprofile operation
+	AiPostConfigAiMcpprofileHandler ai.PostConfigAiMcpprofileHandler
+	// AiPostConfigAiMcpupstreamcredentialHandler sets the operation handler for the post config ai mcpupstreamcredential operation
+	AiPostConfigAiMcpupstreamcredentialHandler ai.PostConfigAiMcpupstreamcredentialHandler
 	// AiPostConfigAiNetidentityHandler sets the operation handler for the post config ai netidentity operation
 	AiPostConfigAiNetidentityHandler ai.PostConfigAiNetidentityHandler
 	// AiPostConfigAiObjectiveHandler sets the operation handler for the post config ai objective operation
@@ -1991,6 +2051,15 @@ func (o *LoxilbRestAPIAPI) Validate() error {
 	if o.AiDeleteConfigAiJwtauthprofileNameHandler == nil {
 		unregistered = append(unregistered, "ai.DeleteConfigAiJwtauthprofileNameHandler")
 	}
+	if o.AiDeleteConfigAiMcpauthzproviderNameHandler == nil {
+		unregistered = append(unregistered, "ai.DeleteConfigAiMcpauthzproviderNameHandler")
+	}
+	if o.AiDeleteConfigAiMcpprofileNameHandler == nil {
+		unregistered = append(unregistered, "ai.DeleteConfigAiMcpprofileNameHandler")
+	}
+	if o.AiDeleteConfigAiMcpupstreamcredentialNameHandler == nil {
+		unregistered = append(unregistered, "ai.DeleteConfigAiMcpupstreamcredentialNameHandler")
+	}
 	if o.AiDeleteConfigAiNetidentityNameHandler == nil {
 		unregistered = append(unregistered, "ai.DeleteConfigAiNetidentityNameHandler")
 	}
@@ -2026,6 +2095,24 @@ func (o *LoxilbRestAPIAPI) Validate() error {
 	}
 	if o.AiGetConfigAiKvInventoryHandler == nil {
 		unregistered = append(unregistered, "ai.GetConfigAiKvInventoryHandler")
+	}
+	if o.AiGetConfigAiMcpauthzproviderAllHandler == nil {
+		unregistered = append(unregistered, "ai.GetConfigAiMcpauthzproviderAllHandler")
+	}
+	if o.AiGetConfigAiMcpauthzproviderNameHandler == nil {
+		unregistered = append(unregistered, "ai.GetConfigAiMcpauthzproviderNameHandler")
+	}
+	if o.AiGetConfigAiMcpprofileAllHandler == nil {
+		unregistered = append(unregistered, "ai.GetConfigAiMcpprofileAllHandler")
+	}
+	if o.AiGetConfigAiMcpprofileNameHandler == nil {
+		unregistered = append(unregistered, "ai.GetConfigAiMcpprofileNameHandler")
+	}
+	if o.AiGetConfigAiMcpupstreamcredentialAllHandler == nil {
+		unregistered = append(unregistered, "ai.GetConfigAiMcpupstreamcredentialAllHandler")
+	}
+	if o.AiGetConfigAiMcpupstreamcredentialNameHandler == nil {
+		unregistered = append(unregistered, "ai.GetConfigAiMcpupstreamcredentialNameHandler")
 	}
 	if o.AiGetConfigAiModelProfilesHandler == nil {
 		unregistered = append(unregistered, "ai.GetConfigAiModelProfilesHandler")
@@ -2107,6 +2194,15 @@ func (o *LoxilbRestAPIAPI) Validate() error {
 	}
 	if o.AiPostConfigAiJwtauthprofileHandler == nil {
 		unregistered = append(unregistered, "ai.PostConfigAiJwtauthprofileHandler")
+	}
+	if o.AiPostConfigAiMcpauthzproviderHandler == nil {
+		unregistered = append(unregistered, "ai.PostConfigAiMcpauthzproviderHandler")
+	}
+	if o.AiPostConfigAiMcpprofileHandler == nil {
+		unregistered = append(unregistered, "ai.PostConfigAiMcpprofileHandler")
+	}
+	if o.AiPostConfigAiMcpupstreamcredentialHandler == nil {
+		unregistered = append(unregistered, "ai.PostConfigAiMcpupstreamcredentialHandler")
 	}
 	if o.AiPostConfigAiNetidentityHandler == nil {
 		unregistered = append(unregistered, "ai.PostConfigAiNetidentityHandler")
@@ -3020,6 +3116,18 @@ func (o *LoxilbRestAPIAPI) initHandlerCache() {
 	if o.handlers["DELETE"] == nil {
 		o.handlers["DELETE"] = make(map[string]http.Handler)
 	}
+	o.handlers["DELETE"]["/config/ai/mcpauthzprovider/{name}"] = ai.NewDeleteConfigAiMcpauthzproviderName(o.context, o.AiDeleteConfigAiMcpauthzproviderNameHandler)
+	if o.handlers["DELETE"] == nil {
+		o.handlers["DELETE"] = make(map[string]http.Handler)
+	}
+	o.handlers["DELETE"]["/config/ai/mcpprofile/{name}"] = ai.NewDeleteConfigAiMcpprofileName(o.context, o.AiDeleteConfigAiMcpprofileNameHandler)
+	if o.handlers["DELETE"] == nil {
+		o.handlers["DELETE"] = make(map[string]http.Handler)
+	}
+	o.handlers["DELETE"]["/config/ai/mcpupstreamcredential/{name}"] = ai.NewDeleteConfigAiMcpupstreamcredentialName(o.context, o.AiDeleteConfigAiMcpupstreamcredentialNameHandler)
+	if o.handlers["DELETE"] == nil {
+		o.handlers["DELETE"] = make(map[string]http.Handler)
+	}
 	o.handlers["DELETE"]["/config/ai/netidentity/{name}"] = ai.NewDeleteConfigAiNetidentityName(o.context, o.AiDeleteConfigAiNetidentityNameHandler)
 	if o.handlers["DELETE"] == nil {
 		o.handlers["DELETE"] = make(map[string]http.Handler)
@@ -3065,6 +3173,30 @@ func (o *LoxilbRestAPIAPI) initHandlerCache() {
 		o.handlers["GET"] = make(map[string]http.Handler)
 	}
 	o.handlers["GET"]["/config/ai/kv/inventory"] = ai.NewGetConfigAiKvInventory(o.context, o.AiGetConfigAiKvInventoryHandler)
+	if o.handlers["GET"] == nil {
+		o.handlers["GET"] = make(map[string]http.Handler)
+	}
+	o.handlers["GET"]["/config/ai/mcpauthzprovider"] = ai.NewGetConfigAiMcpauthzproviderAll(o.context, o.AiGetConfigAiMcpauthzproviderAllHandler)
+	if o.handlers["GET"] == nil {
+		o.handlers["GET"] = make(map[string]http.Handler)
+	}
+	o.handlers["GET"]["/config/ai/mcpauthzprovider/{name}"] = ai.NewGetConfigAiMcpauthzproviderName(o.context, o.AiGetConfigAiMcpauthzproviderNameHandler)
+	if o.handlers["GET"] == nil {
+		o.handlers["GET"] = make(map[string]http.Handler)
+	}
+	o.handlers["GET"]["/config/ai/mcpprofile"] = ai.NewGetConfigAiMcpprofileAll(o.context, o.AiGetConfigAiMcpprofileAllHandler)
+	if o.handlers["GET"] == nil {
+		o.handlers["GET"] = make(map[string]http.Handler)
+	}
+	o.handlers["GET"]["/config/ai/mcpprofile/{name}"] = ai.NewGetConfigAiMcpprofileName(o.context, o.AiGetConfigAiMcpprofileNameHandler)
+	if o.handlers["GET"] == nil {
+		o.handlers["GET"] = make(map[string]http.Handler)
+	}
+	o.handlers["GET"]["/config/ai/mcpupstreamcredential"] = ai.NewGetConfigAiMcpupstreamcredentialAll(o.context, o.AiGetConfigAiMcpupstreamcredentialAllHandler)
+	if o.handlers["GET"] == nil {
+		o.handlers["GET"] = make(map[string]http.Handler)
+	}
+	o.handlers["GET"]["/config/ai/mcpupstreamcredential/{name}"] = ai.NewGetConfigAiMcpupstreamcredentialName(o.context, o.AiGetConfigAiMcpupstreamcredentialNameHandler)
 	if o.handlers["GET"] == nil {
 		o.handlers["GET"] = make(map[string]http.Handler)
 	}
@@ -3173,6 +3305,18 @@ func (o *LoxilbRestAPIAPI) initHandlerCache() {
 		o.handlers["POST"] = make(map[string]http.Handler)
 	}
 	o.handlers["POST"]["/config/ai/jwtauthprofile"] = ai.NewPostConfigAiJwtauthprofile(o.context, o.AiPostConfigAiJwtauthprofileHandler)
+	if o.handlers["POST"] == nil {
+		o.handlers["POST"] = make(map[string]http.Handler)
+	}
+	o.handlers["POST"]["/config/ai/mcpauthzprovider"] = ai.NewPostConfigAiMcpauthzprovider(o.context, o.AiPostConfigAiMcpauthzproviderHandler)
+	if o.handlers["POST"] == nil {
+		o.handlers["POST"] = make(map[string]http.Handler)
+	}
+	o.handlers["POST"]["/config/ai/mcpprofile"] = ai.NewPostConfigAiMcpprofile(o.context, o.AiPostConfigAiMcpprofileHandler)
+	if o.handlers["POST"] == nil {
+		o.handlers["POST"] = make(map[string]http.Handler)
+	}
+	o.handlers["POST"]["/config/ai/mcpupstreamcredential"] = ai.NewPostConfigAiMcpupstreamcredential(o.context, o.AiPostConfigAiMcpupstreamcredentialHandler)
 	if o.handlers["POST"] == nil {
 		o.handlers["POST"] = make(map[string]http.Handler)
 	}

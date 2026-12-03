@@ -75,6 +75,9 @@ func ConfigPatchLoadbalancer(params operations.PatchConfigLoadbalancerExternalip
 	if err := pres.validatePDThresholds(); err != nil {
 		return patchErr(err.Error())
 	}
+	if pres.svcPresent("mcp_profile") {
+		return patchErr("PATCH does not support field: mcp_profile")
+	}
 	if err := pres.validateUnsupportedKVNumericPatch(); err != nil {
 		return patchErr(err.Error())
 	}

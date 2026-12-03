@@ -34,6 +34,7 @@ import (
 // tests implement this much smaller interface directly instead of stubbing
 // out all ~80 NetHookInterface methods.
 type Hooks interface {
+	cmn.MCPConfigHooks
 	// endpoint (§4.1 #1)
 	NetEpHostGet() ([]cmn.EndPointMod, error)
 	NetEpHostAdd(*cmn.EndPointMod) (int, error)
@@ -239,6 +240,9 @@ type DomainEntry struct {
 var Registry = []DomainEntry{
 	{Name: DomainEndpoint, Get: getEndpoint, Apply: applyEndpoint, Delete: deleteEndpoint},
 	{Name: DomainJWTAuthProfile, Get: getJWTAuthProfile, Apply: applyJWTAuthProfile, Delete: deleteJWTAuthProfile},
+	mcpProviderDomain,
+	mcpCredentialDomain,
+	mcpProfileDomain,
 	{Name: DomainHalfClose, Get: getHalfClose, Apply: applyHalfClose, Delete: deleteHalfClose},
 	{Name: DomainNetIdentity, Get: getNetIdentity, Apply: applyNetIdentity, Delete: deleteNetIdentity},
 	{Name: DomainLoadBalancer, Get: getLoadBalancer, Apply: applyLoadBalancer, Delete: deleteLoadBalancer},

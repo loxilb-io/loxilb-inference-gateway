@@ -938,8 +938,12 @@ type LoadbalanceEntryServiceArguments struct {
 	// Minimum: 0
 	MaxStreamDurationSec int32 `json:"max_stream_duration_sec,omitempty"`
 
-	// Explicit stateless MCP transport mode. Omitted or empty on create preserves legacy behavior. Omitted replace preserves the existing value; changing it requires delete and recreate. Requires TCP FullProxy (mode=4), round-robin (sel=0) or weighted round-robin (sel=2), and sockMapMode=off. Session affinity, model routing, P/D disaggregation and KV routing are rejected. Configuration readback does not prove request validation or backend delivery.
-	// Enum: [ 2026-07-28]
+	// Managed MCP profile name. Omission on create leaves it unset. Omission on replace preserves the stored value. An explicit empty string requests removal, subject to listener and protocol validation. Null is rejected. A protected rule is unavailable until the gateway provides managed data-plane enforcement.
+	// Pattern: ^([a-z0-9-]{1,63})?$
+	McpProfile string `json:"mcp_profile,omitempty"`
+
+	// MCP transport mode. Omitted or empty on create uses ordinary proxy behavior. Omission on replace preserves the stored value. A protocol change requires deleting and recreating the rule. The 2025-11-25 mode requires mcp_profile and remains unavailable until data-plane enforcement. The 2026-07-28 mode is stateless and forbids mcp_profile. Both MCP modes require TCP FullProxy (mode=4), an HTTP/1.1 backend, round-robin (sel=0) or weighted round-robin (sel=2), and sockMapMode=off. Session affinity, egress, model routing, P/D disaggregation and KV routing are rejected. Readback reports configuration.
+	// Enum: [ 2025-11-25 2026-07-28]
 	McpProtocolVersion string `json:"mcp_protocol_version,omitempty"`
 
 	// NAT/proxy mode (0=DNAT, 1=one-arm, 2=FullNAT, 3=DSR, 4=FullProxy, 5=host one-arm). Zero selects DNAT. DSR requires hash selection and endpoint ports equal to the service port. Host one-arm requires an unspecified VIP. FullProxy is the userspace proxy path; PATCH rejects it, and POST replacement has the listener-state limitations documented on serviceArguments.
@@ -1264,6 +1268,10 @@ func (m *LoadbalanceEntryServiceArguments) Validate(formats strfmt.Registry) err
 	}
 
 	if err := m.validateMaxStreamDurationSec(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := m.validateMcpProfile(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -2502,11 +2510,23 @@ func (m *LoadbalanceEntryServiceArguments) validateMaxStreamDurationSec(formats 
 	return nil
 }
 
+func (m *LoadbalanceEntryServiceArguments) validateMcpProfile(formats strfmt.Registry) error {
+	if swag.IsZero(m.McpProfile) { // not required
+		return nil
+	}
+
+	if err := validate.Pattern("serviceArguments"+"."+"mcp_profile", "body", m.McpProfile, `^([a-z0-9-]{1,63})?$`); err != nil {
+		return err
+	}
+
+	return nil
+}
+
 var loadbalanceEntryServiceArgumentsTypeMcpProtocolVersionPropEnum []interface{}
 
 func init() {
 	var res []string
-	if err := json.Unmarshal([]byte(`["","2026-07-28"]`), &res); err != nil {
+	if err := json.Unmarshal([]byte(`["","2025-11-25","2026-07-28"]`), &res); err != nil {
 		panic(err)
 	}
 	for _, v := range res {
@@ -2518,6 +2538,9 @@ const (
 
 	// LoadbalanceEntryServiceArgumentsMcpProtocolVersionEmpty captures enum value ""
 	LoadbalanceEntryServiceArgumentsMcpProtocolVersionEmpty string = ""
+
+	// LoadbalanceEntryServiceArgumentsMcpProtocolVersionNr2025Dash11Dash25 captures enum value "2025-11-25"
+	LoadbalanceEntryServiceArgumentsMcpProtocolVersionNr2025Dash11Dash25 string = "2025-11-25"
 
 	// LoadbalanceEntryServiceArgumentsMcpProtocolVersionNr2026Dash07Dash28 captures enum value "2026-07-28"
 	LoadbalanceEntryServiceArgumentsMcpProtocolVersionNr2026Dash07Dash28 string = "2026-07-28"

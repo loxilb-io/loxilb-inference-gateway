@@ -160,6 +160,11 @@ func EncryptSecretValue(plain string) (string, error) {
 	if plain == "" || IsEncryptedSecretValue(plain) {
 		return plain, nil
 	}
+	return EncryptPlaintextSecretValue(plain)
+}
+
+// EncryptPlaintextSecretValue seals plaintext even if it starts with the storage prefix.
+func EncryptPlaintextSecretValue(plain string) (string, error) {
 	secret, err := currentNodeSecret()
 	if err != nil {
 		return "", err
