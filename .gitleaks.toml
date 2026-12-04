@@ -72,3 +72,16 @@ regexes = [
   # real key pasted into a drill script is still caught.
   '''drill-key''',
 ]
+
+# The MCP handler fake returns a fixed display digest. Scope its exception
+# to this assignment in this test so other credentials are still scanned.
+# Gitleaks 8.24.3 can include the preceding newline in its line target.
+[[rules]]
+id = "generic-api-key"
+
+  [[rules.allowlists]]
+  description = "Fixed digest returned by the MCP credential test fake"
+  condition = "AND"
+  regexTarget = "line"
+  paths = ['''^api/restapi/handler/mcp_followup_test\.go$''']
+  regexes = ['''^\n?[ \t]*State:[ \t]+cmn\.MCPReady, SecretDigest: "0123456789abcdef",$''']
