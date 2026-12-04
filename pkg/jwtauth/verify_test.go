@@ -327,3 +327,46 @@ func mustItoa(v int64) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+func TestManagedIdentityRequiresSignedAudienceAndStrictExpiry(t *testing.T) {
+	key := testRSAKey(t, "managed")
+	js := newJWKSServer(t, jwksDoc(t, jwkRSA("managed", &key.PublicKey)))
+	m, _ := newTestManager(t, js, func(p *Profile) {
+		p.ModelAuthz = ModelAuthzAllowAll
+		p.LeewaySec = 60
+		p.Audiences = []string{"gateway"}
+	})
+	token := func(change func(map[string]any)) []byte {
+		return signToken(t, "RS256", "managed", key, baseClaims(func(c map[string]any) {
+			c["azp"] = "gateway"
+			c["aud"] = []string{"other", "gateway"}
+			if change != nil {
+				change(c)
+			}
+		}))
+	}
+	waitVerified(t, m, token(nil), "test")
+	c, err := m.VerifyMCP(token(nil), "test", "gateway")
+	if err != nil || c.Subject != "user-1" || !c.ExpiresAt.After(time.Now()) {
+		t.Fatalf("managed identity: %+v %v", c, err)
+	}
+	for _, tc := range []struct {
+		name, code string
+		change     func(map[string]any)
+	}{
+		{"azp only", CodeInvalidToken, func(c map[string]any) { delete(c, "aud") }},
+		{"inside leeway", CodeTokenExpired, func(c map[string]any) { c["exp"] = time.Now().Add(-time.Second).Unix() }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := token(tc.change)
+			if _, err := m.Verify(b, "test"); err != nil {
+				t.Fatalf("model admission: %v", err)
+			}
+			_, err := m.VerifyMCP(b, "test", "gateway")
+			v, ok := err.(*VerdictError)
+			if !ok || v.Code != tc.code {
+				t.Fatalf("managed error %v", err)
+			}
+		})
+	}
+}

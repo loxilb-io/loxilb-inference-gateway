@@ -266,6 +266,9 @@ type MgmtDetail struct {
 // DataDetail is the detail object of a data record. It has no body field,
 // so a prompt or a response has nowhere to go.
 type DataDetail struct {
+	MCPMethod, MCPTool, MCPProfile, MCPProvider, MCPCredential, MCPPath, MCPError string
+	MCPGeneration                                                                 int64
+
 	Service        string
 	Rule           string
 	Model          string

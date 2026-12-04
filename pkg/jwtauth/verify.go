@@ -36,6 +36,15 @@ const maxClaimDepth = 32
 // decision-ladder arm the gate should take. No network I/O happens here:
 // key material is read from the profile's in-memory snapshot.
 func (m *Manager) Verify(token []byte, profileName string) (*Claims, error) {
+	return m.verify(token, profileName, false, "")
+}
+
+// VerifyMCP additionally requires a signed subject, exact audience and unexpired exp.
+func (m *Manager) VerifyMCP(token []byte, profileName, audience string) (*Claims, error) {
+	return m.verify(token, profileName, true, audience)
+}
+
+func (m *Manager) verify(token []byte, profileName string, managed bool, audience string) (*Claims, error) {
 	ps := m.profile(profileName)
 	if ps == nil {
 		// A rule referencing a profile the manager does not hold is a
@@ -113,7 +122,26 @@ func (m *Manager) Verify(token []byte, profileName string) (*Claims, error) {
 	if verr := validateRegisteredClaims(&ps.prof, claims, now); verr != nil {
 		return nil, verr
 	}
-	return mapClaims(&ps.prof, claims)
+	if !managed {
+		return mapClaims(&ps.prof, claims)
+	}
+	exp, _, _ := numClaim(claims, "exp") // validated above
+	if !now.Before(exp) {
+		return nil, deny401(ReasonExpired, "signed expiry reached")
+	}
+	sub, _ := claims["sub"].(string)
+	if sub == "" || !safeIdentity(sub) {
+		return nil, deny401(ReasonMalformed, "missing signed subject")
+	}
+	if audience == "" || !audienceMatches([]string{audience}, map[string]any{"aud": claims["aud"]}) {
+		return nil, deny401(ReasonBadAudience, "missing managed audience")
+	}
+	mapped, err := mapClaims(&ps.prof, claims)
+	if err != nil {
+		return nil, err
+	}
+	mapped.Subject, mapped.ExpiresAt = sub, exp
+	return mapped, nil
 }
 
 // compactHeader is the protected header subset the verifier acts on.

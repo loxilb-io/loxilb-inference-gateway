@@ -19,6 +19,7 @@ package jwtauth
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	rl "github.com/loxilb-io/loxilb/pkg/ratelimit"
 )
@@ -26,6 +27,9 @@ import (
 // Claims is the gateway-facing identity mapped out of a verified token.
 // Everything here already passed signature and registered-claim checks.
 type Claims struct {
+	// Subject and ExpiresAt are populated by VerifyMCP from the verified payload.
+	Subject   string
+	ExpiresAt time.Time
 	// Tenant is the metering identity; never empty (an unattributable
 	// token is denied during mapping).
 	Tenant string
