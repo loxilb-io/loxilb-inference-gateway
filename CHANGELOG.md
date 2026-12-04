@@ -15,6 +15,37 @@ inference-gateway delta is enumerated in detail.
 
 ### Changed
 
+- On a listener with an L7 policy, several requests sent in one write are
+  refused with 400; a request refused while an earlier answer is still being
+  sent may cut that answer, unless the rule holds a half-closed client.
+
+- A client that sent bytes shaped like an HTTP response got 503 or 400 (AI
+  gateway), 405 (MCP), or no answer (other services) - the routing parser
+  also read responses - such bytes now take the path of any input that is
+  not HTTP: 400 on AI-gateway and MCP services, relayed on others.
+
+- A request followed in the same read by the start of a second one is
+  answered when the second head is complete; if it never completes, the
+  connection ends at the header deadline without an answer (on an AI-gateway
+  rule such a read was answered 503 at once). A head that passes the buffer
+  bound on a plain rule is closed at once without an answer; it was relayed
+  and closed at the header deadline.
+
+- A refusal that keeps the connection (a capacity 429, a flow-control shed)
+  keeps it only when no later request is already buffered; otherwise the
+  connection closes after the refusal, where the later request was dropped
+  unanswered. Where the kernel carries the answers, a kept refusal after an
+  answered request closes the connection.
+
+- A kept connection whose backend connection ends while the client is still
+  sending the head of its next request is closed without an answer; the
+  gateway answered 502 before.
+
+- On a plain or AI-gateway rule, a read that holds a request followed by one
+  whose head is refused (two `Host` lines, for example) ends the connection
+  without an answer; on a listener with an L7 policy such a read is refused
+  with 400.
+
 - **Behaviour change.** A fullproxy rule that repeats the host, `path_prefix`
   and `model_name` of a rule already on its listener with another
   `path_match_mode` is refused with 400, naming that rule. `disabled` (or no
@@ -30,6 +61,32 @@ inference-gateway delta is enumerated in detail.
   path without a pool.
 
 ### Fixed
+
+- A request the gateway could not frame reached the backend unparsed on rules
+  other than AI-gateway and MCP rules - the framer's verdict was acted on only
+  on those rules - such a request is now refused with 400 and the connection
+  closed on every rule.
+
+- A listener's L7 policy did not apply to the second and later requests on a
+  kept connection - it was decided when the backend connection was set up -
+  every request is now decided, and the forwarded chain and the route's
+  header operations now also apply to every request.
+
+- A request whose head arrived in more than one read could be routed,
+  matched by L7 policy or authenticated on part of a header or of the
+  request target, or let past a full capacity ceiling - the routing parser
+  was fed each read and kept the last piece of a cut field - the head is now
+  parsed once, whole.
+
+- A header whose name began with Host, X-Api-Key, Authorization, X-Model,
+  X-Request-Id, Cookie or traceparent was read as that header - names were
+  compared by prefix - only the exact name is read; a second or empty Host,
+  and a header name of 128 bytes or more, are refused 400.
+
+- With trusted ranges, a client outside them could put addresses of its
+  choosing in the forwarded chain the backend received - the chain was
+  extended for any peer - it is now extended only for a trusted peer and
+  replaced otherwise.
 
 - **A TLS handshake no longer holds up other connections, and has the
   listener's deadline however the client sends it.** A TLS listener ran each
