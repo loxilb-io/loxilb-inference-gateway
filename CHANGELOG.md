@@ -26,7 +26,16 @@ inference-gateway delta is enumerated in detail.
 
 - A request followed in the same read by the start of a second one is
   answered when the second head is complete; if it never completes, the
-  connection ends at the header deadline without an answer.
+  connection ends at the header deadline without an answer (on an AI-gateway
+  rule such a read was answered 503 at once). A head that passes the buffer
+  bound on a plain rule is closed at once without an answer; it was relayed
+  and closed at the header deadline.
+
+- A refusal that keeps the connection (a capacity 429, a flow-control shed)
+  keeps it only when no later request is already buffered; otherwise the
+  connection closes after the refusal, where the later request was dropped
+  unanswered. Where the kernel carries the answers, a kept refusal after an
+  answered request closes the connection.
 
 - A kept connection whose backend connection ends while the client is still
   sending the head of its next request is closed without an answer; the
@@ -65,8 +74,9 @@ inference-gateway delta is enumerated in detail.
 
 - A request whose head arrived in more than one read could be routed,
   matched by L7 policy or authenticated on part of a header or of the
-  request target - the routing parser was fed each read and kept the last
-  piece of a cut field - the head is now parsed once, whole.
+  request target, or let past a full capacity ceiling - the routing parser
+  was fed each read and kept the last piece of a cut field - the head is now
+  parsed once, whole.
 
 - A header whose name began with Host, X-Api-Key, Authorization, X-Model,
   X-Request-Id, Cookie or traceparent was read as that header - names were

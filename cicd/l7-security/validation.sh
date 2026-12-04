@@ -414,6 +414,17 @@ for f in twohost unframeable reject; do
   chk "Q4-$f" "request 2 at a backend" false "$(field "$r" r2_reached)"
 done
 
+echo "--- Q4H: on a listener with the hold, request 2 refused while request 1's answer is still to come: request 1's answer arrives whole"
+chk RULE "policy + hold, deadline 3 s :2072" 200 "$(raw_rule "$(svc 2072 8110 "$HA,\"timeoutTcpInspect\":3000,\"half_close_mode\":\"hold\"")")"
+chk RULE "REJECT /admin + FORWARD on :2072" 204 "$(sp_policy 2072 "[$(rej 1 '{"field":"PATH","op":"STARTS_WITH","value":"/admin"}'),$(fwd 2)]")"
+sleep 2
+for f in twohost unframeable reject twohost+split unframeable+split reject+split; do
+  r=$(client 2072 "heldans:$f:$EVS" plain)
+  echo "    Q4H $f: $(echo "$r" | jq -c '{statuses,closed,secs,body1_len,body1_received,second_status_at,r2_reached}')"
+  chk "Q4H-$f" "request 1's answer arrives whole (the hold), with no second status line" true "$(echo "$r" | jq '.body1_len > 0 and .body1_received == .body1_len and (.second_status_at == null or .second_status_at == .body1_len)')"
+  chk "Q4H-$f" "request 2 at a backend" false "$(field "$r" r2_reached)"
+done
+
 echo "--- OW: request 2, a POST whose body has not arrived, refused while request 1 is held at the backend (policy listener): nothing written before request 1's answer"
 for f in reject twohost; do
   r=$(client 2041 "heldpost:$f:$EVS" plain)

@@ -60,6 +60,11 @@ Cases:
                      (two Host lines; a request the gateway cannot frame; GET
                      /admin under a REJECT); reports whether request 1's body
                      arrived whole and where a second status line landed
+  heldans:<twohost|unframeable|reject>[+split]:<events>
+                     request 1's 8 MiB answer starts after 5 s; 0.5 s in,
+                     request 2 is refused (with +split, its first 20 bytes
+                     come 0.5 s before the rest); reports whether request 1's
+                     body arrived whole and where a second status line landed
   heldpost:<reject|twohost>:<events>
                      request 1 held at the backend (X-Hold: 3); 0.5 s later the
                      head of a POST whose declared body is never sent (POST
@@ -722,6 +727,33 @@ elif case.startswith("h2trickle:"):
         except (ConnectionError, ssl.SSLError): closed = round(time.time() - t0, 2); break
         time.sleep(iv)
     out.update({"closed_secs": closed, "fragments_sent": i})
+elif case.startswith("heldans:"):
+    # heldans:<twohost|unframeable|reject>:<events>: request 1 whose 8 MiB answer
+    # starts after 5 s (longer than the header deadline); 0.5 s in, request 2,
+    # refused; the client reads everything. How much of answer 1 arrives?
+    _, form, evs = case.split(":", 2)
+    split = form.endswith("+split"); form = form.replace("+split", "")
+    t = ntag("ha-" + form); before = {f: nlines(f) for f in evs.split(",")}
+    R2 = {"twohost": "GET /ok HTTP/1.1\r\nHost: app.example\r\nHost: app.example\r\nX-Seq: %s-r2\r\n\r\n",
+          "unframeable": "POST /ok HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s-r2\r\nContent-Length: 5\r\nContent-Length: 6\r\n\r\nhello!",
+          "reject": "GET /admin HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s-r2\r\n\r\n"}[form] % t
+    s = conn(); t0 = time.time()
+    s.sendall(("GET /big HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\nX-Hold: 5\r\n\r\n" % t).encode())
+    time.sleep(0.5)
+    try:
+        if split: s.sendall(R2.encode()[:20]); time.sleep(0.5); s.sendall(R2.encode()[20:])
+        else: s.sendall(R2.encode())
+    except OSError: pass
+    got, closed = drain(s, 25)
+    he = got.find(b"\r\n\r\n"); cl = 0
+    for l in got[:he].split(b"\r\n"):
+        if l.lower().startswith(b"content-length:"): cl = int(l.split(b":")[1])
+    second = got.find(b"HTTP/1.", he + 4) if he >= 0 else -1
+    body_got = ((second if second >= 0 else len(got)) - (he + 4)) if he >= 0 else 0
+    time.sleep(0.5); new = records(evs, before)
+    out.update({"form": form, "statuses": stat(got), "closed": closed, "secs": round(time.time() - t0, 1),
+                "body1_len": cl, "body1_received": body_got, "second_status_at": (second - he - 4) if second >= 0 else None,
+                "r2_reached": any(x["seq"] == t + "-r2" for x in new)})
 elif case == "xff_ka":
     F = "X-Forwarded-For: 203.0.113.66\r\n"
     s = conn(); s.sendall(("GET /allowed HTTP/1.1\r\n" + H + F + "X-Smuggled: xff-first\r\n\r\n").encode())
