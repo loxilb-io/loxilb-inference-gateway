@@ -296,6 +296,7 @@ struct service_scoring_config {
 
 #cgo CFLAGS:  -I./../../loxilb-ebpf/libbpf/src/ -I./../../loxilb-ebpf/common -DHAVE_DP_IP_FILTER=1 -DHAVE_DP_SECURITY_RATE_LIMIT=1 -DHAVE_DP_SECURITY_RATE_RUNTIME_CONFIG=1 -DHAVE_DP_GPU_ROUTING=1
 #cgo LDFLAGS: -L. -L/lib64 -L./../../loxilb-ebpf/kernel -L./../../loxilb-ebpf/libbpf/src/build/usr/lib64/ -Wl,-rpath=/lib64/ -Wl,-Bstatic -lloxilbdp -lbpf -Wl,-Bdynamic -lelf -lz -lssl -lcrypto -lnghttp2 -ljson-c
+#include "sockproxy_mcp_authz.h"
 */
 import "C"
 import (
@@ -1814,11 +1815,12 @@ func DpLBRuleMod(w *LBDpWorkQ) int {
 		dat.sockmap_en = 0
 	}
 
-	if w.MCPProtocolVersion != "" && w.MCPProtocolVersion != cmn.MCPStatelessProtocolVersion {
-		tk.LogIt(tk.LogError, "[DP] refusing unsupported MCP protocol version\n")
+	mcpMode, mcpModeOK := mcpDPMode(w.MCPProtocolVersion, w.mcpAuthzProfileID)
+	if !mcpModeOK {
+		tk.LogIt(tk.LogError, "[DP] refusing invalid MCP protocol and profile stamp\n")
 		return EbpfErrNat4Add
 	}
-	if w.MCPProtocolVersion == cmn.MCPStatelessProtocolVersion {
+	if mcpMode == C.SP_MCP_STATELESS_2026 {
 		dat.mcp_stateless = 1
 	}
 
@@ -2058,9 +2060,18 @@ func DpLBRuleMod(w *LBDpWorkQ) int {
 			return EbpfErrNat4Add
 		}
 
-		ret := C.llb_add_map_elem(C.LL_DP_NAT_MAP,
-			unsafe.Pointer(key),
-			unsafe.Pointer(dat))
+		var ret C.int
+		if mcpMode == C.SP_MCP_MANAGED_2025 {
+			install := C.struct_sp_mcp_install_v1{
+				abi:          C.SP_MCP_AUTHZ_ABI_V1,
+				mcp_authz_id: C.uint32_t(w.mcpAuthzProfileID),
+				mode:         mcpMode,
+			}
+			ret = C.llb_add_proxy_mcp_v1((*C.struct_dp_nat_key)(unsafe.Pointer(key)),
+				(*C.struct_dp_proxy_tacts)(unsafe.Pointer(dat)), &install)
+		} else {
+			ret = C.llb_add_map_elem(C.LL_DP_NAT_MAP, unsafe.Pointer(key), unsafe.Pointer(dat))
+		}
 
 		// [CP-DEBUG] Stage 5: eBPF map write result
 		if ret != 0 {

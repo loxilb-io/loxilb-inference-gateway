@@ -379,6 +379,7 @@ type LBDpWorkQ struct {
 	PathMatchMode               string // P6: Path matching mode (disabled, prefix, exact)
 	BackendProtocol             string // Backend protocol capability: "http1", "http2", or "both"
 	MCPProtocolVersion          string
+	mcpAuthzProfileID           uint32 // internal userspace stamp, zero while the P2 gate is active
 	HAListenerFreebind          bool
 	SessionHeaderName           string                  // Custom session header for persist mode (e.g., "mcp-session-id")
 	ModelName                   string                  // AI model name for pool selection (e.g. "llama-70b"); empty = wildcard

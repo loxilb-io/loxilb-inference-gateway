@@ -812,6 +812,7 @@ func loxiNetInit() {
 	// response, so the operator recovery path documented on the readiness
 	// surface failed with nothing to read.
 	mh.JWTAuthProfiles = JWTAuthProfileInit()
+	initMCPAuthzDP(mh.JWTAuthProfiles.mgr)
 	mh.mtx.Lock()
 	mh.MCPConfig = mcpConfig{
 		providers:   make(map[string]cmn.MCPAuthzProviderConfig),
