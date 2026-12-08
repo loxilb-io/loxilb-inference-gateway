@@ -23,6 +23,10 @@ inference-gateway delta is enumerated in detail.
   connection, which bounds it to about 470 requests a second per backend
   address. No fix is planned (see Deprecated).
 
+- Limitation, with an L7 policy only: header and cookie conditions on a
+  kept connection can be decided on values captured from an earlier
+  request of that connection. No fix is planned (see Deprecated).
+
 - A request followed in the same read by the start of another is answered
   once the second head is complete; if it never completes, the connection
   closes at the header deadline. On an AI-gateway rule such a read was
@@ -206,6 +210,13 @@ inference-gateway delta is enumerated in detail.
   body has started closes the connection. A chunked form and a chunked JSON
   body that is not an object are still buffered and keep that limit. HTTP/2
   uploads are unchanged. Requires the datapath at `05b723b`.
+
+### Known issues
+
+- On an AI-gateway rule, a request refused for capacity while an earlier
+  request's answer on the same connection is still owed is answered before
+  that request. Only a client that sends a request before the previous
+  answer has arrived sees it. A fix is planned for this release.
 
 ### Upgrade notes
 
