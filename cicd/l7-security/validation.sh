@@ -228,6 +228,33 @@ for v in "nopolicy 2055" "policy 2056"; do
     "$(echo "$r" | jq '.closed_after_req2_first_byte != null and .closed_after_req2_first_byte >= 2.5')"
 done
 
+echo "--- KR: a capacity refusal and the requests around it; a deadline per waiting head; the buffer bound"
+chk RULE "KR plain :2078" 200 "$(raw_rule "$(svc 2078 8110 "$HA")")"
+chk RULE "KR AI gateway, ceiling 1, no queue :2079" 200 "$(raw_rule "$(svc 2079 8110 "$HA,\"model_name\":\"rs-model\",\"sse_mode\":true,\"fc_mode\":\"enforce\",\"fc_max_outstanding\":1,\"fc_max_queue_depth\":0")")"
+sleep 2
+r=$(client 2079 "keptseq:sep:$EVS" plain); echo "    KR sep: $(echo "$r" | jq -c '{status_at,closed_at,reached}')"
+chk "KR-sep" "a lone refused request: 429 first, the connection kept, request 3 answered" "429 null 200" \
+  "$(echo "$r" | jq -r '"\(.status_at[0][0]) \(.closed_at) \(.status_at[-1][0])"')"
+for f in same samepart sametail tail; do
+  r=$(client 2079 "keptseq:$f:$EVS" plain); echo "    KR $f: $(echo "$r" | jq -c '{status_at,closed_at,reached}')"
+  chk "KR-$f" "request 2 in the buffer behind the refusal: 429, then the close, request 2 never at a backend" "429 true false" \
+    "$(echo "$r" | jq -r '"\(.status_at[0][0]) \(.closed_at != null and .closed_at < 6) \(any(.reached[]; . == "-r2"))"')"
+  sleep 4
+done
+r=$(client 2079 "capowed2:later:$EVS" plain); echo "    KR owed: $(echo "$r" | jq -c '{holder,status_at,closed_at,reached}')"
+chk "KR-owed" "refused while request 1's answer is owed: the 429, then request 1's answer, the connection not closed by the refusal" "[429,200] true" \
+  "$(echo "$r" | jq -r '"\([.status_at[][0]] | tojson) \(.closed_at == null or .closed_at > 5)"')"
+for i in 1 2; do
+  r=$(client 2055 "hdclk:a:0.7:$EVS" plain); echo "    KR head B behind head A: $(echo "$r" | jq -c '{status_at,closed_at}')"
+  chk "KR-clock-$i" "head A over 2.5 s, head B 1 s after it began: both answered" "[200,200]" "$(echo "$r" | jq -c '[.status_at[][0]]')"
+done
+r=$(client 2055 slowbody:16 plain); echo "    KR slow body: $r"
+chk "KR-slowbody" "a 40-byte body over 10 s: answered" "[200]" "$(echo "$r" | jq -c .statuses)"
+for tr in 0 1; do
+  r=$(client 2078 "fill97:$tr" plain); echo "    KR buffer bound, trickle $tr: $r"
+  chk_le "KR-buffer-$tr" "seconds to the close at 97% of the buffer" 1.0 "$(field "$r" closed_at)"
+done
+
 echo "--- H2P: the HTTP/2 prior-knowledge preface, whole and cut at every byte, starts HTTP/2 alike"
 for v in "nopolicy 2055" "policy 2056"; do
   set -- $v
@@ -235,7 +262,7 @@ for v in "nopolicy 2055" "policy 2056"; do
   chk "H2P-$1" "cuts of the preface whose outcome differs from the whole preface's" 0 "$(field "$r" differs_n)"
 done
 
-echo "--- RS: bytes shaped like a response, sent by a client, on four listener kinds (recorded; the expectation is set by the owner's decision on the CHANGELOG line)"
+echo "--- RS: bytes shaped like a response, sent by a client, on four listener kinds: any input that is not HTTP (relayed without a policy, closed with one, 400 on AI gateway and MCP rules)"
 chk RULE "RS plain :2051" 200 "$(raw_rule "$(svc 2051 8110 "$HA")")"
 chk RULE "RS policy :2052" 200 "$(raw_rule "$(svc 2052 8110 "$HA")")"
 chk RULE "RS FORWARD policy on :2052" 204 "$(sp_policy 2052 "[$(fwd 1)]")"
@@ -247,6 +274,12 @@ for v in "plain 2051" "policy 2052" "ai 2053" "mcp 2054"; do
   for w in cl0 cl0_then_req nocl_then_req; do
     r=$(client $2 "rshape:$w:/tmp/l7sec-8110.events" plain)
     echo "    RS $1/$w: $(echo "$r" | jq -c '{statuses,closed,backend,request_reached}')"
+    case $1 in
+      plain) want="[200] false false"; [ $w = cl0 ] || want="[200] true true" ;;   # relayed; the request after it closes (Connection: close)
+      policy) want="[] true false" ;;
+      *) want="[400] true false" ;;
+    esac
+    chk "RS-$1-$w" "statuses, closed, the request at the backend" "$want" "$(echo "$r" | jq -r '"\(.statuses | tojson) \(.closed) \(.request_reached)"')"
   done
 done
 
@@ -280,9 +313,14 @@ done
 echo "--- HD: a head that never completes: one byte a second, one every 50 ms, and a head above the buffer (recorded)"
 for v in "nopolicy 2055" "policy 2056"; do
   set -- $v
+  # Closed within 5.0 s of the first byte: the 3 s deadline, the clock's
+  # whole seconds and the 1 s health pass.
   r=$(client $2 slowhead:8 plain); echo "    HD slow $1 (deadline 3 s): $r"
+  chk_le "HD-slow-$1" "seconds to the close, one byte a second" 5.0 "$(field "$r" closed_secs)"
   r=$(client $2 trickle:0.05:20 plain); echo "    HD trickle $1 (deadline 3 s, one byte every 50 ms): $r"
+  chk_le "HD-trickle-$1" "seconds to the close, one byte every 50 ms" 5.0 "$(field "$r" closed_secs)"
   r=$(client $2 h2trickle:0.05:20 plain); echo "    HD h2 trickle $1 (deadline 3 s, an HTTP/2 header block one byte every 50 ms): $r"
+  chk_le "HD-h2trickle-$1" "seconds to the close, an HTTP/2 header block one byte every 50 ms" 5.0 "$(field "$r" closed_secs)"
 done
 for v in "plain 2051" "policy 2052" "ai 2053" "mcp 2054"; do
   set -- $v

@@ -15,36 +15,32 @@ inference-gateway delta is enumerated in detail.
 
 ### Changed
 
-- On a listener with an L7 policy, several requests sent in one write are
-  refused with 400; a request refused while an earlier answer is still being
-  sent may cut that answer, unless the rule holds a half-closed client.
+- On a listener with an L7 policy, a read carrying several requests is
+  refused with 400.
 
-- A client that sent bytes shaped like an HTTP response got 503 or 400 (AI
-  gateway), 405 (MCP), or no answer (other services) - the routing parser
-  also read responses - such bytes now take the path of any input that is
-  not HTTP: 400 on AI-gateway and MCP services, relayed on others.
+- Limitation, with an L7 policy only: a route that names members
+  (`backendRefs`) opens a backend connection for every request of a kept
+  connection, which bounds it to about 470 requests a second per backend
+  address. No fix is planned (see Deprecated).
 
-- A request followed in the same read by the start of a second one is
-  answered when the second head is complete; if it never completes, the
-  connection ends at the header deadline without an answer (on an AI-gateway
-  rule such a read was answered 503 at once). A head that passes the buffer
-  bound on a plain rule is closed at once without an answer; it was relayed
-  and closed at the header deadline.
+- A request followed in the same read by the start of another is answered
+  once the second head is complete; if it never completes, the connection
+  closes at the header deadline. On an AI-gateway rule such a read was
+  answered 503 at once.
 
-- A refusal that keeps the connection (a capacity 429, a flow-control shed)
-  keeps it only when no later request is already buffered; otherwise the
-  connection closes after the refusal, where the later request was dropped
-  unanswered. Where the kernel carries the answers, a kept refusal after an
-  answered request closes the connection.
+- A capacity 429 or a flow-control shed keeps the connection only when no
+  later request is already buffered; otherwise the connection closes after
+  the refusal.
+
+- Bytes shaped like an HTTP response, sent by a client, are refused with 400
+  on AI-gateway and MCP rules and relayed on other rules that have no L7
+  policy.
+
+- A read holding a request followed by one whose head is refused ends the
+  connection without an answer; with an L7 policy it is refused with 400.
 
 - A kept connection whose backend connection ends while the client is still
-  sending the head of its next request is closed without an answer; the
-  gateway answered 502 before.
-
-- On a plain or AI-gateway rule, a read that holds a request followed by one
-  whose head is refused (two `Host` lines, for example) ends the connection
-  without an answer; on a listener with an L7 policy such a read is refused
-  with 400.
+  sending its next request head is closed without an answer.
 
 - **Behaviour change.** A fullproxy rule that repeats the host, `path_prefix`
   and `model_name` of a rule already on its listener with another
@@ -60,33 +56,46 @@ inference-gateway delta is enumerated in detail.
   rule before deleting the old one is now refused instead of leaving the
   path without a pool.
 
+### Deprecated
+
+- `L7Policy` (`/config/l7policy`) is not recommended for new use and will be
+  deprecated. Route by the LB rule's own `host`, `path_prefix`,
+  `path_match_mode` and `model_name`.
+
 ### Fixed
 
-- A request the gateway could not frame reached the backend unparsed on rules
-  other than AI-gateway and MCP rules - the framer's verdict was acted on only
-  on those rules - such a request is now refused with 400 and the connection
-  closed on every rule.
+- A request the gateway could not frame reached the backend on rules other
+  than AI-gateway and MCP rules - the framer's verdict was acted on only on
+  those rules - it is now refused with 400 and the connection closed on
+  every rule.
 
-- A listener's L7 policy did not apply to the second and later requests on a
-  kept connection - it was decided when the backend connection was set up -
-  every request is now decided, and the forwarded chain and the route's
-  header operations now also apply to every request.
+- A listener's L7 policy applied only to the first request on a kept
+  connection - it was decided when the backend connection was set up -
+  every request is now decided, with the forwarded chain and the route's
+  header operations.
 
-- A request whose head arrived in more than one read could be routed,
-  matched by L7 policy or authenticated on part of a header or of the
-  request target, or let past a full capacity ceiling - the routing parser
-  was fed each read and kept the last piece of a cut field - the head is now
-  parsed once, whole.
+- A request head that arrived in more than one read could be routed, matched
+  by policy, authenticated or admitted past a full capacity ceiling on part
+  of a field - the routing parser was fed each read and kept the last piece
+  of a cut field - the head is now decided whole.
 
-- A header whose name began with Host, X-Api-Key, Authorization, X-Model,
-  X-Request-Id, Cookie or traceparent was read as that header - names were
-  compared by prefix - only the exact name is read; a second or empty Host,
-  and a header name of 128 bytes or more, are refused 400.
+- Headers whose names only began with Host, X-Api-Key, Authorization,
+  X-Model, X-Request-Id, Cookie or traceparent were read as those headers -
+  names were compared by prefix - only exact names are read, and a second
+  or empty Host or a header name of 128 bytes or more is refused with 400.
 
-- With trusted ranges, a client outside them could put addresses of its
-  choosing in the forwarded chain the backend received - the chain was
-  extended for any peer - it is now extended only for a trusted peer and
-  replaced otherwise.
+- With trusted ranges, a client outside them could set the forwarded chain
+  the backend received - the chain was extended for any peer - it is now
+  replaced for an untrusted peer.
+
+- A client that kept sending a request head slowly stayed connected past the
+  header deadline, on HTTP/1.1 and HTTP/2 - the deadline's clock restarted
+  at each byte - the connection is now closed at the deadline.
+
+- On a rule that is not an AI-gateway rule, a client that kept sending past
+  95% of the receive buffer was never disconnected - the read ended there
+  but the connection stayed open - the connection is now closed at that
+  read.
 
 - **A TLS handshake no longer holds up other connections, and has the
   listener's deadline however the client sends it.** A TLS listener ran each

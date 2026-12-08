@@ -60,6 +60,21 @@ Cases:
                      (two Host lines; a request the gateway cannot frame; GET
                      /admin under a REJECT); reports whether request 1's body
                      arrived whole and where a second status line landed
+  keptseq:<sep|same|samepart|sametail|tail>:<events>
+                     a holder fills a ceiling of one; request 1 is refused
+                     429 and request 2 follows in the named form; request 3
+                     at 6 s. Statuses with their times, the close, and which
+                     requests reached a backend
+  slowbody:<wait>    a POST whose 40-byte body comes one byte every 0.25 s
+  capowed2:<later|same>:<events>
+                     request 1 held 3 s at the backend; request 2 on the
+                     same connection is refused at a ceiling of one while
+                     request 1's answer is owed
+  hdclk:a:<offset>:<events>
+                     head A over 2.5 s; the read that ends it begins head B,
+                     which ends 1 s later (deadline 3 s)
+  fill97:<0|1>       a head that stops at 97% of the 1 MiB buffer; with 1,
+                     one more byte a second; when the connection ends
   heldans:<twohost|unframeable|reject>[+split]:<events>
                      request 1's 8 MiB answer starts after 5 s; 0.5 s in,
                      request 2 is refused (with +split, its first 20 bytes
@@ -79,7 +94,7 @@ Cases:
                      <n> connections, each GET /ok with the row's header
                      line; reports how many backends took them
 """
-import json, socket, ssl, sys, time
+import json, re, socket, ssl, sys, time
 vip, port, case = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 mode = sys.argv[4] if len(sys.argv) > 4 else "plain"
 H = "Host: app.example\r\n"
@@ -109,6 +124,11 @@ def drain(s, wait):
 
 def stat(got):
     return [int(x.split(b" ")[1]) for x in got.split(b"\r\n") if x.startswith(b"HTTP/1.") and len(x.split(b" ")) > 1]
+
+
+def stat_all(got):
+    """Every status line in got, wherever it starts: an answer whose body has no line end is followed at once by the next status line."""
+    return [int(x) for x in re.findall(rb"HTTP/1\.[01] (\d{3}) ", got)]
 
 
 def one(payload, wait=3):
@@ -281,7 +301,7 @@ elif case.startswith("plsweep:"):
             got, _ = drain(s, 2)
         except (ConnectionError, ssl.SSLError, OSError):
             got = b""
-        return stat(got)
+        return stat_all(got)
     def records(t):
         out_ = []
         for f in evs.split(","):
@@ -754,6 +774,171 @@ elif case.startswith("heldans:"):
     out.update({"form": form, "statuses": stat(got), "closed": closed, "secs": round(time.time() - t0, 1),
                 "body1_len": cl, "body1_received": body_got, "second_status_at": (second - he - 4) if second >= 0 else None,
                 "r2_reached": any(x["seq"] == t + "-r2" for x in new)})
+elif case.startswith("keptseq:"):
+    # keptseq:<sep|same|samepart|sametail|tail>:<events>: a holder fills a
+    # ceiling of one, so request 1 (chat) gets a kept refusal. sep: request 1
+    # whole, then request 2 in two pieces 1 s apart. tail: request 1's head and
+    # half its body, then 0.3 s later the rest of the body with the first bytes
+    # of request 2's head, 1 s later the rest of request 2's head. same,
+    # samepart, sametail: request 2 in request 1's read, as the plans below say.
+    # Then at 6 s (past the header deadline, the holder gone) request 3.
+    _, kmode, evs = case.split(":", 2)
+    t = ntag("ks" + kmode); before = {f: nlines(f) for f in evs.split(",")}
+    import threading
+    hold = {}
+    def holder():
+        h = conn()
+        hb = (b"POST /v1/chat/completions HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s-hold\r\nX-Hold: 4\r\n"
+              b"Content-Type: application/json\r\nContent-Length: %d\r\n\r\n" % (t.encode(), len(CHAT)) + CHAT)
+        g, _ = steps(h, [(0, hb)], 5); hold["statuses"] = stat(g)
+    th = threading.Thread(target=holder); th.start(); time.sleep(0.5)
+    head = (b"POST /v1/chat/completions HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\n"
+            b"Content-Type: application/json\r\nContent-Length: %d\r\n\r\n" % (t.encode(), len(CHAT)))
+    r2 = req1("chat", t + "-r2"); r3 = req1("chat", t + "-r3"); cut = 20; k = len(CHAT) // 2
+    if kmode == "sep":
+        plan = [(0.0, head + CHAT), (0.5, r2[:cut]), (1.5, r2[cut:]), (6.0, r3)]
+    elif kmode == "tail":
+        plan = [(0.0, head + CHAT[:k]), (0.3, CHAT[k:] + r2[:cut]), (1.3, r2[cut:]), (6.0, r3)]
+    elif kmode == "same":       # request 2 whole in request 1's read
+        plan = [(0.0, head + CHAT + r2), (6.0, r3)]
+    elif kmode == "samepart":   # request 2 begun in request 1's read, completed later
+        plan = [(0.0, head + CHAT + r2[:cut]), (1.0, r2[cut:]), (6.0, r3)]
+    elif kmode == "sametail":   # request 1's body ends in the read that carries request 2 whole
+        plan = [(0.0, head + CHAT[:k]), (0.3, CHAT[k:] + r2), (6.0, r3)]
+    s = conn(); t0 = time.time(); got = b""; closed = None; st_times = []; s.settimeout(0.1); i = 0
+    while time.time() - t0 < 10.0:
+        if i < len(plan) and time.time() - t0 >= plan[i][0]:
+            try: s.sendall(plan[i][1])
+            except OSError: pass
+            i += 1
+        try:
+            d = s.recv(65536)
+            if not d: closed = round(time.time() - t0, 2); break
+            got += d
+            for st_ in stat(d): st_times.append([st_, round(time.time() - t0, 2)])
+        except socket.timeout: pass
+        except (ConnectionError, ssl.SSLError): closed = round(time.time() - t0, 2); break
+    th.join(); time.sleep(0.5); new = records(evs, before)
+    out.update({"holder": hold.get("statuses"), "status_at": st_times, "closed_at": closed,
+                "reached": [x["seq"].replace(t, "") or "r1" for x in new if x["seq"].startswith(t) and not x["seq"].endswith("-hold")]})
+elif case.startswith("slowbody:"):
+    # slowbody:<wait>: a POST whose 40-byte body comes one byte every 0.25 s
+    # (10 s, longer than the header deadline), no request 2.
+    wait = float(case.split(":")[1])
+    s = conn(); t0 = time.time()
+    s.sendall(b"POST /ok HTTP/1.1\r\nHost: app.example\r\nContent-Type: application/json\r\nContent-Length: 40\r\n\r\n")
+    closed = None; s.settimeout(0.05); got = b""
+    for i in range(40):
+        time.sleep(0.25)
+        try: s.sendall(b"x")
+        except OSError: closed = round(time.time() - t0, 2); break
+        try:
+            d = s.recv(65536)
+            if not d: closed = round(time.time() - t0, 2); break
+            got += d
+        except socket.timeout: pass
+        except (ConnectionError, ssl.SSLError): closed = round(time.time() - t0, 2); break
+    if closed is None:
+        g2, c2 = drain(s, 3); got += g2
+        if c2: closed = round(time.time() - t0, 2)
+    out.update({"statuses": stat(got), "closed_secs": closed, "body_secs": 10})
+elif case.startswith("capowed2:"):
+    # capowed2:<later|same>:<events>: request 1 (chat, held 3 s) takes the
+    # ceiling of one. Request 2's head and half its body (later: at 0.5 s;
+    # same: in request 1's write) - its begin hands request 1's unit back -
+    # then at 0.8 s another connection's request (held 1 s) takes the unit,
+    # and at 1.2 s the rest of request 2's body: request 2 is refused at the
+    # ceiling while request 1's answer is owed.
+    _, kmode, evs = case.split(":", 2)
+    t = ntag("cq" + kmode); before = {f: nlines(f) for f in evs.split(",")}
+    import threading
+    r1 = (b"POST /v1/chat/completions HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s-r1\r\nX-Hold: 3\r\n"
+          b"Content-Type: application/json\r\nContent-Length: %d\r\n\r\n" % (t.encode(), len(CHAT)) + CHAT)
+    r2 = req1("chat", t + "-r2"); cut = len(r2) - 10
+    hold = {}
+    def holder():
+        time.sleep(0.8)
+        h = conn()
+        hb = (b"POST /v1/chat/completions HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s-hold\r\nX-Hold: 1\r\n"
+              b"Content-Type: application/json\r\nContent-Length: %d\r\n\r\n" % (t.encode(), len(CHAT)) + CHAT)
+        g, _ = steps(h, [(0, hb)], 3); hold["statuses"] = stat(g)
+    plan = [(0.0, r1), (0.5, r2[:cut]), (1.2, r2[cut:])] if kmode == "later" else [(0.0, r1 + r2[:cut]), (1.2, r2[cut:])]
+    th = threading.Thread(target=holder); th.start()
+    s = conn(); t0 = time.time(); got = b""; closed = None; st_times = []; s.settimeout(0.1); i = 0
+    while time.time() - t0 < 8.0:
+        if i < len(plan) and time.time() - t0 >= plan[i][0]:
+            try: s.sendall(plan[i][1])
+            except OSError: pass
+            i += 1
+        try:
+            d = s.recv(65536)
+            if not d: closed = round(time.time() - t0, 2); break
+            got += d
+            for st_ in stat(d): st_times.append([st_, round(time.time() - t0, 2)])
+        except socket.timeout: pass
+        except (ConnectionError, ssl.SSLError): closed = round(time.time() - t0, 2); break
+    th.join(); time.sleep(0.5); new = records(evs, before)
+    out.update({"holder": hold.get("statuses"), "status_at": st_times, "first": st_times[0][0] if st_times else None,
+                "closed_at": closed, "r1_answer_200": any(x[0] == 200 for x in st_times),
+                "reached": [x["seq"].replace(t + "-", "") for x in new if (x["seq"] or "").startswith(t)]})
+elif case.startswith("hdclk:"):
+    # hdclk:a:<offset>:<events>, deadline 3 s, the clock in whole seconds.
+    # The first write goes at <offset> past a whole second: head A's first
+    # half; at 2.5 s the rest of A with the first bytes of head B; at 3.5 s
+    # the rest of B.
+    _, kmode, off, evs = case.split(":", 3); off = float(off)
+    t = ntag("hc" + kmode); before = {f: nlines(f) for f in evs.split(",")}
+    ra = b"GET /ok HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s-a\r\n\r\n" % t.encode()
+    rb = b"GET /ok HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s-b\r\n\r\n" % t.encode()
+    s = conn()
+    now = time.time(); time.sleep((1.0 - (now % 1.0)) + off)
+    t0 = time.time(); got = b""; closed = None; st_times = []; s.settimeout(0.05); i = 0; sent_at = []
+    plan = [(0.0, ra[:20]), (2.5, ra[20:] + rb[:20]), (3.5, rb[20:])]
+    while time.time() - t0 < 9.0:
+        if i < len(plan):
+            if time.time() - t0 >= plan[i][0]:
+                try: s.sendall(plan[i][1])
+                except OSError: pass
+                sent_at.append(time.time()); i += 1
+        try:
+            d = s.recv(65536)
+            if not d: closed = round(time.time() - t0, 2); break
+            got += d
+            for st_ in stat_all(got)[len(st_times):]: st_times.append([st_, round(time.time() - t0, 2)])
+        except socket.timeout: pass
+        except (ConnectionError, ssl.SSLError): closed = round(time.time() - t0, 2); break
+    time.sleep(0.5); new = records(evs, before)
+    out.update({"status_at": st_times, "closed_at": closed, "sent_at": [round(x - t0, 2) for x in sent_at],
+                "reached": [x["seq"].replace(t + "-", "") for x in new if (x["seq"] or "").startswith(t)]})
+elif case.startswith("fill97:"):
+    # fill97:<0|1>: a head (X-Big growing) that stops at 97% of the 1 MiB
+    # buffer within its first second; with 1, one more byte every second
+    # after it. Reads up to 15 s: when the connection ends and how.
+    trickle = case.split(":")[1] == "1"
+    target = int(1048576 * 0.97)
+    s = conn(); t0 = time.time(); closed = None; how = None; sent = 0; got = b""
+    first = b"GET /ok HTTP/1.1\r\nHost: app.example\r\nX-Big: "
+    try: s.sendall(first); sent = len(first)
+    except OSError as e: how = "send: " + str(e)
+    while how is None and sent < target:
+        n = min(16384, target - sent)
+        try: s.sendall(b"a" * n); sent += n
+        except OSError as e: how = "send: " + str(e); break
+    fill_secs = round(time.time() - t0, 2)
+    s.settimeout(0.2); nxt = time.time() + 1.0
+    while how is None and time.time() - t0 < 15.0:
+        if trickle and time.time() >= nxt:
+            nxt += 1.0
+            try: s.sendall(b"a"); sent += 1
+            except OSError as e: how = "send-err " + type(e).__name__; closed = round(time.time() - t0, 2); break
+        try:
+            d = s.recv(65536)
+            if not d: how = "fin"; closed = round(time.time() - t0, 2); break
+            got += d
+        except socket.timeout: pass
+        except ConnectionResetError: how = "rst"; closed = round(time.time() - t0, 2); break
+        except (ConnectionError, ssl.SSLError) as e: how = type(e).__name__; closed = round(time.time() - t0, 2); break
+    out.update({"sent": sent, "fill_secs": fill_secs, "closed_at": closed, "how": how, "statuses": stat(got)})
 elif case == "xff_ka":
     F = "X-Forwarded-For: 203.0.113.66\r\n"
     s = conn(); s.sendall(("GET /allowed HTTP/1.1\r\n" + H + F + "X-Smuggled: xff-first\r\n\r\n").encode())
