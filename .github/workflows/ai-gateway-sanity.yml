@@ -38,6 +38,10 @@ name: AI-Gateway-Sanity-CI
 #   ai-kv-strict      strict KV admission: profile/engine contract
 #                     refusals (cicd/kv-profile-admission) and SGLang
 #                     attestation rungs (cicd/kv-sglang-attest)        ~4 min
+#   l7-security       HTTP/1.1 framing refusals, the L7 policy on every
+#                     request of a kept connection, the refusal window,
+#                     forwarded-chain trust (cicd/l7-security); not a
+#                     required check until it has passed on its PR
 # NOTE: cicd/vllm-kvcache-routing-cpu is intentionally NOT gated here. Its
 # strict fixture-driven asserts (exact tokenizer-overlap fallthrough timing)
 # are sensitive to hosted-runner state; that real-vLLM CPU harness is
@@ -63,6 +67,7 @@ on:
       - 'cicd/common/**'
       - 'cicd/sockmap-fullproxy/**'
       - 'cicd/sockmap-restart/**'
+      - 'cicd/l7-security/**'
       - 'pkg/**'
       - 'api/**'
       - '.github/workflows/ai-gateway-sanity.yml'
@@ -85,6 +90,7 @@ on:
       - 'cicd/common/**'
       - 'cicd/sockmap-fullproxy/**'
       - 'cicd/sockmap-restart/**'
+      - 'cicd/l7-security/**'
       - 'pkg/**'
       - 'api/**'
       - '.github/workflows/ai-gateway-sanity.yml'
@@ -664,6 +670,52 @@ jobs:
             /tmp/kvsgl-sim-*
             /tmp/kvpa-*.json
             /tmp/kvsgl-*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The HTTP/1.1 security rows of plain rules: a request the gateway cannot
+  # frame is refused with 400 before any of it reaches a backend, on every
+  # rule kind and over TLS 1.2 and 1.3; a listener's L7 policy decides every
+  # request of a kept connection; after a refusal while an answer is owed
+  # nothing more is read from the client; a client outside the policy's
+  # trusted ranges has its X-Forwarded-For chain replaced.
+  l7-security:
+    name: l7-security
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    # Dependabot PRs have no submodule token; the private eBPF checkout fails.
+    if: github.actor != 'dependabot[bot]'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          token: ${{ secrets.CI_SUBMODULE_TOKEN || github.token }}
+      - uses: ./.github/actions/ai-sanity-setup
+        with:
+          ghcr-token: ${{ secrets.GHCR_TOKEN || github.token }}
+      - name: HTTP/1.1 framing, per-request L7 policy, refusal window, forwarded chain
+        run: |
+          cd cicd/l7-security/
+          ./config.sh
+          ./validation.sh
+          ./rmconfig.sh
+          cd -
+      - name: Collect the gateway logs a failed run left in llb1
+        if: failure()
+        run: |
+          mkdir -p /tmp/l7-security
+          docker cp llb1:/var/log/loxilbdp.log /tmp/l7-security/ || true
+          docker cp llb1:/tmp/loxilb.err /tmp/l7-security/ || true
+          docker cp llb1:/tmp/loxilb.out /tmp/l7-security/ || true
+          docker ps -a > /tmp/l7-security/docker-ps.txt || true
+      - name: Keep what a failed run left (gateway logs, backend records)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: l7-security-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            /tmp/l7-security/
+            /tmp/l7sec-*
           if-no-files-found: ignore
           retention-days: 14
 
