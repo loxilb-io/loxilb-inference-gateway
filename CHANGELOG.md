@@ -60,6 +60,14 @@ inference-gateway delta is enumerated in detail.
   rule before deleting the old one is now refused instead of leaving the
   path without a pool.
 
+- HTTP/1.1, on a rule that does not route by model: a JSON body that is
+  malformed, repeats the `model` or `user` key, or has a `model` that is not
+  a string is passed to the backend instead of answered 400
+  (`invalid_json_body`, `duplicate_model_field`, `duplicate_user_field`,
+  `invalid_model_field`). A JSON or form body of 64 KiB to 786,432 bytes with
+  a `Content-Length` is streamed from its headers instead of held whole; the
+  backend receives the same bytes.
+
 ### Deprecated
 
 - `L7Policy` (`/config/l7policy`) is not recommended for new use and will be
@@ -208,8 +216,18 @@ inference-gateway delta is enumerated in detail.
   The connection carries the next request after it, pipelined or not, and a
   trailer reaches the backend. A chunk the client frames wrongly after the
   body has started closes the connection. A chunked form and a chunked JSON
-  body that is not an object are still buffered and keep that limit. HTTP/2
-  uploads are unchanged. Requires the datapath at `05b723b`.
+  body that is not an object are still buffered and keep that limit on a
+  listener where a rule reads the body. HTTP/2 uploads are unchanged.
+  Requires the datapath at `05b723b`.
+- HTTP/1.1, on a rule that does not route by model: a JSON or url-encoded
+  form upload above 786,432 bytes with a `Content-Length` and no `model` in
+  its first 64 KiB was answered `400 model_required_early` and the connection
+  closed. A chunked one of 64 KiB or more was served or closed without an
+  answer depending on timing, and one of several MiB was closed every time.
+  The first request of every connection was checked for a model on every
+  rule. Such a rule now passes the body to the backend unread, whatever its
+  size; the choice is made per listener (see Known issues). Present in
+  v0.9.9.2. Requires the datapath at `e8d13f9`.
 
 ### Known issues
 
@@ -217,6 +235,17 @@ inference-gateway delta is enumerated in detail.
   request's answer on the same connection is still owed is answered before
   that request. Only a client that sends a request before the previous
   answer has arrived sees it. A fix is planned for this release.
+
+- A rule without a model on a listener (VIP:PORT) that also has a rule with a
+  model or an AI-gateway rule still has its request bodies checked for a
+  model: the choice is made per listener, not per rule.
+- A rule that balances or pins by the request body (a session header name,
+  consistent-hash, GPU-aware or weighted-hash selection, an endpoint picker,
+  KV-exact) still answers `400 model_required_early` for a JSON or form body
+  above 786,432 bytes with no `model` in its first 64 KiB.
+- Over HTTP/2, a malformed or duplicate-key JSON body is still answered 400
+  on a rule that does not route by model; over HTTP/1.1 it is passed to the
+  backend.
 
 ### Upgrade notes
 
