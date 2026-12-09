@@ -4698,10 +4698,10 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 		}
 	}
 
-	// The data plane keeps the security mode and the backend TLS contexts once
-	// per listener, so a rule that asks for something else than the rules
-	// already on its listener would silently run with theirs. A restored
-	// configuration is kept whole and the disagreement is logged instead.
+	// The data plane keeps the security mode, the client certificate check and
+	// the backend TLS contexts once per listener, so a rule that asks for something
+	// else than the rules already on its listener would silently run with theirs.
+	// A restored configuration is kept whole and the disagreement is logged instead.
 	if lBActs.mode == cmn.LBModeFullProxy {
 		if other, diff := R.lbListenerTLSConflict(eRule, &rt, listenerTLSOfServ(&serv)); other != nil {
 			conflict := listenerTLSConflictError(other, diff)
@@ -4919,7 +4919,7 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 			eRule.hstsPreload != serv.HstsPreload ||
 			!strSliceEqual(eRule.alpnProtocols, serv.AlpnProtocols) ||
 			!strSliceEqual(eRule.tlsVersions, serv.TlsVersions) ||
-			!reflect.DeepEqual(eRule.mtlsFrontend, serv.MTLSFrontend) {
+			!reflect.DeepEqual(eRule.mtlsFrontend, serv.MTLSFrontend) { // listener-wide: a shared listener refused a change above
 			ruleChg = true
 			replaceChg.Recreate = true
 		}

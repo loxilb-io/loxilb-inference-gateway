@@ -15,6 +15,11 @@ inference-gateway delta is enumerated in detail.
 
 ### Changed
 
+- A full-proxy rule whose `mtls_frontend` differs from the rules already on
+  its address, port and protocol is refused with 400, naming the rule already
+  there. A listener verifies client certificates once for all of its rules.
+  A snapshot or lbconfig restore keeps such a rule and logs an error.
+
 - On a listener with an L7 policy, a read carrying several requests is
   refused with 400.
 

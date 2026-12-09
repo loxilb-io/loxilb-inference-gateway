@@ -17,6 +17,7 @@
 package loxinet
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"strings"
 
@@ -25,21 +26,77 @@ import (
 
 // listenerTLS is the part of a full-proxy rule that the data plane keeps once
 // per listener and not once per rule. Rules that differ only in host, path or
-// model share one listener, so they share its security mode and the TLS
-// contexts of its backend leg: whichever rule created the listener decides
-// for all of them.
+// model share one listener, so they share its security mode, the client
+// certificate verification of its frontend TLS context and the TLS contexts
+// of its backend leg: whichever rule created the listener decides for all of
+// them.
 type listenerTLS struct {
 	security cmn.LBSec
+	frontend frontendMTLS
 	backend  cmn.BackendTLSPolicy
 }
 
+// frontendMTLS is the client certificate verification a rule asks for, in the
+// form the data plane applies it: two requests the listener would serve alike
+// compare equal.
+type frontendMTLS struct {
+	mode      string // "optional" or "required"; empty when no certificate is verified
+	ca        string // where the CA bundle comes from; empty when disabled
+	requireCN bool
+	cnPattern string // empty unless requireCN: the pattern is not read without it
+	crlPath   string // the explicit CRL file; the default one follows from ca
+}
+
+// frontendMTLSOf reads the verification of mtls_frontend. No object, no mode
+// and "disabled" are the same request, the zero value, and with it the other
+// members do not reach the listener.
+func frontendMTLSOf(f *cmn.MTLSFrontendConfig) frontendMTLS {
+	if f == nil || f.ClientCertMode == "" || f.ClientCertMode == "disabled" {
+		return frontendMTLS{}
+	}
+	m := frontendMTLS{
+		mode:      f.ClientCertMode,
+		ca:        frontendCASource(f),
+		requireCN: f.RequireClientCN,
+		crlPath:   f.ClientCRLPath,
+	}
+	if m.requireCN {
+		m.cnPattern = f.ClientCNPattern
+	}
+	return m
+}
+
+// frontendCASource names where the client CA bundle of a rule comes from: the
+// file it names, which the data path prefers when both are given, or else the
+// inline bundle, by the file the bundle is installed as. That file is named
+// after the decoded certificates, so two inline bundles that differ only in
+// their base64 line breaks are one source.
+func frontendCASource(f *cmn.MTLSFrontendConfig) string {
+	if f.ClientCAPath != "" {
+		return "path:" + f.ClientCAPath
+	}
+	if f.ClientCACertData == "" {
+		return ""
+	}
+	if bundle, err := cmn.DecodeFrontendClientCA(f.ClientCACertData); err == nil {
+		return "inline:" + cmn.FrontendClientCAFilename(bundle)
+	}
+	// Not reached for a rule that was admitted; kept apart from any bundle.
+	return fmt.Sprintf("inline-undecoded:%x", sha256.Sum256([]byte(f.ClientCACertData)))
+}
+
 func listenerTLSOfServ(serv *cmn.LbServiceArg) listenerTLS {
-	return listenerTLS{security: serv.Security, backend: cmn.BackendTLSPolicyOf(serv)}
+	return listenerTLS{
+		security: serv.Security,
+		frontend: frontendMTLSOf(serv.MTLSFrontend),
+		backend:  cmn.BackendTLSPolicyOf(serv),
+	}
 }
 
 func listenerTLSOfRule(r *ruleEnt) listenerTLS {
 	return listenerTLS{
 		security: r.secMode,
+		frontend: frontendMTLSOf(r.mtlsFrontend),
 		backend: cmn.BackendTLSPolicy{
 			Verify:       backendVerifyOf(r.mtlsBackend),
 			CACertID:     r.backendCaCertId,
@@ -55,6 +112,21 @@ func listenerTLSDiff(a, b listenerTLS) []string {
 	var diff []string
 	if a.security != b.security {
 		diff = append(diff, "security")
+	}
+	if a.frontend.mode != b.frontend.mode {
+		diff = append(diff, "mtls_frontend.client_cert_mode")
+	}
+	if a.frontend.ca != b.frontend.ca {
+		diff = append(diff, "mtls_frontend client CA")
+	}
+	if a.frontend.requireCN != b.frontend.requireCN {
+		diff = append(diff, "mtls_frontend.require_client_cn")
+	}
+	if a.frontend.cnPattern != b.frontend.cnPattern {
+		diff = append(diff, "mtls_frontend.client_cn_pattern")
+	}
+	if a.frontend.crlPath != b.frontend.crlPath {
+		diff = append(diff, "mtls_frontend.client_crl_path")
 	}
 	if a.backend.Verify != b.backend.Verify {
 		diff = append(diff, "mtls_backend.verify_server_cert")
@@ -127,6 +199,6 @@ func (R *RuleH) lbListenerTLSConflict(self *ruleEnt, rt *ruleTuples, want listen
 // listener. It names the rule already there and the arguments, never a value.
 func listenerTLSConflictError(other *ruleEnt, diff []string) error {
 	return fmt.Errorf("%s: %s is already on this address, port and protocol with a different value; "+
-		"rules that share a listener share its security mode and backend TLS policy",
+		"rules that share a listener share its security mode, client certificate verification and backend TLS policy",
 		strings.Join(diff, ", "), listenerRuleName(&other.tuples))
 }

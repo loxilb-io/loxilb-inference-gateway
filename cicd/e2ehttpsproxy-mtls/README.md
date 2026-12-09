@@ -81,6 +81,19 @@ by its own arguments. The script runs from `validation.sh` while the backends ar
 - Every takeover is awaited on the data plane log line `takes over the kept listener`, and the
   run must not log `No mTLS config for connection`.
 
+### Rules that share a listener (`validate_listener_agree.sh`)
+A listener verifies client certificates once, in the TLS handshake, before any request tells
+its rules apart. On `:2024` rules split by `path_prefix` (`/a`, `/b`, `/c`) share one listener:
+- A rule whose `mtls_frontend` differs from the rule already there is answered `400`. The
+  answer names that rule and the differing argument, no rule is stored, and the rule there is
+  served as before. The script covers none against required, required against none (absent and
+  `null`), and two different CA files.
+- Two rules that give the same CA inline, once on one line and once in 64-column lines, are both
+  accepted, and both paths serve a trusted client and refuse a client without a certificate or
+  with one from another CA.
+- Once the last rule is deleted, a rule with another policy takes the kept listener, and the only
+  rule of a listener can change its own policy with an update.
+
 ## Certificate Hierarchy
 
 ```

@@ -17,8 +17,10 @@
 package handler
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	cmn "github.com/loxilb-io/loxilb/common"
@@ -82,5 +84,36 @@ func TestSerializeLBRuleReadsBackStoredValues(t *testing.T) {
 		if value, present := got[key]; present {
 			t.Errorf("%s reads back %v on a rule that does not store it", key, value)
 		}
+	}
+}
+
+// mtls_frontend reads back as it was sent: a client compares it with what it
+// sends to tell whether the rule needs to be sent again. client_ca_cert_data
+// is the string received, line breaks included, and require_client_cn is
+// always there, false when it was not sent.
+func TestSerializeLBRuleReadsBackFrontendMTLSAsSent(t *testing.T) {
+	// The serializer does not decode it; any base64 with line breaks will do.
+	raw := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("not a certificate, read back as sent. ", 4)))
+	data := raw[:64] + "\n" + raw[64:] + "\n"
+	lb := cmn.LbRuleMod{Serv: cmn.LbServiceArg{MTLSFrontend: &cmn.MTLSFrontendConfig{
+		ClientCertMode:   "required",
+		ClientCACertData: data,
+	}}}
+
+	wire, err := json.Marshal(serializeLBRule(lb).ServiceArguments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		MTLSFrontend map[string]interface{} `json:"mtls_frontend"`
+	}
+	if err := json.Unmarshal(wire, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.MTLSFrontend["client_ca_cert_data"] != data {
+		t.Errorf("client_ca_cert_data reads back %q, want the string sent %q", got.MTLSFrontend["client_ca_cert_data"], data)
+	}
+	if value, present := got.MTLSFrontend["require_client_cn"]; !present || value != false {
+		t.Errorf("require_client_cn reads back %v (present %v), want false", value, present)
 	}
 }
