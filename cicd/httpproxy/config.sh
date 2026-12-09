@@ -39,6 +39,7 @@ sleep 5
 # path when present (subject-under-test); fall back to raw REST for old/absent CLI.
 cli_preflight llb1 && USE_CLI=1 || USE_CLI=0
 create_lb_rule llb1 10.10.10.254 --tcp=2020:8080 --endpoints=31.31.31.1:1,32.32.32.1:1,33.33.33.1:1 --mode=fullproxy --host=10.10.10.254
+create_lb_rule llb1 10.10.10.254 --tcp=2022:8082 --endpoints=31.31.31.1:1 --mode=fullproxy --host=10.10.10.254
 if [[ "$USE_CLI" == "1" ]]; then
   create_lb_rule llb1 10.10.10.254 --tcp=2021:8081 --endpoints=31.31.31.1:1,32.32.32.1:1,33.33.33.1:1 --mode=fullproxy --host=10.10.10.254 --backend-protocol=http2 --path-prefix=/ --path-match-mode=prefix
 else

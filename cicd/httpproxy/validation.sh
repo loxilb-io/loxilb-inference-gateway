@@ -7,6 +7,8 @@ $hexec l3ep2 node ../common/tcp_server.js server2 &
 track_helper
 $hexec l3ep3 node ../common/tcp_server.js server3 &
 track_helper
+$hexec l3ep1 python3 ./bodylen_server.py 8082 &
+track_helper
 
 sleep 5
 code=0
@@ -77,6 +79,36 @@ else
     code=1
 fi
 done
+
+# A rule that does not route by model passes a JSON or form body to the backend
+# unread, whatever its size or framing; the backend answers the byte count.
+echo SCENARIO-httpproxy-bodypass
+bdir=$(mktemp -d)
+for n in 1048576 131072; do   # a JSON array of exactly n bytes, no "model"
+    python3 -c 'import sys; k=(int(sys.argv[1])-4)//2; sys.stdout.write("["+"0,"*k+"10]")' $n > $bdir/$n
+done
+printf '{"model":' > $bdir/bad   # malformed JSON, 9 bytes
+python3 -c 'import sys; sys.stdout.write("a="+"x"*1048574)' > $bdir/form   # form body, 1,048,576 bytes
+bodypass() { # name file bytes content-type curl-args...
+    local name=$1 f=$2 want=$3 ctype=$4 res; shift 4
+    res=$($hexec l3h1 curl --max-time 10 -s -w ' %{http_code}' -H "Content-Type: $ctype" \
+          "$@" --data-binary @$f http://${servIP[0]}:2022/)
+    if [[ $res == "$want 200" ]]; then
+        echo SCENARIO-httpproxy-bodypass $name [OK]
+    else
+        echo SCENARIO-httpproxy-bodypass $name [FAILED] want \"$want 200\" got \"${res:0:120}\"
+        code=1
+    fi
+}
+J=application/json
+bodypass a $bdir/1048576 1048576 $J -H 'Expect:'
+for i in $(seq 1 10); do
+    bodypass b$i $bdir/131072 131072 $J -H 'Expect:' -H 'Transfer-Encoding: chunked'
+done
+bodypass c $bdir/bad 9 $J -H 'Expect:'
+bodypass d $bdir/1048576 1048576 $J -H 'Expect: 100-continue'
+bodypass e $bdir/form 1048576 application/x-www-form-urlencoded -H 'Expect:'
+rm -rf $bdir
 
 stop_helpers
 exit $code
