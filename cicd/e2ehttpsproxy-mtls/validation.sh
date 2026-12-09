@@ -355,6 +355,9 @@ if [[ -f ./validate_takeover.sh ]]; then
   bash ./validate_takeover.sh || code=1
 fi
 
+# Rules that share a listener by path must ask for one client certificate check.
+bash ./validate_listener_agree.sh || code=1
+
 stop_helpers
 
 # REST API validation — verify mTLS rule fields are stored/retrievable via API

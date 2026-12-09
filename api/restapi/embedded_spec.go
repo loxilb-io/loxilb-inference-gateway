@@ -6099,7 +6099,7 @@ func init() {
               "type": "object"
             },
             "mtls_frontend": {
-              "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation.",
+              "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.",
               "properties": {
                 "client_ca_cert_data": {
                   "description": "Standard Base64-encoded PEM CA bundle. When client_ca_path is empty, the gateway validates the bundle and stores it in its writable configuration directory for frontend client-certificate verification.",
@@ -42915,7 +42915,7 @@ func init() {
               }
             },
             "mtls_frontend": {
-              "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation.",
+              "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.",
               "type": "object",
               "properties": {
                 "client_ca_cert_data": {
@@ -44497,7 +44497,7 @@ func init() {
           }
         },
         "mtls_frontend": {
-          "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation.",
+          "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.",
           "type": "object",
           "properties": {
             "client_ca_cert_data": {
@@ -45654,7 +45654,7 @@ func init() {
       }
     },
     "LoadbalanceEntryServiceArgumentsMtlsFrontend": {
-      "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation.",
+      "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.",
       "type": "object",
       "properties": {
         "client_ca_cert_data": {

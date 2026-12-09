@@ -17,6 +17,7 @@
 package loxinet
 
 import (
+	"encoding/base64"
 	"net"
 	"reflect"
 	"strings"
@@ -58,9 +59,38 @@ func listenerTestTable(rules ...*ruleEnt) *RuleH {
 	return R
 }
 
+// listenerTestFrontend gives a rule made by listenerTestRule the client
+// certificate request f, as AddLbRule stores it.
+func listenerTestFrontend(r *ruleEnt, f *cmn.MTLSFrontendConfig) *ruleEnt {
+	r.mtlsFrontend = f
+	return r
+}
+
+// listenerTestAsked is what a request with frontend request f asks of a
+// listener terminating TLS.
+func listenerTestAsked(f *cmn.MTLSFrontendConfig) listenerTLS {
+	return listenerTLSOfServ(&cmn.LbServiceArg{Security: cmn.LBServHTTPS, MTLSFrontend: f})
+}
+
+// wrapBase64 breaks b64 into lines of 64, as PEM tools and kubectl do.
+func wrapBase64(b64 string) string {
+	var out strings.Builder
+	for len(b64) > 64 {
+		out.WriteString(b64[:64] + "\n")
+		b64 = b64[64:]
+	}
+	out.WriteString(b64 + "\n")
+	return out.String()
+}
+
 func TestListenerTLSDiffNamesEveryArgument(t *testing.T) {
-	base := listenerTLS{security: cmn.LBServE2EHTTPS, backend: cmn.BackendTLSPolicy{
-		Verify: true, CACertID: "ca", ClientCertID: "client", ServerName: "be.example"}}
+	base := listenerTLS{
+		security: cmn.LBServE2EHTTPS,
+		frontend: frontendMTLS{mode: "required", ca: "path:/ca.pem", requireCN: true,
+			cnPattern: "*.corp.example", crlPath: "/crl.pem"},
+		backend: cmn.BackendTLSPolicy{
+			Verify: true, CACertID: "ca", ClientCertID: "client", ServerName: "be.example"},
+	}
 	if diff := listenerTLSDiff(base, base); len(diff) != 0 {
 		t.Fatalf("identical settings differ in %v", diff)
 	}
@@ -69,6 +99,11 @@ func TestListenerTLSDiffNamesEveryArgument(t *testing.T) {
 		change func(*listenerTLS)
 	}{
 		{"security", func(l *listenerTLS) { l.security = cmn.LBServHTTPS }},
+		{"mtls_frontend.client_cert_mode", func(l *listenerTLS) { l.frontend.mode = "optional" }},
+		{"mtls_frontend client CA", func(l *listenerTLS) { l.frontend.ca = "path:/other-ca.pem" }},
+		{"mtls_frontend.require_client_cn", func(l *listenerTLS) { l.frontend.requireCN = false }},
+		{"mtls_frontend.client_cn_pattern", func(l *listenerTLS) { l.frontend.cnPattern = "*.other.example" }},
+		{"mtls_frontend.client_crl_path", func(l *listenerTLS) { l.frontend.crlPath = "" }},
 		{"mtls_backend.verify_server_cert", func(l *listenerTLS) { l.backend.Verify = false }},
 		{"backend_ca_cert_id", func(l *listenerTLS) { l.backend.CACertID = "other-ca" }},
 		{"backend_client_cert_id", func(l *listenerTLS) { l.backend.ClientCertID = "" }},
@@ -138,6 +173,153 @@ func TestLbListenerTLSConflict(t *testing.T) {
 	R.tables[RtLB].eMap[incoming.ruleKey()] = second
 	if other, _ := R.lbListenerTLSConflict(onListener, &onListener.tuples, plain); other != second {
 		t.Fatalf("a rule changed the policy of a listener it shares")
+	}
+}
+
+// The listener verifies client certificates once for all of its rules, so the
+// request of a rule is read as the listener would apply it.
+func TestFrontendMTLSOfAsTheListenerApplies(t *testing.T) {
+	inline := base64.StdEncoding.EncodeToString(makeFrontendTestCA(t, 1))
+	otherInline := base64.StdEncoding.EncodeToString(makeFrontendTestCA(t, 2))
+	required := func(f cmn.MTLSFrontendConfig) *cmn.MTLSFrontendConfig {
+		f.ClientCertMode = "required"
+		return &f
+	}
+
+	same := []struct {
+		name string
+		a, b *cmn.MTLSFrontendConfig
+	}{
+		{"no object, no mode", nil, &cmn.MTLSFrontendConfig{}},
+		{"no object, disabled with members", nil, &cmn.MTLSFrontendConfig{ClientCertMode: "disabled",
+			ClientCAPath: "/ca.pem", RequireClientCN: true, ClientCNPattern: "*.a.example", ClientCRLPath: "/crl.pem"}},
+		{"a pattern without require_client_cn",
+			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem", ClientCNPattern: "*.a.example"}),
+			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem"})},
+		{"one bundle in other line breaks",
+			required(cmn.MTLSFrontendConfig{ClientCACertData: inline}),
+			required(cmn.MTLSFrontendConfig{ClientCACertData: wrapBase64(inline)})},
+		{"the file is used before the bundle",
+			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem", ClientCACertData: inline}),
+			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem"})},
+	}
+	for _, c := range same {
+		if diff := listenerTLSDiff(listenerTestAsked(c.a), listenerTestAsked(c.b)); len(diff) != 0 {
+			t.Errorf("%s: differ in %v", c.name, diff)
+		}
+	}
+
+	differ := []struct {
+		name string
+		a, b *cmn.MTLSFrontendConfig
+		arg  string
+	}{
+		{"none and required", nil, required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem"}),
+			"mtls_frontend.client_cert_mode"},
+		{"optional and required",
+			&cmn.MTLSFrontendConfig{ClientCertMode: "optional", ClientCAPath: "/ca.pem"},
+			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem"}),
+			"mtls_frontend.client_cert_mode"},
+		{"two bundles",
+			required(cmn.MTLSFrontendConfig{ClientCACertData: inline}),
+			required(cmn.MTLSFrontendConfig{ClientCACertData: otherInline}),
+			"mtls_frontend client CA"},
+		{"two files",
+			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem"}),
+			required(cmn.MTLSFrontendConfig{ClientCAPath: "/other-ca.pem"}),
+			"mtls_frontend client CA"},
+		{"a file and a bundle",
+			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem"}),
+			required(cmn.MTLSFrontendConfig{ClientCACertData: inline}),
+			"mtls_frontend client CA"},
+		{"require_client_cn",
+			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem"}),
+			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem", RequireClientCN: true, ClientCNPattern: "*.a.example"}),
+			"mtls_frontend.require_client_cn"},
+		{"two patterns",
+			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem", RequireClientCN: true, ClientCNPattern: "*.a.example"}),
+			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem", RequireClientCN: true, ClientCNPattern: "*.b.example"}),
+			"mtls_frontend.client_cn_pattern"},
+		{"a CRL file",
+			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem"}),
+			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem", ClientCRLPath: "/crl.pem"}),
+			"mtls_frontend.client_crl_path"},
+	}
+	for _, c := range differ {
+		diff := listenerTLSDiff(listenerTestAsked(c.a), listenerTestAsked(c.b))
+		if len(diff) == 0 || diff[0] != c.arg {
+			t.Errorf("%s: diff = %v, want it to start with %s", c.name, diff, c.arg)
+		}
+	}
+}
+
+// TestFrontendMTLSCoversEveryMember fails when mtls_frontend gains a member.
+// Decide whether the rules of one listener must agree on it, as they must on
+// every member the data plane applies once per listener, and say so in
+// frontendMTLS.
+func TestFrontendMTLSCoversEveryMember(t *testing.T) {
+	typ := reflect.TypeOf(cmn.MTLSFrontendConfig{})
+	var got []string
+	for i := 0; i < typ.NumField(); i++ {
+		got = append(got, typ.Field(i).Name)
+	}
+	want := []string{"ClientCertMode", "ClientCAPath", "ClientCACertData", "RequireClientCN", "ClientCNPattern", "ClientCRLPath"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("mtls_frontend members are %v, frontendMTLS was written for %v", got, want)
+	}
+}
+
+func TestLbListenerTLSConflictFrontend(t *testing.T) {
+	inline := base64.StdEncoding.EncodeToString(makeFrontendTestCA(t, 1))
+	required := &cmn.MTLSFrontendConfig{ClientCertMode: "required", ClientCACertData: inline}
+	https := listenerTLS{security: cmn.LBServHTTPS}
+
+	// A listener whose rule does not ask for client certificates refuses a
+	// rule that does, naming the rule there and the arguments, never a value.
+	plain := listenerTestRule(listenerTestTuples("20.20.20.1", 2043, "", "/a", ""), cmn.LBModeFullProxy, https)
+	R := listenerTestTable(plain)
+	incoming := listenerTestTuples("20.20.20.1", 2043, "", "/b", "")
+	other, diff := R.lbListenerTLSConflict(nil, &incoming, listenerTestAsked(required))
+	if other != plain {
+		t.Fatalf("a rule asking for client certificates was admitted (other=%v)", other)
+	}
+	if !reflect.DeepEqual(diff, []string{"mtls_frontend.client_cert_mode", "mtls_frontend client CA"}) {
+		t.Errorf("diff = %v", diff)
+	}
+	msg := listenerTLSConflictError(other, diff).Error()
+	for _, want := range []string{`path "/a"`, "mtls_frontend.client_cert_mode", "client certificate verification"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("refusal %q does not name %s", msg, want)
+		}
+	}
+	for _, value := range []string{"required", inline[:16]} {
+		if strings.Contains(msg, value) {
+			t.Errorf("refusal %q carries the value %q", msg, value)
+		}
+	}
+
+	// A listener whose rule asks for them refuses a rule that does not, sent
+	// without the object or with it disabled.
+	verifying := listenerTestFrontend(listenerTestRule(
+		listenerTestTuples("20.20.20.1", 2044, "", "/a", ""), cmn.LBModeFullProxy, https), required)
+	R = listenerTestTable(verifying)
+	incoming = listenerTestTuples("20.20.20.1", 2044, "", "/b", "")
+	for _, f := range []*cmn.MTLSFrontendConfig{nil, {ClientCertMode: "disabled"}} {
+		if other, _ := R.lbListenerTLSConflict(nil, &incoming, listenerTestAsked(f)); other != verifying {
+			t.Fatalf("a rule without client certificates was admitted beside one with them (%+v)", f)
+		}
+	}
+
+	// The same request shares the listener, whatever the base64 line breaks.
+	same := &cmn.MTLSFrontendConfig{ClientCertMode: "required", ClientCACertData: wrapBase64(inline)}
+	if other, diff := R.lbListenerTLSConflict(nil, &incoming, listenerTestAsked(same)); other != nil {
+		t.Fatalf("the same request was refused: %v", diff)
+	}
+
+	// The only rule of a listener changes its own request: its replace
+	// removes the listener's last pool and the next one is built from it.
+	if other, _ := R.lbListenerTLSConflict(verifying, &verifying.tuples, listenerTestAsked(nil)); other != nil {
+		t.Fatalf("the only rule of a listener could not change its own request")
 	}
 }
 

@@ -94,6 +94,15 @@ must carry `Strict-Transport-Security: max-age=31536000; includeSubDomains`.
     "client_cn_pattern": "*.corp.example.com" } }
 ```
 
+A listener verifies client certificates once, in the TLS handshake, for all of its rules. Rules
+that share an address, port and protocol (split by host, path or model) send the same
+`mtls_frontend`: the same `client_cert_mode`, the same CA (one `client_ca_path`, or inline data
+that decodes to one bundle), and the same `require_client_cn`, `client_cn_pattern` and
+`client_crl_path`. A rule without `mtls_frontend` asks for no client certificate. A rule that sends
+another policy is refused with 400, naming the rule already there. The only rule of a listener can
+change its policy with an update; to change the policy of a listener that has several rules, delete
+them and create them again.
+
 ### 4.2 Verification flow
 
 1. Client cert chain arrives → OpenSSL chains it against `client_ca_path`.
