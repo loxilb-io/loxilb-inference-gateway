@@ -30,12 +30,12 @@ post_rule() { # port, extra serviceArguments (JSON members, leading comma)
     { "endpointIP": "33.33.33.1", "targetPort": 8080, "weight": 1 }
   ]}'
 }
-# What GET reports for a rule's arguments and endpoints. The generation of
-# the backend TLS context counts installs, and a rule put back is installed
-# again, so it is left out.
+# What GET reports for a rule's arguments and endpoints. The generations of
+# the backend and frontend TLS contexts count installs, and a rule put back
+# is installed again, so they are left out.
 rule_of() { # port
   $dexec llb1 curl -s $API/all | jq -cS --argjson p "$1" \
-    '.lbAttr[] | select(.serviceArguments.port==$p) | {a: (.serviceArguments | del(.backend_tls_effective.generation)), e: [.endpoints[] | {endpointIP, targetPort, weight}]}'
+    '.lbAttr[] | select(.serviceArguments.port==$p) | {a: (.serviceArguments | del(.backend_tls_effective.generation, .frontend_tls_effective.generation)), e: [.endpoints[] | {endpointIP, targetPort, weight}]}'
 }
 serves() { # port
   local res=""
