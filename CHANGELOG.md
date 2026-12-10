@@ -23,19 +23,20 @@ inference-gateway delta is enumerated in detail.
   the PUT answers 400 naming those rules. `client_ca_cert_id` cannot be given
   with `client_ca_path` or `client_ca_cert_data` (400), and
   `DELETE /config/cert/{certId}` is refused while a rule names the entry as
-  its client CA.
+  its client CA. Requires the datapath at `f1e9c60`.
 
 - A rule whose listener terminates TLS reads back `frontend_tls_effective`:
   the client certificate policy the listener has installed and whether it is
   the one the rule asks for. `GET /status/capabilities` lists
   `frontend_client_ca_cert_id`, and the MCP `lb_list` tool carries the new
-  read-back.
+  read-back. Requires the datapath at `f1e9c60`.
 
 ### Changed
 
 - When a rule is written to a listener whose client CA or CRL file changed
   since the listener read it, the listener reads it again. If the file cannot
   be loaded, the write is refused and the listener keeps what it had.
+  Requires the datapath at `f1e9c60`.
 
 - A full-proxy rule whose `mtls_frontend` differs from the rules already on
   its address, port and protocol is refused with 400, naming the rule already
