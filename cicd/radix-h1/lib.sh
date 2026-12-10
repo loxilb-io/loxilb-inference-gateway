@@ -149,6 +149,14 @@ for l in sys.stdin:
         tot = (tot or 0) + float(l.rsplit(None, 1)[1])
 print("n/a" if tot is None else int(tot))' "$1"
 }
+# The gauge is a copy the gateway stores once per metrics cycle
+# (PrometheusDefaultPeriod, 10 s, plus the collection: about 10.2 s), so a
+# read soon after traffic can show a copy taken during it, and a 0 can be a
+# copy taken before it. A read that judges a release waits one full period
+# after the traffic has ended, then reads once.
+INFLIGHT_SETTLE_S=12
+# inflight_settled <port>: inflight, read once INFLIGHT_SETTLE_S from now
+inflight_settled() { sleep "$INFLIGHT_SETTLE_S"; inflight "$@"; }
 
 # client <port> <args...>: run the driver in the client container
 client() { local port=$1; shift; docker exec "${P}h1" python3 /opt/rx4/client.py "$VIP" "$port" "$@"; }

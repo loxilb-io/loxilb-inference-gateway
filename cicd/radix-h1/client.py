@@ -53,7 +53,7 @@ def filler(seed, n):
         w = words[i % len(words)]
         out.append(w)
         length += len(w) + 1
-        i = i * 7 + 3
+        i = (i * 7 + 3) % len(words)
     return " ".join(out)[:n]
 
 

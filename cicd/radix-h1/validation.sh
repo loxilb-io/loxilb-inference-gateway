@@ -214,7 +214,7 @@ fi
 # After both: the pool's admission in-flight is back to 0, no underflow line.
 sleep 2
 gu1=$(gw_log | grep -c 'underflow protection')
-ginf=$(inflight $PORT_RR)
+ginf=$(inflight_settled $PORT_RR)
 if [ "$gu1" = "$gu0" ] && { [ "$ginf" = 0 ] || [ "$ginf" = n/a ]; }; then
   leg GUARD-QUIESCE PASS "admission in-flight on :$PORT_RR after both: $ginf; underflow lines $gu0 -> $gu1"
 else
@@ -326,7 +326,7 @@ if [ -n "$Y" ]; then
   mock_admin "$X1" /admin/reset
   sleep 3                                  # quiesce
   snap; mo1=$(stat moved)
-  infl=$(inflight $PORT_MOVE)
+  infl=$(inflight_settled $PORT_MOVE)
 fi
 u1=$(gw_log | grep -c 'underflow protection')
 gw_log | grep 'underflow protection' > "$EVID/e6m-underflow.txt"
