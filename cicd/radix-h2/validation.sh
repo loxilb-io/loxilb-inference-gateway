@@ -117,7 +117,7 @@ b0=$(badlines)
 client $PORT_RR mux "$(plan rst '[{"rid":"rst-1","body":{"kind":"conv","conv":171,"turns":1}},{"rid":"rst-2","rst":true,"body":{"kind":"conv","conv":172,"turns":1}},{"rid":"rst-3","body":{"kind":"conv","conv":173,"turns":1}}]')" | results > "$EVID/rst.jsonl"
 for n in $EPS; do mock_admin "$n" /admin/reset; done
 sleep 3
-b1=$(badlines); inf=$(inflight $PORT_RR)
+b1=$(badlines); inf=$(inflight_settled $PORT_RR)
 okr=$(jget '[r["status"] for r in rs] == [200, 0, 200] and rs[1]["reset"] and not rs[0]["reset"] and not rs[2]["reset"]' < "$EVID/rst.jsonl")
 if [ "$okr" = True ] && [ "$b1" = "$b0" ] && { [ "$inf" = 0 ] || [ "$inf" = n/a ]; }; then leg RST PASS "stream 2 reset by the client, 1 and 3 answered 200; underflow/notify-pin-FAIL lines $b0 -> $b1; in-flight $inf"
 else leg RST FAIL "answers $(jget '[(r["status"], r["reset"]) for r in rs]' < "$EVID/rst.jsonl"); lines $b0 -> $b1; in-flight $inf"; fi
@@ -208,7 +208,7 @@ if [ -n "$Y" ]; then
   sleep 3
   snap; mo1=$(stat moved)
 fi
-u1=$(badlines); infm=$(inflight $PORT_MOVE)
+u1=$(badlines); infm=$(inflight_settled $PORT_MOVE)
 res=$(python3 - "$EVID" "${Y:-}" <<'PYEOF'
 import json, sys
 d, Y = sys.argv[1], sys.argv[2]
@@ -330,6 +330,7 @@ fi
 sleep 2
 allbad=$(badlines)
 infs=""; zero=1
+sleep "$INFLIGHT_SETTLE_S"   # one wait for the four reads (lib.sh, inflight_settled)
 for p in $PORT_RR $PORT_CHWBL $PORT_MOVE $PORT_STICKY; do
   v=$(inflight $p); infs="$infs :$p=$v"
   { [ "$v" = 0 ] || [ "$v" = n/a ]; } || zero=0
