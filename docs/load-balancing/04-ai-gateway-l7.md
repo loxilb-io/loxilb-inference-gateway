@@ -34,6 +34,50 @@ Two deployment shapes:
 - **Prefill/Decode disaggregation:** the request is split into a short *prefill* leg
   and a streaming *decode* leg routed to different workers, with KV-cache state handed between them.
 
+### 1.1 Prefix affinity (radix)
+
+A fullproxy rule that is not P/D can declare `prefix_affinity_mode: "radix"` (fields and refusals:
+[REST reference](05-rest-api-reference.md)). The gateway remembers, per pool, which endpoint served
+which conversation prefix, and sends a later `POST /v1/chat/completions` request with the same
+leading messages to that endpoint, where the engine's prefix cache already holds them. It stores
+digests of the prefix, never its text.
+
+The rule needs `sse_mode: true` and a declared `fc_mode` (`observe` or `enforce`); `kvExactMode`
+must be `0`. It cannot be combined with `sel: 3` (persistence), an Endpoint Picker (`eppEndpoint`)
+or a stateless MCP rule (`mcp_protocol_version`).
+
+**Precedence, per request:**
+
+1. A request whose `session_header_name` header matches a session is pinned by that session; radix
+   does not look at it. Other requests on the same rule may use radix.
+2. The rule's own selector (`sel`) picks an endpoint, as without radix.
+3. Radix then replaces that pick only on a hit: the longest learned prefix covers at least
+   `prefix_affinity_match_pct` percent of the request's prefix (default `20`), and the matched
+   endpoint has no more than `prefix_affinity_balance_abs` requests in flight above the
+   least-loaded eligible endpoint (default `3`). Otherwise the selector's pick stands.
+4. A request that radix does not scan keeps the selector's pick: a request that is not
+   `POST /v1/chat/completions` (the path must match exactly; `/v1/chat/completions/` is counted by
+   flow control but not scanned), a request on an L7 route subset, a pipelined HTTP/1.1 request, or a
+   body over 768 KiB on HTTP/1.1.
+5. A request learns its prefix on the endpoint that answered it, at its first successful response.
+
+**Protocol differences and limits:**
+
+- On HTTP/2, a request with an `X-Conversation-Id` header (or an L7 cookie pin) is always pinned and
+  never uses radix. On HTTP/1.1 a non-P/D rule has no conversation-id pin, so the same request uses
+  radix there.
+- On a listener with an L7 policy, on an HTTP/1.1 kept-alive connection the prefix-affinity pick is
+  taken only for the connection's first request; later requests on that connection stay on its
+  backend. The same holds on a rule with `session_header_name`. Otherwise each request on a
+  kept-alive connection is decided by radix, and a hit on another endpoint moves the request there.
+
+**Changing it on a live rule.** A replace that changes only the three prefix-affinity fields is
+applied in place: requests in flight complete, the pool is not built again, and the gateway logs a
+`[RADIX]` line for the pool with its new state. Switching to `off` discards what the pool
+learned; changing a threshold keeps it. A stored rule that no longer meets the requirements when a
+snapshot is restored, or at boot, is loaded with prefix affinity off, reads back and is saved as
+`off`, and an error line in the gateway log names the rule and the reason.
+
 ---
 
 ## 2. Prefill/Decode (P/D) disaggregation

@@ -197,6 +197,15 @@ models:
       pd_balance_abs_threshold:
         label: extra-only
         desc_sha256: ec9c996640c7c382e72f9e63229709f285aa0a80753c4725dfd56514ff44c0d8
+      prefix_affinity_mode:
+        label: extra-only
+        desc_sha256: c22e2456bde77dd4e559396419cb605c6149e5ef7e46a32431c5629c3df85743
+      prefix_affinity_match_pct:
+        label: extra-only
+        desc_sha256: ae81dbf7c73ff5b09000b90ef24f11cb34048ffaf3cc3720910cbc1d18c734e8
+      prefix_affinity_balance_abs:
+        label: extra-only
+        desc_sha256: af1aa324b1ef7907f9600725c1e23a9cd74dc194535a71904d3f340ce0c49b9a
       fc_max_queue_depth:
         label: typed
         arg: fc_max_queue_depth

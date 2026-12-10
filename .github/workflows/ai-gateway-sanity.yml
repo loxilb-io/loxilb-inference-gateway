@@ -28,13 +28,13 @@ name: AI-Gateway-Sanity-CI
 #   ai-pd-admission   P/D bounded admission per endpoint: shed, park,
 #                     overflow (cicd/vllm-pd-admission-cpu)            ~3 min
 #   ai-radix-h1       non-P/D prefix routing on HTTP/1.1 (cicd/radix-h1):
-#                     test-switch build overlaid on the image, mock
-#                     backends; not a required check until it has passed
-#                     on its PR                          build + ~9 min
+#                     the setup image, radix declared through the rule
+#                     API, mock backends; not a required check until it
+#                     has passed on its PR                         ~9 min
 #   ai-radix-h2       non-P/D prefix routing on HTTP/2 (cicd/radix-h2):
-#                     the same build, h2c mock backends (python3-h2);
+#                     the same image, h2c mock backends (python3-h2);
 #                     not a required check until it has passed on its PR
-#                                                        build + ~10 min
+#                                                                  ~10 min
 #   ai-kv-strict      strict KV admission: profile/engine contract
 #                     refusals (cicd/kv-profile-admission) and SGLang
 #                     attestation rungs (cicd/kv-sglang-attest)        ~4 min
@@ -501,13 +501,10 @@ jobs:
   # identity); kv-sglang-attest earns the attestation rungs through the SGLang
   # simulator in cicd/common/kv_hash, whose self-test gates config.sh. Both
   # suites call sudo themselves, so the step runs them as the runner user.
-  # Non-P/D prefix routing on HTTP/1.1 (radix). The scenario needs a gateway
-  # built with -DHAVE_RADIX_TEST_SWITCH (the setting has no rule API yet), so
-  # this job rebuilds the data path with that flag and the measurement-image
-  # flag (precedent: cicd/sockmap-fullproxy/build-measure-image.sh) and
-  # overlays it on the image the setup action prepared. The runner is
-  # ubuntu-22.04 like the image, so the host build links against the same
-  # glibc. Not a required check until it has passed on its PR.
+  # Non-P/D prefix routing on HTTP/1.1 (radix). The rules declare
+  # prefix_affinity_mode through the rule API, so the scenario runs on the
+  # image the setup action prepared, with no rebuild and no extra flag. Not a
+  # required check until it has passed on its PR.
   ai-radix-h1:
     name: ai-radix-h1
     runs-on: ubuntu-22.04
@@ -526,34 +523,12 @@ jobs:
       - uses: ./.github/actions/ai-sanity-setup
         with:
           ghcr-token: ${{ secrets.GHCR_TOKEN || github.token }}
-      - name: Gateway image with the radix test switch
+      - name: Mock backend and client image
         run: |
-          # objects do not depend on EXTRA_CFLAGS: rebuild them all (the
-          # native clean walks kernel* only, so common/ is cleaned too)
-          sudo -E env "PATH=$PATH" make -C loxilb-ebpf/common clean
-          sudo -E env "PATH=$PATH" make -C loxilb-ebpf clean
-          # go build does not hash the C archive it links (libloxilbdp.a): with
-          # the setup's binary in place it keeps that binary. Remove it, so the
-          # link reads the archive built with the switch.
-          sudo rm -f loxilb
-          docker run -u root --privileged -dit --name loxilb --entrypoint /bin/bash \
-            ghcr.io/loxilb-io/loxilb-inference-gateway:latest
-          sudo -E env "PATH=$PATH" make docker-cp \
-            EXTRA_CFLAGS="-DHAVE_SOCKOPS -DHAVE_PROXY_NO_EXTRA_DEBUG -DHAVE_RADIX_TEST_SWITCH"
-          docker commit loxilb loxilb-igw:radix-test
-          docker rm -f loxilb
-          # The image the scenario runs must carry the switch: only a build with
-          # -DHAVE_RADIX_TEST_SWITCH reads LLB_RADIX_POOLS. Checked in the
-          # committed image, not in the workspace.
-          docker run --rm --network none --entrypoint grep loxilb-igw:radix-test \
-            -q LLB_RADIX_POOLS /root/loxilb-io/loxilb/loxilb || {
-            echo "::error::the gateway in loxilb-igw:radix-test was linked without the radix test switch (-DHAVE_RADIX_TEST_SWITCH)"
-            exit 1
-          }
           docker build -t rx4-mock:ci -f cicd/radix-h1/mock.Dockerfile cicd/radix-h1
       - name: Prefix routing on HTTP/1.1 (radix-h1)
         run: |
-          sudo -E env RX_IMG_GW=loxilb-igw:radix-test RX_IMG_MOCK=rx4-mock:ci \
+          sudo -E env RX_IMG_GW=ghcr.io/loxilb-io/loxilb-inference-gateway:latest RX_IMG_MOCK=rx4-mock:ci \
             RX_RUN_DIR=$RUNNER_TEMP/radix-h1 cicd/radix-h1/run.sh
       - name: Keep what a failed run left
         if: failure()
@@ -582,34 +557,12 @@ jobs:
       - uses: ./.github/actions/ai-sanity-setup
         with:
           ghcr-token: ${{ secrets.GHCR_TOKEN || github.token }}
-      - name: Gateway image with the radix test switch
+      - name: Mock backend and client image
         run: |
-          # objects do not depend on EXTRA_CFLAGS: rebuild them all (the
-          # native clean walks kernel* only, so common/ is cleaned too)
-          sudo -E env "PATH=$PATH" make -C loxilb-ebpf/common clean
-          sudo -E env "PATH=$PATH" make -C loxilb-ebpf clean
-          # go build does not hash the C archive it links (libloxilbdp.a): with
-          # the setup's binary in place it keeps that binary. Remove it, so the
-          # link reads the archive built with the switch.
-          sudo rm -f loxilb
-          docker run -u root --privileged -dit --name loxilb --entrypoint /bin/bash \
-            ghcr.io/loxilb-io/loxilb-inference-gateway:latest
-          sudo -E env "PATH=$PATH" make docker-cp \
-            EXTRA_CFLAGS="-DHAVE_SOCKOPS -DHAVE_PROXY_NO_EXTRA_DEBUG -DHAVE_RADIX_TEST_SWITCH"
-          docker commit loxilb loxilb-igw:radix-test
-          docker rm -f loxilb
-          # The image the scenario runs must carry the switch: only a build with
-          # -DHAVE_RADIX_TEST_SWITCH reads LLB_RADIX_POOLS. Checked in the
-          # committed image, not in the workspace.
-          docker run --rm --network none --entrypoint grep loxilb-igw:radix-test \
-            -q LLB_RADIX_POOLS /root/loxilb-io/loxilb/loxilb || {
-            echo "::error::the gateway in loxilb-igw:radix-test was linked without the radix test switch (-DHAVE_RADIX_TEST_SWITCH)"
-            exit 1
-          }
           docker build -t rx6-mock:ci -f cicd/radix-h2/mock.Dockerfile cicd/radix-h2
       - name: Prefix routing on HTTP/2 (radix-h2)
         run: |
-          sudo -E env RX_IMG_GW=loxilb-igw:radix-test RX_IMG_MOCK=rx6-mock:ci \
+          sudo -E env RX_IMG_GW=ghcr.io/loxilb-io/loxilb-inference-gateway:latest RX_IMG_MOCK=rx6-mock:ci \
             RX_RUN_DIR=$RUNNER_TEMP/radix-h2 cicd/radix-h2/run.sh
       - name: Keep what a failed run left
         if: failure()

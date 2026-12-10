@@ -9,7 +9,7 @@
 # scenario folder (read-only) and the run folder.
 #
 # Required environment:
-#   RX_IMG_GW     gateway image built with -DHAVE_RADIX_TEST_SWITCH
+#   RX_IMG_GW     gateway image (prefix affinity declared through the rule API)
 #   RX_IMG_MOCK   an image with python3 (mock backends and the client)
 #   RX_RUN_DIR    writable run folder on the host (receipts, logs, evidence)
 # Optional: RX_PREFIX (container name prefix, default rx4-)
@@ -34,6 +34,9 @@ PORT_CB=3004      # round robin + circuit breaker
 PORT_STICKY=3005  # persistence (sel 3, client-IP stickiness)
 PORT_MOVE=3006    # CHWBL + breaker + admission enforce, 1 per endpoint: radix moves the pick
 POOL_PORTS="$PORT_RR $PORT_CHWBL $PORT_SESS $PORT_CB $PORT_STICKY $PORT_MOVE"   # one pool each (add_rules)
+RADIX_POOL_PORTS="$PORT_RR $PORT_CHWBL $PORT_SESS $PORT_CB $PORT_MOVE"   # the ON arm declares radix on these
+                                                                       # (a persistence selector may not)
+RADIX=""   # the ON arm: ', "prefix_affinity_mode": "radix"'
 
 say() { echo "[radix-h1] $*"; }
 pid_of() { docker inspect -f '{{.State.Pid}}' "$P$1"; }
@@ -88,12 +91,11 @@ start_gw_container() {
   done
 }
 
-# start_gateway <arm> <switch:0|1>: the gateway process inside rx4-llb1
+# start_gateway <arm> [<loglevel>]: the gateway process inside rx4-llb1
 start_gateway() {
-  local arm=$1 sw=$2 envarg="" i
-  [ "$sw" = 1 ] && envarg="-e LLB_RADIX_POOLS=1"
-  docker exec -d $envarg "${P}llb1" bash -c \
-    "/root/loxilb-io/loxilb/loxilb --loglevel debug --prometheus > /opt/radix-s4/loxilb-$arm.out 2>&1"
+  local arm=$1 lvl=${2:-debug} i
+  docker exec -d "${P}llb1" bash -c \
+    "/root/loxilb-io/loxilb/loxilb --loglevel $lvl --prometheus > /opt/radix-s4/loxilb-$arm.out 2>&1"
   for i in $(seq 1 60); do
     docker exec "${P}llb1" curl -sf -m 3 "$API/version" >/dev/null 2>&1 && break
     sleep 2
@@ -129,11 +131,11 @@ add_rule() {
 }
 
 add_rules() {
-  add_rule $PORT_RR 0 && add_rule $PORT_CHWBL 8 &&
-    add_rule $PORT_SESS 0 ', "session_header_name": "x-session-id"' &&
-    add_rule $PORT_CB 0 ', "cb_enable": true' &&
+  add_rule $PORT_RR 0 "$RADIX" && add_rule $PORT_CHWBL 8 "$RADIX" &&
+    add_rule $PORT_SESS 0 ', "session_header_name": "x-session-id"'"$RADIX" &&
+    add_rule $PORT_CB 0 ', "cb_enable": true'"$RADIX" &&
     add_rule $PORT_STICKY 3 &&
-    add_rule $PORT_MOVE 8 ', "cb_enable": true, "fc_ep_max_inflight": 1' enforce
+    add_rule $PORT_MOVE 8 ', "cb_enable": true, "fc_ep_max_inflight": 1'"$RADIX" enforce
 }
 # inflight <port>: the admission in-flight units of that pool (all roles,
 # Prometheus), or "n/a" when the metric cannot be read. The CHWBL bounded-load

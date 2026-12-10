@@ -80,12 +80,16 @@ const (
 	// semantics), after the exact host and before the host-less rules; any
 	// other host holding "*" is refused 400. Hosts compare without case.
 	FeatureWildcardHost = "wildcard_host"
+	// FeaturePrefixAffinity - serviceArguments.prefix_affinity_mode,
+	// prefix_affinity_match_pct and prefix_affinity_balance_abs are accepted
+	// and applied in place on a replace.
+	FeaturePrefixAffinity = "prefix_affinity"
 )
 
 // VersionFeatures - the features this build advertises, in a fixed order. A
 // fresh slice each call: callers may append to it.
 func VersionFeatures() []string {
-	return []string{FeatureEpp, FeatureAPIKeyAuth, FeatureJWTAuthProfile, FeatureNoEndpointRule, FeatureWildcardHost}
+	return []string{FeatureEpp, FeatureAPIKeyAuth, FeatureJWTAuthProfile, FeatureNoEndpointRule, FeatureWildcardHost, FeaturePrefixAffinity}
 }
 
 // The answers no_endpoint_status may name: what a rule with no endpoints
@@ -1472,6 +1476,22 @@ type LbServiceArg struct {
 	// PDBalanceAbsThresholdPresent is the presence bit for replace semantics.
 	// It is transaction metadata, not persisted configuration.
 	PDBalanceAbsThresholdPresent bool `json:"-"`
+	// PrefixAffinityMode - non-P/D prefix affinity: "off" or "radix"; ""
+	// (omitted) means off on create and keeps the stored mode on a replace.
+	PrefixAffinityMode string `json:"prefix_affinity_mode,omitempty"`
+	// PrefixAffinityMatchPct - share of the prefix that must match before
+	// radix replaces the selector's choice (0-100, 0 = default 20)
+	PrefixAffinityMatchPct uint8 `json:"prefix_affinity_match_pct,omitempty"`
+	// PrefixAffinityMatchPctPresent is the presence bit for replace semantics.
+	// It is transaction metadata, not persisted configuration.
+	PrefixAffinityMatchPctPresent bool `json:"-"`
+	// PrefixAffinityBalanceAbs - in-flight bound over the least-loaded
+	// eligible endpoint above which radix keeps the selector's choice
+	// (0 = default 3)
+	PrefixAffinityBalanceAbs uint8 `json:"prefix_affinity_balance_abs,omitempty"`
+	// PrefixAffinityBalanceAbsPresent is the presence bit for replace semantics.
+	// It is transaction metadata, not persisted configuration.
+	PrefixAffinityBalanceAbsPresent bool `json:"-"`
 	// CbEnable - Enable the per-endpoint circuit breaker for full-proxy rules.
 	// After 5 consecutive backend connect failures an endpoint is skipped by all
 	// selection paths until a 30s open-timeout expires and a half-open probe

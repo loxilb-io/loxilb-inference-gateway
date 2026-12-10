@@ -18,6 +18,9 @@ KINDS = ("bpf-net", "lsmod", "sysctl")
 # device or IP access settings (DevicePolicy=, IPAddressDeny=, ...): a
 # cgroup_device program, and cgroup_skb programs on ingress and egress.
 UNIT_FILTER_TYPES = ("cgroup_device", "cgroup_skb")
+# The attach type of the runtime's device filter in bpftool cgroup tree:
+# "cgroup_device", or "device" as bpftool 5.15 (Ubuntu 22.04) prints it.
+DEVICE_ATTACH = ("cgroup_device", "device")
 UNIT_PATH = re.compile(r"^/sys/fs/cgroup/(system|user)\.slice(/[^/]+)*/[^/]+\.(service|scope|socket)$")
 
 
@@ -82,7 +85,7 @@ def check(pre, now, gw_scope, scopes, diff_path=None):
         pth = pth or ""
         if gw_scope and gw_scope in pth:
             continue
-        if at == "cgroup_device" and any(s in pth for s in scopes):
+        if at in DEVICE_ATTACH and any(s in pth for s in scopes):
             runtime += 1
             continue
         if systemd_unit_filter(now_p.get(pid_), pth):

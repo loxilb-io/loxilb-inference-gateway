@@ -397,6 +397,9 @@ type LBDpWorkQ struct {
 	PDPrefillTimeoutSec         uint16                  // P/D prefill wait bound in seconds (0 ⇒ process default at the reaper)
 	PDCacheThreshold            uint8                   // Cache match threshold (0-100)
 	PDBalanceAbsThreshold       uint8                   // Load imbalance threshold
+	PrefixAffinityMode          uint8                   // prefix affinity: 0 off, 1 radix
+	PrefixAffinityMatchPct      uint8                   // prefix affinity match threshold as declared (0 = default)
+	PrefixAffinityBalanceAbs    uint8                   // prefix affinity balance bound as declared (0 = default)
 	FcMaxQueueDepth             uint32                  // capacity admission queue depth (0 = process default)
 	FcMaxQueueWaitMs            uint32                  // capacity admission queue wait window in ms
 	FcMode                      uint8                   // admission gate mode, enum fc_rule_mode (0 = process default)

@@ -641,6 +641,9 @@ type ruleEnt struct {
 	pdPrefillTimeoutSec         uint16                  // P/D prefill wait bound in seconds (0 ⇒ process default downstream)
 	pdCacheThreshold            uint8                   // Cache match threshold (0-100, default 20)
 	pdBalanceAbsThreshold       uint8                   // Load imbalance threshold (default 3)
+	prefixAffinityMode          uint8                   // prefix affinity in force: 0 off, 1 radix
+	prefixAffinityMatchPct      uint8                   // prefix affinity match threshold as declared (0 = default 20)
+	prefixAffinityBalanceAbs    uint8                   // prefix affinity balance bound as declared (0 = default 3)
 	fcMaxQueueDepth             uint32                  // capacity admission queue depth (0 = process default)
 	fcMaxQueueWaitMs            uint32                  // capacity admission queue wait window in ms
 	fcCfg                       fcRuleCfg               // the rest of the declared admission gate (0 = inherit)
@@ -1270,6 +1273,11 @@ func (R *RuleH) GetLBRule() ([]cmn.LbRuleMod, error) {
 		ret.Serv.PDPrefillTimeoutSec = data.pdPrefillTimeoutSec // zero value ⇒ omitempty ⇒ absent unless declared
 		ret.Serv.PDCacheThreshold = data.pdCacheThreshold
 		ret.Serv.PDBalanceAbsThreshold = data.pdBalanceAbsThreshold
+		if data.prefixAffinityMode != 0 {
+			ret.Serv.PrefixAffinityMode = prefixAffinityRadix
+		}
+		ret.Serv.PrefixAffinityMatchPct = data.prefixAffinityMatchPct
+		ret.Serv.PrefixAffinityBalanceAbs = data.prefixAffinityBalanceAbs
 		ret.Serv.FcMaxQueueDepth = data.fcMaxQueueDepth
 		ret.Serv.FcMaxQueueWaitMs = data.fcMaxQueueWaitMs
 		data.fcCfg.toServ(&ret.Serv)
@@ -4216,6 +4224,14 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 	var ipProto uint8
 	var privIP net.IP
 
+	// A declaration that names radix is checked first, so its refusal names
+	// radix's reason; a replay is judged by prefixAffinityAdmit below.
+	if !lbConfigReplay(&serv) {
+		if err := prefixAffinityDeclared(&serv); err != nil {
+			return RuleArgsErr, err
+		}
+	}
+
 	// Reject values that cannot be represented by the fixed-size C data-plane
 	// ABI before looking up, allocating, deleting or updating any rule state.
 	if err := cmn.ValidateMCPService(&serv); err != nil {
@@ -4782,6 +4798,21 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 	if fcCfgErr != nil {
 		return RuleArgsErr, fcCfgErr
 	}
+	// Prefix affinity on the merged declaration: a replace that omits the
+	// mode keeps the stored one, and fc_mode is the one resolved above.
+	if eRule != nil {
+		prefixAffinityOnReplace(&serv, eRule)
+	}
+	radixOn, radixErr := prefixAffinityAdmit(&serv, nextFcCfg.mode)
+	if radixErr != nil {
+		return RuleArgsErr, radixErr
+	}
+	nextPrefixAffinityMode := uint8(0)
+	if radixOn {
+		nextPrefixAffinityMode = 1
+	}
+	nextPrefixAffinityMatchPct := serv.PrefixAffinityMatchPct
+	nextPrefixAffinityBalanceAbs := serv.PrefixAffinityBalanceAbs
 	nextHalfClose, halfCloseErr := halfCloseResolve(eRule, &serv, lBActs.mode)
 	if halfCloseErr != nil {
 		return RuleArgsErr, halfCloseErr
@@ -5005,7 +5036,10 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 			eRule.halfCloseMode != nextHalfClose ||
 			eRule.aiDefaultResv != nextAIDefaultResv ||
 			eRule.aiObjectiveStrict != nextAIObjectiveStrict ||
-			eRule.noEndpointStatus != nextNoEndpointStatus) {
+			eRule.noEndpointStatus != nextNoEndpointStatus ||
+			eRule.prefixAffinityMode != nextPrefixAffinityMode ||
+			eRule.prefixAffinityMatchPct != nextPrefixAffinityMatchPct ||
+			eRule.prefixAffinityBalanceAbs != nextPrefixAffinityBalanceAbs) {
 			ruleChg = true
 			inPlaceOnlyChg = true
 		}
@@ -5216,6 +5250,9 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 		eRule.pdPrefillTimeoutSec = serv.PDPrefillTimeoutSec
 		eRule.pdCacheThreshold = nextPDCacheThreshold
 		eRule.pdBalanceAbsThreshold = nextPDBalanceAbsThreshold
+		eRule.prefixAffinityMode = nextPrefixAffinityMode
+		eRule.prefixAffinityMatchPct = nextPrefixAffinityMatchPct
+		eRule.prefixAffinityBalanceAbs = nextPrefixAffinityBalanceAbs
 		eRule.fcMaxQueueDepth = nextFcMaxQueueDepth
 		eRule.fcMaxQueueWaitMs = nextFcMaxQueueWaitMs
 		eRule.fcCfg = nextFcCfg
@@ -5587,6 +5624,9 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 	r.pdPrefillTimeoutSec = serv.PDPrefillTimeoutSec
 	r.pdCacheThreshold = serv.PDCacheThreshold
 	r.pdBalanceAbsThreshold = serv.PDBalanceAbsThreshold
+	r.prefixAffinityMode = nextPrefixAffinityMode
+	r.prefixAffinityMatchPct = nextPrefixAffinityMatchPct
+	r.prefixAffinityBalanceAbs = nextPrefixAffinityBalanceAbs
 
 	// Store the capacity admission queue declaration
 	r.fcMaxQueueDepth = serv.FcMaxQueueDepth
@@ -7522,6 +7562,9 @@ func (r *ruleEnt) LB2DP(work DpWorkT) int {
 	nWork.PDPrefillTimeoutSec = r.pdPrefillTimeoutSec
 	nWork.PDCacheThreshold = r.pdCacheThreshold
 	nWork.PDBalanceAbsThreshold = r.pdBalanceAbsThreshold
+	nWork.PrefixAffinityMode = r.prefixAffinityMode
+	nWork.PrefixAffinityMatchPct = r.prefixAffinityMatchPct
+	nWork.PrefixAffinityBalanceAbs = r.prefixAffinityBalanceAbs
 	nWork.FcMaxQueueDepth = r.fcMaxQueueDepth
 	nWork.FcMaxQueueWaitMs = r.fcMaxQueueWaitMs
 	nWork.FcMode = r.fcCfg.mode

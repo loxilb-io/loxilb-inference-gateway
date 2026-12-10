@@ -1,9 +1,10 @@
 #!/bin/bash
 # validation.sh - the legs of radix-h1 (HTTP/1.1 non-P/D prefix routing).
 #
-# Two gateway arms on the same client and mocks: OFF (switch unset) then ON
-# (LLB_RADIX_POOLS=1). Each arm: gateway container, gateway, rules, the
-# mandatory host check, then traffic. One line per leg in evidence/legs.txt:
+# Two gateway arms on the same client and mocks: OFF (rules without prefix
+# affinity) then ON (every rule but the persistence one declares
+# prefix_affinity_mode radix through the rule API). Each arm: gateway
+# container, gateway, rules, the mandatory host check, then traffic. One line per leg in evidence/legs.txt:
 #   LEG <id> PASS|FAIL|INFO <detail>
 # Legs that need radix decisions read the [RADIX_STATS] line (names and
 # counts only); before the request path calls radix they fail by design.
@@ -41,11 +42,12 @@ done; done
 E1_PLAN="$E1_PLAN{\"rid\":\"e1-short\",\"body\":{\"kind\":\"short\"}},{\"rid\":\"e1-sse\",\"body\":{\"kind\":\"conv\",\"conv\":7,\"turns\":1,\"stream\":true}}]"
 
 arm() { # arm <off|on>
-  local a=$1 sw=0
-  [ "$a" = on ] && sw=1
+  local a=$1
+  RADIX=""
+  [ "$a" = on ] && RADIX=', "prefix_affinity_mode": "radix"'
   say "=== arm $a"
   start_gw_container || { say "FATAL: gateway container"; exit 2; }
-  start_gateway "$a" "$sw" || exit 2
+  start_gateway "$a" || exit 2
   add_rules || { say "FATAL: rules"; exit 2; }
   sleep 2
   host_check "poststart-$a"
@@ -78,9 +80,9 @@ if [ $? = 0 ]; then leg E1a PASS "on equals off per request (status, endpoint, S
 else leg E1a FAIL "$(head -3 "$EVID/e1-compare.txt" | tr '\n' ' ')"; fi
 n_on=$(grep -c '\[RADIX\] pool .*: on' "$RUN/llb1/loxilb-on.out" 2>/dev/null)
 n_off=$(grep -c '\[RADIX\]' "$RUN/llb1/loxilb-off.out" 2>/dev/null)
-npools=$(echo $POOL_PORTS | wc -w)
-[ "${n_on:-0}" = "$npools" ] && [ "${n_off:-0}" = 0 ] && leg E1b PASS "switch: $npools pools with radix state in the ON arm (one per rule), 0 [RADIX] lines in the OFF arm" \
-  || leg E1b FAIL "switch: ON pools=$n_on OFF lines=$n_off (expected $npools and 0)"
+npools=$(echo $RADIX_POOL_PORTS | wc -w)
+[ "${n_on:-0}" = "$npools" ] && [ "${n_off:-0}" = 0 ] && leg E1b PASS "rule API: $npools pools with radix on in the ON arm (one per rule that declares it), 0 [RADIX] lines in the OFF arm" \
+  || leg E1b FAIL "rule API: ON pools=$n_on OFF lines=$n_off (expected $npools and 0)"
 leg E1c INFO "existing H1 scenario cicd/llamacpp-lb not run here (needs its own engine image); listed as a gap"
 
 # M1: client-side latency, off vs on (report only)
@@ -159,11 +161,12 @@ hold4() {  # hold4 <tag> <ep> <conv>: four requests of the conversation's turn 2
   done
 }
 held() { cat "$RUN"/h1/$1-h1.jsonl "$RUN"/h1/$1-h2.jsonl "$RUN"/h1/$1-h3.jsonl "$RUN"/h1/$1-h4.jsonl 2>/dev/null | results; }
+source "$SCN_DIR/legs_s6.sh"   # rule-API helpers and legs shared with radix-h2
 gu0=$(gw_log | grep -c 'underflow protection')
 
 # GUARD-FALLBACK: a prefix learned on X; four requests of it held at X (in
 # flight 0, 1, 2, 3 at their decisions: each a HIT on X); the fifth sees
-# 4 - 0 > 3: counted spread, routed by the selector.
+# 4 - 0 > 3: counted balance, routed by the selector.
 client $PORT_RR run "$(plan gf1 '[{"rid":"gf-t1","body":{"kind":"conv","conv":821,"turns":1}}]')" | results > "$EVID/gf-1.jsonl"
 X=$(jget 'rs[0]["ep"] if rs[0]["status"] == 200 else ""' < "$EVID/gf-1.jsonl")
 snap; gh0=$(stat hit); gs0=$(stat balance)
@@ -177,11 +180,11 @@ snap; gh1=$(stat hit); gs1=$(stat balance)
 held gf > "$EVID/gf-held.jsonl"
 okh=$(jget "len(rs) == 4 and all(r['ep'] == '$X' and r['status'] == 200 for r in rs)" < "$EVID/gf-held.jsonl" 2>/dev/null)
 ep5=$(jget 'rs[0]["ep"] if rs and rs[0]["status"] == 200 else "none"' < "$EVID/gf-5.jsonl" 2>/dev/null)
-detail="learned on ${X:-?}; held 4 on it: $okh; fifth answered by $ep5; hit $gh0 -> $gh1, spread $gs0 -> $gs1"
+detail="learned on ${X:-?}; held 4 on it: $okh; fifth answered by $ep5; hit $gh0 -> $gh1, balance $gs0 -> $gs1"
 if [ -n "$X" ] && [ "$okh" = True ] && [ "$ep5" != none ] && [ "$gh1" = $((gh0 + 4)) ] && [ "$gs1" = $((gs0 + 1)) ] 2>/dev/null; then
   leg GUARD-FALLBACK PASS "$detail"
 else
-  leg GUARD-FALLBACK FAIL "$detail (want hit +4, spread +1)"
+  leg GUARD-FALLBACK FAIL "$detail (want hit +4, balance +1)"
 fi
 
 # GUARD-RULES-APART: prefixes learned on Y and on X (two consecutive round
@@ -201,11 +204,11 @@ snap; ah1=$(stat hit); as1=$(stat balance)
 held ga > "$EVID/ga-held.jsonl"
 okh=$(jget "len(rs) == 4 and all(r['ep'] == '$Y' and r['status'] == 200 for r in rs)" < "$EVID/ga-held.jsonl" 2>/dev/null)
 epx=$(jget 'rs[0]["ep"] if rs and rs[0]["status"] == 200 else "none"' < "$EVID/ga-5.jsonl" 2>/dev/null)
-detail="Y=${Y:-?} X=${X:-?}; held 4 on Y: $okh; X's prefix answered by $epx; hit $ah0 -> $ah1, spread $as0 -> $as1"
+detail="Y=${Y:-?} X=${X:-?}; held 4 on Y: $okh; X's prefix answered by $epx; hit $ah0 -> $ah1, balance $as0 -> $as1"
 if [ -n "$X" ] && [ "$okh" = True ] && [ "$epx" = "$X" ] && [ "$ah1" = $((ah0 + 5)) ] && [ "$as1" = "$as0" ] 2>/dev/null; then
   leg GUARD-RULES-APART PASS "$detail"
 else
-  leg GUARD-RULES-APART FAIL "$detail (want X, hit +5, spread +0)"
+  leg GUARD-RULES-APART FAIL "$detail (want X, hit +5, balance +0)"
 fi
 
 # After both: the pool's admission in-flight is back to 0, no underflow line.
@@ -411,16 +414,21 @@ else
   leg E3-cb/E7 FAIL "learned on ep3: $n3; all 5 requests while down sent to ep3 and answered 502: $down_ok; breaker-open lines $cbopen; purges $pg0 -> $pg1; after return: 200 $d_ok, hit $h2 -> $h3, miss $m2 -> $m3 (expected +0 / +$n3); relearn on ep3: $relearn"
 fi
 
-# STICKY: a persistence pool keeps its selector's pick; radix counts the
-# request as pinned and does not scan it.
-snap; pn0=$(stat pinned); sk0=$(stat scans)
+# STICKY: a persistence pool may not declare radix (refused, the rule
+# unchanged); it keeps its selector's pick and has no radix state, so
+# nothing is scanned or counted for it.
+g0=$(rule_get $PORT_STICKY)
+cst=$(rule_post $PORT_STICKY 3 "$AIGW$RADIX_ON"); rst=$(api_body)
+g1=$(rule_get $PORT_STICKY)
+snap; sk0=$(statp $PORT_STICKY scans)
 PST='[{"rid":"st-1","body":{"kind":"conv","conv":801,"turns":1}},{"rid":"st-2","body":{"kind":"conv","conv":801,"turns":2}},
       {"rid":"st-3","body":{"kind":"conv","conv":802,"turns":1}},{"rid":"st-4","body":{"kind":"conv","conv":802,"turns":2}}]'
 client $PORT_STICKY run "$(plan sticky "$PST")" | results > "$EVID/sticky.jsonl"
-snap; pn1=$(stat pinned); sk1=$(stat scans)
+snap; sk1=$(statp $PORT_STICKY scans)
 one=$(jget 'len(set(r["ep"] for r in rs)) == 1 and all(r["status"] == 200 for r in rs)' < "$EVID/sticky.jsonl")
-if [ "$one" = True ] && [ "$pn1" -ge $((pn0 + 4)) ] && [ "$sk1" = "$sk0" ] 2>/dev/null; then leg STICKY PASS "4 requests on one endpoint (client-IP persistence); pinned $pn0 -> $pn1, scans unchanged ($sk0)"
-else leg STICKY FAIL "one endpoint: $one; pinned $pn0 -> $pn1 (expected +4); scans $sk0 -> $sk1 (expected unchanged)"; fi
+refused=$([ "$cst" = 400 ] && printf '%s' "$rst" | grep -qF 'prefix_affinity_mode radix cannot be combined with sel=3 (persistence)' && [ "$g0" = "$g1" ] && echo True || echo False)
+if [ "$one" = True ] && [ "$refused" = True ] && [ "$sk0" = -1 ] && [ "$sk1" = -1 ]; then leg STICKY PASS "radix refused on sel=3 ($cst), rule unchanged; 4 requests on one endpoint; no radix state (no counters line)"
+else leg STICKY FAIL "refused with the rule unchanged: $refused ($cst); one endpoint: $one; counters line scans $sk0 -> $sk1 (expected none)"; fi
 
 # E8: bypass inputs - chunked body and a body above 768 KiB
 snap; c0=$(stat chunked); i0=$(stat inspect_size)
@@ -465,19 +473,26 @@ else
   leg PIPE FAIL "$detail"
 fi
 
-# E9: no request text in the gateway logs (debug level)
-MARK=RX4MARKER7Q
-client $PORT_RR run "$(plan e9 "[{\"rid\":\"e9-1\",\"body\":{\"kind\":\"marker\",\"marker\":\"$MARK\"}}]")" | results > "$EVID/e9.jsonl"
-sleep 1
-nmark=$(gw_log | grep -c "$MARK")
-gw_log | grep "$MARK" | sed -E "s/$MARK.*/$MARK[...]/" | cut -c1-160 | head -3 > "$EVID/e9-lines.txt"
-if [ "$nmark" = 0 ]; then leg E9 PASS "marker absent from the gateway logs"
-else leg E9 FAIL "marker in $nmark gateway log line(s), e.g. $(cut -c1-100 "$EVID/e9-lines.txt" | head -1)"; fi
+# The rule API: item A, transitions with an SSE answer held open, a rule
+# emptied and refilled, then the configuration contract.
+itema chwbl-one 3011 8 one
+itema chwbl-two 3012 8 two
+d1sse 3051 h1
+itema rr-one 3013 0 one
+itema rr-two 3014 0 two
+xition rr 3021 0
+xition chwbl 3022 8
+e13 3031
+toggle 3041 0 rr
+source "$SCN_DIR/legs_config.sh"
 
 # The counters line itself
 nst=$(stats_lines | wc -l)
 leg STATS INFO "[RADIX_STATS] lines in the gateway log: $nst"
 docker exec "${P}llb1" sh -c 'cp /var/log/loxilbdp.log /opt/radix-s4/loxilbdp-on.log 2>/dev/null; true'
+
+# E9: no request text in the gateway logs, at info level (a gateway of its own)
+e9_info RX4MARKER7Q
 say "legs: $(grep -c ' PASS ' "$LEGS") PASS, $(grep -c ' FAIL ' "$LEGS") FAIL, $(grep -c ' INFO ' "$LEGS") INFO"
 # A failed leg fails the run (CI); the legs file keeps every result.
 ! grep -q ' FAIL ' "$LEGS"

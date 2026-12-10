@@ -17,15 +17,15 @@ What differs:
 | Mock image | python3 | python3 and python3-h2 from the distribution, on the same pinned base (`mock.Dockerfile`) |
 | Containers | `rx4-*` | `rx6-*` |
 
-Usage: `RX_IMG_GW=<gateway image built with -DHAVE_RADIX_TEST_SWITCH>
+Usage: `RX_IMG_GW=<gateway image>
 RX_IMG_MOCK=<mock.Dockerfile image> RX_RUN_DIR=<run folder> ./run.sh`
 
 ## Legs
 
 | Leg | Checks |
 |---|---|
-| E1a | the switch-on arm answers every request of the plan as the switch-off arm (status, SSE) |
-| E1b | the switch creates radix state for every pool; none without it |
+| E1a | the radix arm answers every request of the plan as the off arm (status, SSE) |
+| E1b | every rule that declares radix logs its pool on; none in the off arm |
 | E2 | turn 2 of a conversation goes to turn 1's endpoint (fresh connections) |
 | MUX | two conversations learned on two endpoints; four streams sent on ONE connection before any answer, each with its own stream id, each routed to its own conversation's endpoint |
 | RST | three held streams on one connection; the client resets the second only; the other two are answered, and no underflow or `notify-pin-FAIL` line appears |
@@ -35,13 +35,14 @@ RX_IMG_MOCK=<mock.Dockerfile image> RX_RUN_DIR=<run folder> ./run.sh`
 | E5 | a 500 is not learned; an SSE answer is learned |
 | E6 | CHWBL pool, streams on kept connections and one reset stream: no underflow line |
 | E6-move | CHWBL pool that admits one request per endpoint. A radix HIT off the CHWBL pick moves the stream's bounded-load unit; an admission move after a HIT is counted `moved`. In-flight is back to 0. |
-| STICKY | a persistence pool is never overridden: counted `pinned`, not scanned |
+| STICKY | radix declared on a persistence rule (`sel` 3) is refused and the rule is unchanged; the pool has no radix state |
 | E8 | a body above 768 KiB is answered and counted `inspect_size`, not scanned |
 | TOKENS | a body above 8,192 JSON tokens is scanned and routed by radix |
 | GUARD-FALLBACK | four streams of a prefix held on its endpoint, each a HIT; the fifth counts `balance` |
 | GUARD-RULES-APART | four streams held on Y; a prefix learned on idle X is a HIT on X |
 | QUIESCE | admission in-flight back to 0 on every pool used; no underflow or `notify-pin-FAIL` line in the run |
-| E9 | a marker string in a request is absent from the gateway log at debug level |
+| ITEMA-*, XITION-*, E13 | as in radix-h1 (`../radix-h1/legs_s6.sh`), on HTTP/2 |
+| E9 | a gateway at info level: a marker string in a request is absent from every gateway log |
 | COOKIE | not driven (INFO). The cookie pin needs an L7 policy with `HTTP_COOKIE` persistence; covered by `test_radix_wiring`. |
 
 Not carried over from radix-h1:

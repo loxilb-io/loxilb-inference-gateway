@@ -107,8 +107,13 @@ func fullFieldLbRule() cmn.LbRuleMod {
 			PDPrefillTimeoutSec:         45,
 			PDCacheThreshold:            60,
 			PDBalanceAbsThreshold:       4,
-			CbEnable:                    true,
-			KvExactMode:                 1,
+			// Prefix affinity: persisted as given (the combination check is
+			// the rule layer's).
+			PrefixAffinityMode:       "radix",
+			PrefixAffinityMatchPct:   40,
+			PrefixAffinityBalanceAbs: 5,
+			CbEnable:                 true,
+			KvExactMode:              1,
 			// Endpoint Picker (EPP) fields (persisted as given; the rule
 			// layer's fullproxy requirement is not exercised here).
 			EppEndpoint:          "pd-disaggregation-epp.llm-d.svc:9002",

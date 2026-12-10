@@ -250,6 +250,8 @@ func cp(line string) nativeAt { return nativeAt{"chwbl_prepare", line} }
 
 var fcApply = rf("sp_fc_apply_rule(tepval, arg, new_ent, 0);")
 
+var radixApply = rf("sp_radix_log(tepval, &rprev, sp_radix_apply(tepval, arg));")
+
 var lbDpFieldClasses = map[string]lbDpClass{
 	"Work":               {class: "control", why: "the work type"},
 	"Status":             {class: "control", why: "the sync status pointer"},
@@ -342,6 +344,11 @@ var lbDpFieldClasses = map[string]lbDpClass{
 	"NoEndpointStatus":  {class: "inplace", attrs: []string{"noEndpointStatus"}, native: []nativeAt{rf("tepval->no_ep_status = arg->no_ep_status;")}},
 	"AIDefaultTokens":   {class: "inplace", attrs: []string{"aiDefaultResv"}, native: []nativeAt{rf("tepval->ai_default_tokens = arg->ai_default_tokens;")}},
 	"AIObjectiveStrict": {class: "inplace", attrs: []string{"aiObjectiveStrict"}, native: []nativeAt{rf("tepval->ai_objective_strict = arg->ai_objective_strict;")}},
+
+	// Prefix affinity: the refresh applies the mode and both values together.
+	"PrefixAffinityMode":       {class: "inplace", attrs: []string{"prefixAffinityMode"}, native: []nativeAt{radixApply}},
+	"PrefixAffinityMatchPct":   {class: "inplace", attrs: []string{"prefixAffinityMatchPct"}, native: []nativeAt{radixApply}},
+	"PrefixAffinityBalanceAbs": {class: "inplace", attrs: []string{"prefixAffinityBalanceAbs"}, native: []nativeAt{radixApply}},
 }
 
 // The flow-control fields are one compared struct (fcCfg).
