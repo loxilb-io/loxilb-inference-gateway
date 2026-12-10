@@ -131,13 +131,13 @@ jobs:
           exit $rc
 
       # --- End-to-end HTTPS (security:2) ---
-      - name: End-to-end HTTPS proxy (h1 + h2, refused TLS context, verified backend, VIP not held)
+      - name: End-to-end HTTPS proxy (h1 + h2, refused TLS context, listener arguments, verified backend, VIP not held)
         env:
           CLI_TESTS: required
         run: |
           cd cicd/e2ehttpsproxy/
           rc=0
-          ./config.sh && ./validation-http1.sh && ./validation-http2.sh && ./validation-tlsctx.sh && ./validation-betls.sh && ./validation-betls-cli.sh && ./validation-vipown.sh || rc=$?
+          ./config.sh && ./validation-http1.sh && ./validation-http2.sh && ./validation-tlsctx.sh && ./validation-listener-args.sh && ./validation-betls.sh && ./validation-betls-cli.sh && ./validation-vipown.sh || rc=$?
           ./rmconfig.sh || true
           exit $rc
       - name: End-to-end HTTPS — mTLS

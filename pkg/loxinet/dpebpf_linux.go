@@ -1541,41 +1541,6 @@ func alpnToBackendCap(alpn []string) (uint8, bool) {
 	}
 }
 
-// tlsVersionsToRange collapses the Octavia tls_versions list to a min..max range encoded as the
-// low-byte 0x03xx OpenSSL ordinal (TLSv1.0⇒0x01, TLSv1.1⇒0x02, TLSv1.2⇒0x03, TLSv1.3⇒0x04);
-// 0 ⇒ today's hardcoded floor/ceiling. Non-contiguous selections collapse to
-// the [min..max] span (Octavia documents this approximation). An empty list ⇒ (0,0) ⇒ unchanged.
-func tlsVersionsToRange(versions []string) (uint8, uint8) {
-	ord := func(v string) uint8 {
-		switch strings.ToUpper(strings.TrimSpace(v)) {
-		case "TLSV1.0", "TLS1.0", "TLSV1":
-			return 0x01
-		case "TLSV1.1", "TLS1.1":
-			return 0x02
-		case "TLSV1.2", "TLS1.2":
-			return 0x03
-		case "TLSV1.3", "TLS1.3":
-			return 0x04
-		default:
-			return 0
-		}
-	}
-	var minV, maxV uint8
-	for _, v := range versions {
-		o := ord(v)
-		if o == 0 {
-			continue
-		}
-		if minV == 0 || o < minV {
-			minV = o
-		}
-		if o > maxV {
-			maxV = o
-		}
-	}
-	return minV, maxV
-}
-
 // copyLBFixedCString copies a Go string into a fixed uint8_t C array without
 // allocating a temporary C string. It refuses truncation and embedded NUL so
 // an admission bypass or future ABI-size drift still cannot overrun the field.

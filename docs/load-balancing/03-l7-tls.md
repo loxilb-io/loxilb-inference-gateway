@@ -32,6 +32,11 @@ handshake output.
 > h1-only, the AI-GW H2 path has no h2→h1 downgrade and returns an empty body. Use h2c backends or set
 > `alpn_protocols: ["http/1.1"]`.
 
+The protocols offered to clients are the listener's: rules that share an address, port and protocol
+offer what the rule that created the listener sends. Those rules may send different
+`alpn_protocols` or `backend_protocol` (an HTTP route and a gRPC route on one listener do), and the
+backend leg of each rule uses its own.
+
 ---
 
 ## 2. TLS version & cipher pinning
@@ -52,6 +57,14 @@ A handshake outside the pinned range or using a disallowed cipher is **rejected*
 downgrade). Verify: `openssl s_client -tls1_1 ...` and `openssl s_client -cipher NULL-MD5 ...` should
 both fail.
 
+A listener has one TLS context for all of its rules. Rules that share an address, port and
+protocol (split by host, path or model) send the same `tls_versions` and `tls_ciphers`. Versions
+are compared as the range the listener applies: no list and `["TLSv1.2","TLSv1.3"]` are the same,
+and so are lists that differ only in order or spelling. Cipher strings are compared as sent. A rule
+that sends other values is refused with 400, naming the arguments and the rule already there. The
+only rule of a listener can change them with an update; to change them on a listener that has
+several rules, delete the rules and create them again.
+
 ---
 
 ## 3. HSTS header injection
@@ -71,6 +84,10 @@ Triple-gated: only fires when `have_ssl && has_l7_policy && hsts_max_age > 0`.
 
 Verify on both protocols: `curl -kis https://vip/` and `curl -kis --http2 https://vip/` — the response
 must carry `Strict-Transport-Security: max-age=31536000; includeSubDomains`.
+
+The header is the listener's, like its TLS context (§2): rules that share an address, port and
+protocol send the same `hsts_max_age` and, when it is not `0`, the same `hsts_include_subdomains` and
+`hsts_preload`. A rule that sends other values is refused with 400.
 
 ---
 
@@ -344,6 +361,7 @@ generate the test cert material.
 | SAN-only client cert rejected | Old CN-only matching | Current builds match SAN-DNS first; upgrade if you still see this |
 | TLSv1.1 not rejected despite pinning | `tls_versions` not applied to the SSL_CTX | Confirm the field is on the listener and the build applies `proxy_apply_tls_version_cipher` |
 | HSTS header missing | Plain-HTTP listener, `have_ssl=0`, `has_l7_policy=0`, or `hsts_max_age=0` | Need `security=1` + an L7 policy + `hsts_max_age>0` |
+| Rule refused with `400` naming `tls_versions`, `tls_ciphers` or an `hsts_` argument and another rule | That rule is on the same address, port and protocol and sends other values; the listener has one TLS context and one HSTS header | Send the same values on every rule of the listener |
 | HSTS missing only on H2 | Raw `\r\n` write on h2 socket | Use the nghttp2 injector (`proxy_h2_inject_resp_headers`) |
 | `tls-hello` always DOWN | Probing the wrong (non-TLS) port, or handshake fails | Verify with `openssl s_client -connect <ep>:<port>`; fix `probePort` |
 | Cert rotation `PUT` → 404 or 400 | `404` = unknown certId; `400` = bad PEM / rotation failure | `POST` before `PUT`; validate PEM with `openssl x509 -text` |

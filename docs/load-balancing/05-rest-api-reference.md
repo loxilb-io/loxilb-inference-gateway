@@ -48,20 +48,20 @@ IPv6 in the path: bracket the literal — `…/externalipaddress/[2001:db8:aa::1
 | `name` | string | ✅ | |
 | `sel` | int | ✅ | LB algorithm: `0` rr · `3` persist · `8` CHWBL · `10` wrr-hash (weighted CHWBL) |
 | `adminStateUp` | `*bool` | ✅ | absent→enabled; `false`→drain |
-| `connectionLimit` | uint32 | ✅ | per-rule concurrent ceiling; `0`=unlimited. NAT rules: refused by drop at SYN time in the datapath. Fullproxy (`mode:4`) rules: enforced by the listener at accept — the (N+1)th client connection is reset immediately — and read back as `activeConnections` in `/stats` from the same gauge |
+| `connectionLimit` | uint32 | ✅ | per-rule concurrent ceiling; `0`=unlimited. NAT rules: refused by drop at SYN time in the datapath. Fullproxy (`mode:4`) rules: enforced by the listener at accept — the (N+1)th client connection is reset immediately — and read back as `activeConnections` in `/stats` from the same gauge. Fullproxy rules of one listener share the ceiling and send the same value (`400` otherwise) |
 | `inactiveTimeOut` | uint32 | ✅ | seconds |
 | `probeRetries`, `probeTimeout`, `probereq`, `proberesp` | — | ✅ | health probe (`probereq`/`proberesp` are lowercase here; the camelCase `probeReq`/`probeResp` forms belong to the `/config/endpoint` model only) |
 | `allowedSources` | array | ✅ | `[{"prefix":"<cidr>"}]`. NAT rules: fw mark + source check in the datapath. Fullproxy (`mode:4`) rules: a per-VIP TC firewall fence (`allow <cidr>→VIP/32:port` pref 65000 per source, `drop 0.0.0.0/0→VIP/32:port` pref 64999) so a non-allowed SYN never reaches the kernel socket; the fence follows the rule's sources on replace and goes with the rule on delete, and is excluded from snapshots like every auto-generated source-check rule. Refused with 400 in proxy-only mode (no datapath to enforce it) |
 | `projectId` | string | — | tenant/project; filterable |
 | `annotations` | map | — | opaque; ≤32 keys / ≤256-char values |
-| `timeoutMemberConnect` | uint32 (ms) | ✅ | |
-| `timeoutMemberData` | uint32 (ms) | ✅ | |
-| `timeoutTcpInspect` | uint32 (ms) | ✅ | the time a client has to complete its request headers, from their first byte, and on a TLS listener its TLS handshake, from the accept; `0`=10000. Checked once a second: a connection is cut between the deadline and 2 s after it |
-| `alpn_protocols` | []string | — | `["h2","http/1.1"]` |
-| `tls_versions` | []string | — | `["TLSv1.2","TLSv1.3"]` |
-| `tls_ciphers` | string | — | OpenSSL cipher string |
-| `hsts_max_age` | uint32 | — | seconds; `0`=off |
-| `hsts_include_subdomains`, `hsts_preload` | bool | — | |
+| `timeoutMemberConnect` | uint32 (ms) | ✅ | All rules of one listener send the same (`400` otherwise) |
+| `timeoutMemberData` | uint32 (ms) | ✅ | All rules of one listener send the same (`400` otherwise) |
+| `timeoutTcpInspect` | uint32 (ms) | ✅ | the time a client has to complete its request headers, from their first byte, and on a TLS listener its TLS handshake, from the accept; `0`=10000. Checked once a second: a connection is cut between the deadline and 2 s after it. All rules of one listener send the same (`0` and `10000` are the same; `400` otherwise) |
+| `alpn_protocols` | []string | — | `["h2","http/1.1"]`. Offered to clients per listener, as the rule that created it sends; rules of one listener may differ |
+| `tls_versions` | []string | — | `["TLSv1.2","TLSv1.3"]`. All rules of one listener send the same range (`400` otherwise). See [L7 TLS](03-l7-tls.md#2-tls-version--cipher-pinning) |
+| `tls_ciphers` | string | — | OpenSSL cipher string. All rules of one listener send the same (`400` otherwise) |
+| `hsts_max_age` | uint32 | — | seconds; `0`=off. All rules of one listener send the same (`400` otherwise) |
+| `hsts_include_subdomains`, `hsts_preload` | bool | — | with a non-zero `hsts_max_age`, all rules of one listener send the same (`400` otherwise) |
 | `vip_qos_policy_id` | string | — | ref to `/config/policy` |
 | `backend_ca_cert_id`, `backend_client_cert_id` | string | — | backend CA bundle (`/config/cert` usage `ca`, required with `mtls_backend.verify_server_cert`) / backend client certificate (usage `client`) by certId. An unknown ID or an entry of the wrong usage is refused (`400`). See [Backend TLS verification](25-backend-tls-verification.md) |
 | `backend_tls_server_name` | string | — | DNS host name sent as SNI to the endpoints and, with verification on, required among the DNS names of their certificate. Empty: no SNI, a verified endpoint must carry its own address |
