@@ -137,6 +137,9 @@ models:
       no_endpoint_status:
         label: extra-only
         desc_sha256: 80eae712a985ce43b401f5f0b703eb505d1d2574c52184df7b39c7f183e2919c
+      forwarded_for:
+        label: extra-only
+        desc_sha256: 97704ff826f65e7256111e6a773c61f44a34f4e2e76aefd9982ac727290c011c
       half_close_mode:
         label: extra-only
         desc_sha256: d10fa7ab46d2ee211888eb0f8710f74a184d3854ba49e4f8c43a4bea954c9689

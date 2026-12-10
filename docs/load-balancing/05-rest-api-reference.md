@@ -211,6 +211,7 @@ the rule and the reason. Builds that take these fields advertise `prefix_affinit
 | `model_name` | string | route by requested model (`X-Model` header or body `model`); `""` = catch-all; requires `path_prefix` + `path_match_mode` |
 | `path_prefix`, `path_match_mode` | string | e.g. `"/"` + `"prefix"` |
 | `no_endpoint_status` | int | what the rule answers while it has no endpoints: `503` (default) or `500`; see below |
+| `forwarded_for` | bool | the gateway writes `X-Forwarded-For`, `-Proto` and `-Host` on every request, in place of the client's; see below |
 
 **A host|path rule with no endpoints.** A fullproxy rule with a `host` or a `path_prefix` may be
 created or replaced with `"endpoints": []`, and keeps standing when its last endpoint is detached.
@@ -237,6 +238,37 @@ backend. A controller keeps such a rule while its backend has no ready endpoint 
 - GET reads the rule back with `"endpoints": []` and the value in force; `no_endpoint_status` is absent
   on a rule that may not have no endpoints. Builds that do this advertise `no_endpoint_rule` in
   `GET /version` `features`.
+
+**Forwarded headers (`forwarded_for`).** With `"forwarded_for": true` every request the rule takes
+leaves for its backend with three fields the gateway writes:
+
+| Field | Value |
+|---|---|
+| `X-Forwarded-For` | the client socket's peer address |
+| `X-Forwarded-Proto` | `http` or `https`, the scheme of the client connection |
+| `X-Forwarded-Host` | the request's own `Host` (on HTTP/2, `:authority`); left out when the request has no single `Host` of at most 255 bytes |
+
+- Every field the client sent under those three names is removed first, whatever its case and however
+  many lines it has. The backend can take the three values as the gateway's.
+- It applies to every request of a connection: the later requests of a keep-alive connection,
+  pipelined requests, heads split across reads, chunked requests and HTTP/2 streams. Body bytes are
+  not changed.
+- It is written after an L7 policy's header edits, so the rule's values stand.
+- A request the gateway cannot parse is answered `400` and the connection closes. A rule without the
+  field relays such a request as it came.
+- A request head with no room left in the gateway's 1 MiB receive buffer leaves with the client's
+  fields removed and the gateway's not written.
+- The value is the rule's, not the listener's: rules on one VIP:port may differ, and a request gets
+  the value of the rule that serves it.
+- Only an IPv4 `tcp` rule of `mode` 4 whose `backend_protocol` is `http1` (the default) may set it,
+  and not with `sockMapMode` `both` or `request`. Anything else is refused `400`.
+- A replace that only changes it is applied in place, from the next request of an open connection.
+- GET reads it back as `true` when set and leaves it out otherwise. Builds that have it advertise
+  `forwarded_for` in `GET /version` `features`.
+
+Without the field, an HTTPS listener adds `X-Forwarded-Proto: https` and `X-Forwarded-Host` to what
+the client sent, and may miss a later request whose head is split across reads or pipelined
+([doc 03](03-l7-tls.md#3-hsts-header-injection)). A plaintext listener adds neither.
 
 **Wildcard and case-insensitive hosts.** Hosts compare without regard to case: `host` is stored,
 matched and read back in lower case, and a request host in any case reaches it. A `host` of the form

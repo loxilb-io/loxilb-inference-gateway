@@ -862,6 +862,9 @@ type LoadbalanceEntryServiceArguments struct {
 	// Minimum: 0
 	FcWarmupMs int32 `json:"fc_warmup_ms,omitempty"`
 
+	// When true, every request the rule takes leaves for its backend with X-Forwarded-For set to the client socket's peer address, X-Forwarded-Proto set to "http" or "https" (the scheme of the client connection) and X-Forwarded-Host set to the request's own Host (on HTTP/2, its :authority); every field the client sent under those three names is removed first. It applies to every HTTP/1.1 request, the later requests of a keep-alive connection, chunked and pipelined ones included, and to every HTTP/2 stream, and it is written after an L7 policy's header edits, so the rule's values stand. A request head left with no room in the gateway's 1 MiB receive buffer leaves with the client's fields removed and the gateway's not written. A request the gateway cannot parse is answered 400 and the connection closes, where a rule without the field relays it as it came. The value belongs to the rule, not to the listener: rules that share a listener may differ, and a request gets the value of the rule that serves it. Only a fullproxy (mode 4) IPv4 tcp rule whose backend_protocol is http1 (the default) may set it, and not together with sockMapMode both or request; anything else is refused 400. A replace that only changes it is applied in place, from the next request of an open connection. Read back as true when set, absent otherwise. Advertised by the version feature "forwarded_for". Without it an HTTPS listener adds X-Forwarded-Proto and X-Forwarded-Host to whatever the client sent, as before.
+	ForwardedFor bool `json:"forwarded_for,omitempty"`
+
 	// frontend tls effective
 	FrontendTLSEffective *LoadbalanceEntryServiceArgumentsFrontendTLSEffective `json:"frontend_tls_effective,omitempty"`
 

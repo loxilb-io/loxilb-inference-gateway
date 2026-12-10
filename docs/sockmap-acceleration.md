@@ -200,16 +200,16 @@ A service is rejected at configuration time unless all of these hold:
 | plaintext service (no TLS) | see below |
 | IPv4 external IP | current implementation limit |
 | daemon started with `--sockmapsupport` | the BPF assets must be loaded |
-| the data plane changes no byte in the direction being accelerated: no `sse_mode`, no `pd_disagg_mode`, no attached L7 policy, and — for the request direction — no declared `api_key_auth` | see below |
+| the data plane changes no byte in the direction being accelerated: no `sse_mode`, no `pd_disagg_mode`, no attached L7 policy, and — for the request direction — no declared `api_key_auth` and no `forwarded_for` | see below |
 
 Setting `sockMapMode` on a service that does not qualify returns
 `sockmap-accel requires plaintext tcp fullproxy ipv4 service`, or
 `sockmap-accel requires loxilb started with --sockmapsupport` when only the
 daemon flag is missing, or
-`sockmap-accel is not allowed on a service whose data plane touches every request (sse_mode, pd_disagg_mode, a declared api_key_auth, or an attached L7 policy): refused for the <direction> direction`.
+`sockmap-accel is not allowed on a service whose data plane touches every request (sse_mode, pd_disagg_mode, a declared api_key_auth, forwarded_for, or an attached L7 policy): refused for the <direction> direction`.
 
 The last check is **per direction**. A service whose only disqualification is a
-declared `api_key_auth` is refused for `both` and `request`, and accepted for
+declared `api_key_auth` or `forwarded_for` is refused for `both` and `request`, and accepted for
 `response` — see [Which direction each declaration owns](#which-direction-each-declaration-owns).
 
 ### Why only a service that rewrites nothing
@@ -220,13 +220,14 @@ rewrite them — so a service that does per-request work would lose it silently,
 from the **second** request on a connection, which is exactly where it would be
 hardest to notice.
 
-Four declarations put work on that path:
+Five declarations put work on that path:
 
 | declaration | what an accelerated direction would skip |
 |---|---|
 | `sse_mode`, `pd_disagg_mode` | admission is re-run at each keep-alive request boundary, and each request is recorded from its response |
 | `api_key_auth` = `required` / `jwt` / `apikey-or-jwt` | the credential check, and the strip that keeps the caller's `X-Api-Key` out of the backend |
 | `api_key_auth` = an explicit `disabled` | the strip. This value enforces no credential, but it still declares `X-Api-Key` the **gateway's** namespace, so the header is removed before dispatch. Accelerated, the tenant's key would reach the backend from the second keep-alive request on |
+| `forwarded_for` | the client's `X-Forwarded-For`, `-Proto` and `-Host` are removed and the gateway's written, on every request head |
 | an attached L7 policy | `X-Forwarded-For` is overwritten with the real peer address, `X-Forwarded-Port` and `-Proto` are added, and the `insertHeaders` SET/ADD/REMOVE operations are applied — on every request. A `HTTP_COOKIE` route also injects a `Set-Cookie` on every response |
 
 An **omitted** `api_key_auth` is the one credential value that stays accelerable:
@@ -235,7 +236,7 @@ header is rewritten.
 
 ### Which direction each declaration owns
 
-The four declarations are not symmetric, and the refusal follows the direction
+The declarations are not symmetric, and the refusal follows the direction
 actually asked for rather than banning the service outright:
 
 | declaration | `request` | `response` |
@@ -243,6 +244,7 @@ actually asked for rather than banning the service outright:
 | `sse_mode`, `pd_disagg_mode` | refused | refused |
 | an attached L7 policy | refused | refused |
 | any declared `api_key_auth` | refused | **allowed** |
+| `forwarded_for` | refused | **allowed** |
 
 `sse_mode` and `pd_disagg_mode` own both directions because they re-run admission
 on the way in **and** record each request from its response. An L7 policy owns both

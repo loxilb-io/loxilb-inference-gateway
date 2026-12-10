@@ -342,6 +342,7 @@ var lbDpFieldClasses = map[string]lbDpClass{
 	"FcMaxQueueWaitMs":  {class: "inplace", attrs: []string{"fcMaxQueueWaitMs"}, native: []nativeAt{fcApply}},
 	"HalfCloseMode":     {class: "inplace", attrs: []string{"halfCloseMode"}, native: []nativeAt{rf("tepval->hold_mode = arg->half_close_mode;")}},
 	"NoEndpointStatus":  {class: "inplace", attrs: []string{"noEndpointStatus"}, native: []nativeAt{rf("tepval->no_ep_status = arg->no_ep_status;")}},
+	"ForwardedFor":      {class: "inplace", attrs: []string{"forwardedFor"}, native: []nativeAt{rf("tepval->forwarded_for = arg->forwarded_for;")}},
 	"AIDefaultTokens":   {class: "inplace", attrs: []string{"aiDefaultResv"}, native: []nativeAt{rf("tepval->ai_default_tokens = arg->ai_default_tokens;")}},
 	"AIObjectiveStrict": {class: "inplace", attrs: []string{"aiObjectiveStrict"}, native: []nativeAt{rf("tepval->ai_objective_strict = arg->ai_objective_strict;")}},
 
