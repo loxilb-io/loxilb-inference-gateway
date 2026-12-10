@@ -634,6 +634,7 @@ type ruleEnt struct {
 	backendClientCertId         string                  // backend client certId (empty=none)
 	backendTLSServerName        string                  // backend SNI and expected DNS name (empty=endpoint address)
 	backendTLSKept              bool                    // the listener kept a backend context older than the rule's certificates
+	frontendTLSKept             bool                    // the listener kept a frontend context older than the rule's client CA
 	pdDisaggMode                bool                    // P/D disaggregation mode: orchestrate prefill→decode flow
 	pdCacheAwareMode            bool                    // P/D cache-aware routing: session + trie + min-load (US-PD801)
 	pdSessionTTLSec             uint32                  // Session stickiness TTL in seconds (0 = no expiry)
@@ -1257,6 +1258,11 @@ func (R *RuleH) GetLBRule() ([]cmn.LbRuleMod, error) {
 			st, listening := mh.dpEbpf.DpBackendTLSStateGet(data.tuples.l3Dst.addr.IP,
 				data.tuples.l4Dst.valMin, uint8(data.tuples.l4Prot.val))
 			ret.Serv.BackendTLSEffective = data.backendTLSEffective(st, listening, cmn.MTLSBuild)
+		}
+		if mh.dpEbpf != nil && data.hasFrontendTLS() {
+			st, listening := mh.dpEbpf.DpFrontendTLSStateGet(data.tuples.l3Dst.addr.IP,
+				data.tuples.l4Dst.valMin, uint8(data.tuples.l4Prot.val))
+			ret.Serv.FrontendTLSEffective = data.frontendTLSEffective(st, listening, cmn.MTLSBuild)
 		}
 		ret.Serv.PDDisaggMode = data.pdDisaggMode         // P/D disaggregation mode
 		ret.Serv.PDCacheAwareMode = data.pdCacheAwareMode // P/D cache-aware routing (US-PD801)
@@ -5393,6 +5399,7 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 			return RuleArgsErr, lbPushRefusedError(eRule.tuples.l3Dst.addr.IP, true)
 		}
 		eRule.backendTLSKept = false
+		eRule.frontendTLSKept = false
 		if refreshedHashed {
 			R.flushLBCtEntries(eRule, CtFlushRidMatchOrZero)
 		}

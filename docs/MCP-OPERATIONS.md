@@ -330,10 +330,10 @@ an API key; `jwt` validates a Bearer JWT against `jwt_auth_profile`, and
 `jwt_auth_profile` to name a configured profile, and the bridge refuses the
 call without it. `lb_list` projects the same routing fields and endpoint
 roles, plus `id`, `admin_state_up`, `security`, `jwt_auth_profile`,
-`epp_endpoint`, `kv_exact_api_mode`, `kv_model_profile` and the three
+`epp_endpoint`, `kv_exact_api_mode`, `kv_model_profile` and the four
 data-plane read-back values `fc_effective`, `backend_tls_effective`,
-`half_close_effective`, so an agent sees what was configured and what is in
-force. `admin_state_up` is tri-state in `lb_list` and `lb_get`: `true`,
+`frontend_tls_effective`, `half_close_effective`, so an agent sees what was
+configured and what is in force. `admin_state_up` is tri-state in `lb_list` and `lb_get`: `true`,
 `false`, or `"absent"` when the rule's GET carries no `adminStateUp` — on this
 gateway the form a paused rule reads as (omitempty), while an enabled rule
 always carries `true`. `service_extra` remains for
@@ -341,7 +341,8 @@ untyped advanced fields and rejects collisions with supplied typed arguments.
 Its keys are validated before any request is built: each must be a
 `serviceArguments` property of the REST contract (the list is generated from
 `api/swagger.yml`), read-back values (`fc_effective`,
-`backend_tls_effective`, `half_close_effective`) are refused, and so is any
+`backend_tls_effective`, `frontend_tls_effective`, `half_close_effective`)
+are refused, and so is any
 property `mcp/contract/fields.yml` marks `excluded-field`.
 
 **AI-gateway ops** — read: `ai_apikey_list`, `ai_apikey_get`,

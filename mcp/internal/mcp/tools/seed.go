@@ -353,6 +353,7 @@ type lbRule struct {
 	KVModelProfile   string `json:"kv_model_profile,omitempty" jsonschema:"KV model profile bound to the rule"`
 	FCEffective      any    `json:"fc_effective,omitempty" jsonschema:"flow-control values in force, resolved by the data plane (read-back only)"`
 	BackendTLSEff    any    `json:"backend_tls_effective,omitempty" jsonschema:"backend TLS state in force, resolved by the data plane (read-back only)"`
+	FrontendTLSEff   any    `json:"frontend_tls_effective,omitempty" jsonschema:"client certificate verification in force on the listener, resolved by the data plane (read-back only)"`
 	HalfCloseEff     any    `json:"half_close_effective,omitempty" jsonschema:"half-close handling in force, resolved by the data plane (read-back only)"`
 	EndpointCount    int    `json:"endpoint_count"`
 	Endpoints        []any  `json:"endpoints,omitempty"`
@@ -450,6 +451,7 @@ func projectLBRule(entry map[string]any) (lbRule, bool) {
 		KVModelProfile:   clean(stringValue(svc["kvModelProfile"])),
 		FCEffective:      sanitizeAny(svc["fc_effective"], 0),
 		BackendTLSEff:    sanitizeAny(svc["backend_tls_effective"], 0),
+		FrontendTLSEff:   sanitizeAny(svc["frontend_tls_effective"], 0),
 		HalfCloseEff:     sanitizeAny(svc["half_close_effective"], 0),
 		EndpointCount:    len(eps),
 	}

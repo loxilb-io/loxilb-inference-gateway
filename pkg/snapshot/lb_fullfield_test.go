@@ -160,6 +160,7 @@ func fullFieldLbRule() cmn.LbRuleMod {
 				ClientCertMode:   "require",
 				ClientCAPath:     "/etc/loxilb/certs/frontend-ca.pem",
 				ClientCACertData: "-----BEGIN CERTIFICATE-----fixture-----END CERTIFICATE-----",
+				ClientCACertID:   "cert-frontend-ca",
 				RequireClientCN:  true,
 				ClientCNPattern:  "*.example.test",
 				ClientCRLPath:    "/etc/loxilb/certs/frontend.crl",

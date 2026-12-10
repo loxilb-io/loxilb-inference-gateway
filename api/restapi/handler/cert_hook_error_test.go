@@ -56,7 +56,7 @@ func (s *stubCertHook) NetLbRuleGet() ([]cmn.LbRuleMod, error) {
 	return s.rules, s.getErr
 }
 
-func (s *stubCertHook) NetLbBackendCertRefresh(certID string) (int, []string, error) {
+func (s *stubCertHook) NetLbCertRefresh(certID string) (int, []string, error) {
 	s.refreshed = append(s.refreshed, certID)
 	return s.pushed, s.kept, s.refreshErr
 }
@@ -177,9 +177,12 @@ func TestCertDeleteRefusedWhenARuleRefers(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		serv cmn.LbServiceArg
+		use  string
 	}{
-		{"as its CA", cmn.LbServiceArg{ServIP: "20.20.20.1", ServPort: 8443, Proto: "tcp", BackendCaCertId: id}},
-		{"as its client certificate", cmn.LbServiceArg{ServIP: "20.20.20.2", ServPort: 9443, Proto: "tcp", BackendClientCertId: id}},
+		{"as its CA", cmn.LbServiceArg{ServIP: "20.20.20.1", ServPort: 8443, Proto: "tcp", BackendCaCertId: id}, "for its backend leg"},
+		{"as its client certificate", cmn.LbServiceArg{ServIP: "20.20.20.2", ServPort: 9443, Proto: "tcp", BackendClientCertId: id}, "for its backend leg"},
+		{"as its client CA", cmn.LbServiceArg{ServIP: "20.20.20.3", ServPort: 443, Proto: "tcp",
+			MTLSFrontend: &cmn.MTLSFrontendConfig{ClientCertMode: "optional", ClientCACertID: id}}, "for its client CA"},
 	} {
 		certHookEnv(t, &stubCertHook{rules: []cmn.LbRuleMod{
 			{Serv: cmn.LbServiceArg{ServIP: "20.20.20.9", ServPort: 80, Proto: "tcp", BackendCaCertId: "another"}},
@@ -193,6 +196,9 @@ func TestCertDeleteRefusedWhenARuleRefers(t *testing.T) {
 		certHookBody(t, tc.name, bad.Payload, 400, "20.20.20.")
 		if !strings.Contains(bad.Payload.Result, tc.serv.ServIP) {
 			t.Errorf("%s: body %q does not name the rule that refers to it", tc.name, bad.Payload.Result)
+		}
+		if !strings.Contains(bad.Payload.Result, tc.use) {
+			t.Errorf("%s: body %q does not say %q", tc.name, bad.Payload.Result, tc.use)
 		}
 		if !certStored(id) {
 			t.Errorf("%s: the entry left the store although the delete was refused", tc.name)
@@ -209,27 +215,34 @@ func TestCertInUseAnswers(t *testing.T) {
 	const id = "hook-inuse"
 	other := cmn.LbRuleMod{Serv: cmn.LbServiceArg{ServIP: "20.20.20.9", ServPort: 80, Proto: "tcp", BackendCaCertId: "another"}}
 	mine := cmn.LbRuleMod{Serv: cmn.LbServiceArg{ServIP: "20.20.20.1", ServPort: 8443, Proto: "tcp", BackendClientCertId: id}}
+	client := cmn.LbRuleMod{Serv: cmn.LbServiceArg{ServIP: "20.20.20.2", ServPort: 443, Proto: "tcp",
+		MTLSFrontend: &cmn.MTLSFrontendConfig{ClientCertMode: "required", ClientCACertID: id}}}
+	// A rule that verifies no client keeps the ID it names, which nothing reads.
+	idle := cmn.LbRuleMod{Serv: cmn.LbServiceArg{ServIP: "20.20.20.3", ServPort: 443, Proto: "tcp",
+		MTLSFrontend: &cmn.MTLSFrontendConfig{ClientCertMode: "disabled", ClientCACertID: id}}}
 	cause := errors.New("rule table walk failed at slot 7")
 
 	for _, tc := range []struct {
 		name     string
 		hook     *stubCertHook
 		wantRule string
+		wantUse  string
 		wantErr  error
 	}{
-		{"goBGP only", &stubCertHook{getErr: cmn.ErrBgpOnlyMode}, "", nil},
-		{"goBGP only, wrapped", &stubCertHook{getErr: fmt.Errorf("get rules: %w", cmn.ErrBgpOnlyMode)}, "", nil},
-		{"no rules", &stubCertHook{}, "", nil},
-		{"no rule refers to it", &stubCertHook{rules: []cmn.LbRuleMod{other}}, "", nil},
-		{"a rule refers to it", &stubCertHook{rules: []cmn.LbRuleMod{other, mine}}, "20.20.20.1:8443/tcp", nil},
-		{"the rules cannot be read", &stubCertHook{getErr: cause}, "", cause},
+		{"goBGP only", &stubCertHook{getErr: cmn.ErrBgpOnlyMode}, "", "", nil},
+		{"goBGP only, wrapped", &stubCertHook{getErr: fmt.Errorf("get rules: %w", cmn.ErrBgpOnlyMode)}, "", "", nil},
+		{"no rules", &stubCertHook{}, "", "", nil},
+		{"no rule refers to it", &stubCertHook{rules: []cmn.LbRuleMod{other, idle}}, "", "", nil},
+		{"a rule refers to it", &stubCertHook{rules: []cmn.LbRuleMod{other, mine}}, "20.20.20.1:8443/tcp", "for its backend leg", nil},
+		{"a rule verifies clients with it", &stubCertHook{rules: []cmn.LbRuleMod{idle, client}}, "20.20.20.2:443/tcp", "for its client CA", nil},
+		{"the rules cannot be read", &stubCertHook{getErr: cause}, "", "", cause},
 		// An error that only reads like the sentinel is not the sentinel.
-		{"same words, another error", &stubCertHook{getErr: errors.New(cmn.ErrBgpOnlyMode.Error())}, "", errAny},
+		{"same words, another error", &stubCertHook{getErr: errors.New(cmn.ErrBgpOnlyMode.Error())}, "", "", errAny},
 	} {
 		certHookEnv(t, tc.hook, id)
-		rule, err := certInUse(id)
-		if rule != tc.wantRule {
-			t.Errorf("%s: rule %q, want %q", tc.name, rule, tc.wantRule)
+		rule, use, err := certInUse(id)
+		if rule != tc.wantRule || use != tc.wantUse {
+			t.Errorf("%s: rule %q %q, want %q %q", tc.name, rule, use, tc.wantRule, tc.wantUse)
 		}
 		switch {
 		case tc.wantErr == nil && err != nil:
@@ -245,8 +258,8 @@ func TestCertInUseAnswers(t *testing.T) {
 	prev := ApiHooks
 	ApiHooks = nil
 	defer func() { ApiHooks = prev }()
-	if rule, err := certInUse(id); rule != "" || err != nil {
-		t.Errorf("no hooks: (%q, %v), want (\"\", nil)", rule, err)
+	if rule, use, err := certInUse(id); rule != "" || use != "" || err != nil {
+		t.Errorf("no hooks: (%q, %q, %v), want (\"\", \"\", nil)", rule, use, err)
 	}
 }
 

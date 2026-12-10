@@ -883,6 +883,12 @@ type MTLSFrontendConfig struct {
 	// If both are provided, ClientCAPath takes precedence
 	ClientCACertData string `json:"client_ca_cert_data,omitempty"`
 
+	// ClientCACertID - certificate ID of a CA bundle in the certificate
+	// registry (/config/cert, usage "ca"). Not with ClientCAPath or
+	// ClientCACertData. Replacing the material under the ID reloads the
+	// listeners whose rules name it.
+	ClientCACertID string `json:"client_ca_cert_id,omitempty"`
+
 	// RequireClientCN - Require specific CN pattern in client certificate
 	// Provides additional security by restricting accepted certificates
 	RequireClientCN bool `json:"require_client_cn,omitempty"`
@@ -1369,6 +1375,10 @@ type LbServiceArg struct {
 	// backend TLS leg of the rule's listener. A read model filled on GET,
 	// never stored and never replayed into a POST.
 	BackendTLSEffective *BackendTLSEffectiveArg `json:"-"`
+	// FrontendTLSEffective - what the data plane has installed for the
+	// client side of the rule's listener. A read model filled on GET, never
+	// stored and never replayed into a POST.
+	FrontendTLSEffective *FrontendTLSEffectiveArg `json:"-"`
 	// MustExist - Octavia PATCH must-exist semantics. When true, AddLbRule
 	// refuses to CREATE an absent rule and returns the RuleNotExistsErr sentinel so the
 	// PATCH handler can map it to 404. POST callers leave this false (default), preserving
@@ -2735,7 +2745,7 @@ type NetHookInterface interface {
 	NetLbRuleAdd(*LbRuleMod) (int, error)
 	NetLbRuleDel(*LbRuleMod) (int, error)
 	NetLbRuleGet() ([]LbRuleMod, error)
-	NetLbBackendCertRefresh(certID string) (int, []string, error)
+	NetLbCertRefresh(certID string) (int, []string, error)
 	NetKvExactBindingGet() ([]KvExactBindingMod, error)
 	NetKvExactBindingAdd(*KvExactBindingMod) (int, error)
 	NetKvExactBindingDel(*KvExactBindingMod) (int, error)

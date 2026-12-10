@@ -362,27 +362,32 @@ func certStoreBackend(cert *cmn.CertArg) {
 }
 
 // certInUse names the first load-balancer rule that refers to a certificate
-// ID for its backend leg, or returns "". An instance that runs goBGP only has
-// no rules, so nothing refers to the ID there; any other failure to read the
+// ID, and what for: the client CA of its listener or its backend leg. It
+// returns "" when no rule does. An instance that runs goBGP only has no
+// rules, so nothing refers to the ID there; any other failure to read the
 // rules is returned, because "no rule refers to it" is then not known.
-func certInUse(certId string) (string, error) {
+func certInUse(certId string) (rule, use string, err error) {
 	if ApiHooks == nil {
-		return "", nil
+		return "", "", nil
 	}
 	rules, err := ApiHooks.NetLbRuleGet()
 	if errors.Is(err, cmn.ErrBgpOnlyMode) {
-		return "", nil
+		return "", "", nil
 	}
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	for i := range rules {
 		serv := &rules[i].Serv
+		name := fmt.Sprintf("%s:%d/%s", serv.ServIP, serv.ServPort, serv.Proto)
+		if cmn.FrontendClientCACertIDOf(serv.MTLSFrontend) == certId {
+			return name, "for its client CA", nil
+		}
 		if serv.BackendCaCertId == certId || serv.BackendClientCertId == certId {
-			return fmt.Sprintf("%s:%d/%s", serv.ServIP, serv.ServPort, serv.Proto), nil
+			return name, "for its backend leg", nil
 		}
 	}
-	return "", nil
+	return "", "", nil
 }
 
 // certRefreshRules has the rules that refer to a certificate ID pushed again
@@ -394,7 +399,7 @@ func certRefreshRules(certId string) (int, []string, error) {
 	if ApiHooks == nil {
 		return 0, nil, nil
 	}
-	pushed, kept, err := ApiHooks.NetLbBackendCertRefresh(certId)
+	pushed, kept, err := ApiHooks.NetLbCertRefresh(certId)
 	if errors.Is(err, cmn.ErrBgpOnlyMode) {
 		return 0, nil, nil
 	}
@@ -539,10 +544,11 @@ func ConfigPutCert(params operations.PutConfigCertCertIDParams, principal interf
 	if cert.Usage != cmn.CertUsageServer {
 		certStoreBackend(cert)
 		// The rules that refer to the ID are pushed again: a listener
-		// rebuilds its backend context when the files behind its certificate
-		// IDs are no longer the ones the context was built from. One that
-		// cannot load the new material keeps the context it has, and the
-		// caller is told, because the material is stored either way.
+		// rebuilds the context that verifies its clients, or the one that
+		// talks to its backends, when the files behind its certificate IDs
+		// are no longer the ones the context was built from. One that cannot
+		// load the new material keeps the contexts it has, and the caller is
+		// told, because the material is stored either way.
 		pushed, kept, err := certRefreshRules(cert.CertId)
 		if err != nil {
 			tk.LogIt(tk.LogError, "api: Cert %s rotated (usage %s), rule refresh failed: %v\n", cert.CertId, cert.Usage, err)
@@ -603,7 +609,7 @@ func ConfigDeleteCert(params operations.DeleteConfigCertCertIDParams, principal 
 	if !known && !dirExists {
 		return operations.NewDeleteConfigCertCertIDNotFound()
 	}
-	rule, err := certInUse(params.CertID)
+	rule, use, err := certInUse(params.CertID)
 	if err != nil {
 		tk.LogIt(tk.LogError, "api: cert delete refused, rules unreadable: %v\n", err)
 		return operations.NewDeleteConfigCertCertIDInternalServerError().WithPayload(certHookFailure(fmt.Sprintf(
@@ -611,7 +617,7 @@ func ConfigDeleteCert(params operations.DeleteConfigCertCertIDParams, principal 
 	}
 	if rule != "" {
 		return operations.NewDeleteConfigCertCertIDBadRequest().WithPayload(certRefusal(
-			fmt.Errorf("cert: certId %q is used by load-balancer rule %s for its backend leg; remove it from the rule first", params.CertID, rule)))
+			fmt.Errorf("cert: certId %q is used by load-balancer rule %s %s; remove it from the rule first", params.CertID, rule, use)))
 	}
 
 	// Unregister from the SNI store; a registry that never heard of the

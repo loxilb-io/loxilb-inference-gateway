@@ -32,6 +32,10 @@ func prepareFrontendMTLS(serv *cmn.LbServiceArg) error {
 // resolveFrontendClientCA validates the path handed to native TLS, without
 // writing to disk. A non-nil bundle needs to be materialized by the datapath.
 func resolveFrontendClientCA(configPath string, f *cmn.MTLSFrontendConfig) (string, []byte, error) {
+	if f.ClientCACertID != "" {
+		path := frontendClientCACertIDPath(f.ClientCACertID)
+		return path, nil, validateLBFixedCString("client CA certificate path", path, 255)
+	}
 	if f.ClientCAPath != "" {
 		return f.ClientCAPath, nil, validateLBFixedCString("client_ca_path", f.ClientCAPath, 255)
 	}
@@ -44,6 +48,14 @@ func resolveFrontendClientCA(configPath string, f *cmn.MTLSFrontendConfig) (stri
 		return "", nil, fmt.Errorf("resolve inline client CA path: %w", err)
 	}
 	return path, bundle, validateLBFixedCString("inline client CA path", path, 255)
+}
+
+// frontendClientCACertIDPath is the CA bundle the certificate registry keeps
+// under a certificate ID. A PUT of the ID replaces the file, and the listener
+// reloads it at the next push of a rule that names the ID.
+func frontendClientCACertIDPath(certID string) string {
+	crt, _ := cmn.CertUsageFiles(cmn.CertUsageCA)
+	return filepath.Join(cmn.CertManagedDir, certID, crt)
 }
 
 func frontendClientCAPath(configPath string, f *cmn.MTLSFrontendConfig) (string, error) {

@@ -358,6 +358,9 @@ fi
 # Rules that share a listener by path must ask for one client certificate check.
 bash ./validate_listener_agree.sh || code=1
 
+# A client CA named by certificate ID is reloaded when the certificate is replaced.
+bash ./validate_frontend_ca_rotation.sh || code=1
+
 stop_helpers
 
 # REST API validation — verify mTLS rule fields are stored/retrievable via API

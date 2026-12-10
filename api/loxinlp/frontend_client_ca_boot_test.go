@@ -36,7 +36,11 @@ func TestFrontendClientCAStartupPrune(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A rule that names its CA by certificate ID keeps nothing here and does
+	// not stop the others from being pruned.
 	rules := []cmn.LbRuleMod{{Serv: cmn.LbServiceArg{
+		MTLSFrontend: &cmn.MTLSFrontendConfig{ClientCertMode: "required", ClientCACertID: "client-ca"},
+	}}, {Serv: cmn.LbServiceArg{
 		MTLSFrontend: &cmn.MTLSFrontendConfig{ClientCertMode: "required", ClientCAPath: alias},
 	}}}
 	if err := pruneFrontendClientCAs(relativeRoot, rules); err != nil {

@@ -862,6 +862,9 @@ type LoadbalanceEntryServiceArguments struct {
 	// Minimum: 0
 	FcWarmupMs int32 `json:"fc_warmup_ms,omitempty"`
 
+	// frontend tls effective
+	FrontendTLSEffective *LoadbalanceEntryServiceArgumentsFrontendTLSEffective `json:"frontend_tls_effective,omitempty"`
+
 	// half close effective
 	HalfCloseEffective *LoadbalanceEntryServiceArgumentsHalfCloseEffective `json:"half_close_effective,omitempty"`
 
@@ -1216,6 +1219,10 @@ func (m *LoadbalanceEntryServiceArguments) Validate(formats strfmt.Registry) err
 	}
 
 	if err := m.validateFcWarmupMs(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := m.validateFrontendTLSEffective(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -2190,6 +2197,25 @@ func (m *LoadbalanceEntryServiceArguments) validateFcWarmupMs(formats strfmt.Reg
 	return nil
 }
 
+func (m *LoadbalanceEntryServiceArguments) validateFrontendTLSEffective(formats strfmt.Registry) error {
+	if swag.IsZero(m.FrontendTLSEffective) { // not required
+		return nil
+	}
+
+	if m.FrontendTLSEffective != nil {
+		if err := m.FrontendTLSEffective.Validate(formats); err != nil {
+			if ve, ok := err.(*errors.Validation); ok {
+				return ve.ValidateName("serviceArguments" + "." + "frontend_tls_effective")
+			} else if ce, ok := err.(*errors.CompositeError); ok {
+				return ce.ValidateName("serviceArguments" + "." + "frontend_tls_effective")
+			}
+			return err
+		}
+	}
+
+	return nil
+}
+
 func (m *LoadbalanceEntryServiceArguments) validateHalfCloseEffective(formats strfmt.Registry) error {
 	if swag.IsZero(m.HalfCloseEffective) { // not required
 		return nil
@@ -3033,6 +3059,10 @@ func (m *LoadbalanceEntryServiceArguments) ContextValidate(ctx context.Context, 
 		res = append(res, err)
 	}
 
+	if err := m.contextValidateFrontendTLSEffective(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
 	if err := m.contextValidateHalfCloseEffective(ctx, formats); err != nil {
 		res = append(res, err)
 	}
@@ -3075,6 +3105,22 @@ func (m *LoadbalanceEntryServiceArguments) contextValidateFcEffective(ctx contex
 				return ve.ValidateName("serviceArguments" + "." + "fc_effective")
 			} else if ce, ok := err.(*errors.CompositeError); ok {
 				return ce.ValidateName("serviceArguments" + "." + "fc_effective")
+			}
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (m *LoadbalanceEntryServiceArguments) contextValidateFrontendTLSEffective(ctx context.Context, formats strfmt.Registry) error {
+
+	if m.FrontendTLSEffective != nil {
+		if err := m.FrontendTLSEffective.ContextValidate(ctx, formats); err != nil {
+			if ve, ok := err.(*errors.Validation); ok {
+				return ve.ValidateName("serviceArguments" + "." + "frontend_tls_effective")
+			} else if ce, ok := err.(*errors.CompositeError); ok {
+				return ce.ValidateName("serviceArguments" + "." + "frontend_tls_effective")
 			}
 			return err
 		}
@@ -5891,6 +5937,171 @@ func (m *LoadbalanceEntryServiceArgumentsFcEffectiveSource) UnmarshalBinary(b []
 	return nil
 }
 
+// LoadbalanceEntryServiceArgumentsFrontendTLSEffective What the data plane has installed for the clients of the rule's listener, beside what the rule asks for in mtls_frontend. Present on GET for mode=4 rules with security 1 or 2; ignored on input. Every member but status describes the installed policy, never the request. It is the policy new client connections are verified under, and does not say that any connection was verified. The listener of an address, port and protocol has one such policy, so rules that share a listener report the same one.
+//
+// swagger:model LoadbalanceEntryServiceArgumentsFrontendTLSEffective
+type LoadbalanceEntryServiceArgumentsFrontendTLSEffective struct {
+
+	// The CA bundle client certificates are verified against: its certificate ID when it is a /config/cert entry, "inline" when it came in client_ca_cert_data, otherwise its file path; "none" when no client certificate is verified. Always present.
+	ClientCa string `json:"client_ca,omitempty"`
+
+	// The client certificate mode in force. Always present.
+	// Enum: [disabled optional required]
+	ClientCertMode string `json:"client_cert_mode,omitempty"`
+
+	// The name pattern checked. Absent when require_client_cn is false.
+	ClientCnPattern string `json:"client_cn_pattern,omitempty"`
+
+	// How many times the listener's frontend context was replaced in place since the listener was created.
+	Generation int64 `json:"generation"`
+
+	// The client certificate's name is checked against client_cn_pattern. Always present, false included.
+	RequireClientCn bool `json:"require_client_cn"`
+
+	// applied: the listener verifies clients as the rule asks. pending: the rule has no listener in the data plane yet and nothing is installed. failed: the listener verifies clients otherwise than the rule asks, as the other members describe; this is the state of a rule whose listener could not load a CA bundle replaced under the same ID, and of a restored rule that disagrees with the rules on its listener. unsupported: this Gateway was built without client-certificate support, see the frontend_client_ca_cert_id capability; the listener verifies no client certificates.
+	// Enum: [applied pending failed unsupported]
+	Status string `json:"status,omitempty"`
+}
+
+// Validate validates this loadbalance entry service arguments frontend TLS effective
+func (m *LoadbalanceEntryServiceArgumentsFrontendTLSEffective) Validate(formats strfmt.Registry) error {
+	var res []error
+
+	if err := m.validateClientCertMode(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := m.validateStatus(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+var loadbalanceEntryServiceArgumentsFrontendTlsEffectiveTypeClientCertModePropEnum []interface{}
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["disabled","optional","required"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		loadbalanceEntryServiceArgumentsFrontendTlsEffectiveTypeClientCertModePropEnum = append(loadbalanceEntryServiceArgumentsFrontendTlsEffectiveTypeClientCertModePropEnum, v)
+	}
+}
+
+const (
+
+	// LoadbalanceEntryServiceArgumentsFrontendTLSEffectiveClientCertModeDisabled captures enum value "disabled"
+	LoadbalanceEntryServiceArgumentsFrontendTLSEffectiveClientCertModeDisabled string = "disabled"
+
+	// LoadbalanceEntryServiceArgumentsFrontendTLSEffectiveClientCertModeOptional captures enum value "optional"
+	LoadbalanceEntryServiceArgumentsFrontendTLSEffectiveClientCertModeOptional string = "optional"
+
+	// LoadbalanceEntryServiceArgumentsFrontendTLSEffectiveClientCertModeRequired captures enum value "required"
+	LoadbalanceEntryServiceArgumentsFrontendTLSEffectiveClientCertModeRequired string = "required"
+)
+
+// prop value enum
+func (m *LoadbalanceEntryServiceArgumentsFrontendTLSEffective) validateClientCertModeEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, loadbalanceEntryServiceArgumentsFrontendTlsEffectiveTypeClientCertModePropEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (m *LoadbalanceEntryServiceArgumentsFrontendTLSEffective) validateClientCertMode(formats strfmt.Registry) error {
+	if swag.IsZero(m.ClientCertMode) { // not required
+		return nil
+	}
+
+	// value enum
+	if err := m.validateClientCertModeEnum("serviceArguments"+"."+"frontend_tls_effective"+"."+"client_cert_mode", "body", m.ClientCertMode); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+var loadbalanceEntryServiceArgumentsFrontendTlsEffectiveTypeStatusPropEnum []interface{}
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["applied","pending","failed","unsupported"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		loadbalanceEntryServiceArgumentsFrontendTlsEffectiveTypeStatusPropEnum = append(loadbalanceEntryServiceArgumentsFrontendTlsEffectiveTypeStatusPropEnum, v)
+	}
+}
+
+const (
+
+	// LoadbalanceEntryServiceArgumentsFrontendTLSEffectiveStatusApplied captures enum value "applied"
+	LoadbalanceEntryServiceArgumentsFrontendTLSEffectiveStatusApplied string = "applied"
+
+	// LoadbalanceEntryServiceArgumentsFrontendTLSEffectiveStatusPending captures enum value "pending"
+	LoadbalanceEntryServiceArgumentsFrontendTLSEffectiveStatusPending string = "pending"
+
+	// LoadbalanceEntryServiceArgumentsFrontendTLSEffectiveStatusFailed captures enum value "failed"
+	LoadbalanceEntryServiceArgumentsFrontendTLSEffectiveStatusFailed string = "failed"
+
+	// LoadbalanceEntryServiceArgumentsFrontendTLSEffectiveStatusUnsupported captures enum value "unsupported"
+	LoadbalanceEntryServiceArgumentsFrontendTLSEffectiveStatusUnsupported string = "unsupported"
+)
+
+// prop value enum
+func (m *LoadbalanceEntryServiceArgumentsFrontendTLSEffective) validateStatusEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, loadbalanceEntryServiceArgumentsFrontendTlsEffectiveTypeStatusPropEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (m *LoadbalanceEntryServiceArgumentsFrontendTLSEffective) validateStatus(formats strfmt.Registry) error {
+	if swag.IsZero(m.Status) { // not required
+		return nil
+	}
+
+	// value enum
+	if err := m.validateStatusEnum("serviceArguments"+"."+"frontend_tls_effective"+"."+"status", "body", m.Status); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// ContextValidate validate this loadbalance entry service arguments frontend TLS effective based on the context it is used
+func (m *LoadbalanceEntryServiceArgumentsFrontendTLSEffective) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	var res []error
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (m *LoadbalanceEntryServiceArgumentsFrontendTLSEffective) MarshalBinary() ([]byte, error) {
+	if m == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(m)
+}
+
+// UnmarshalBinary interface implementation
+func (m *LoadbalanceEntryServiceArgumentsFrontendTLSEffective) UnmarshalBinary(b []byte) error {
+	var res LoadbalanceEntryServiceArgumentsFrontendTLSEffective
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*m = res
+	return nil
+}
+
 // LoadbalanceEntryServiceArgumentsHalfCloseEffective The half-close mode in force for new holds on this service, and where it came from. Present on GET for fullproxy services; ignored on input. mode is off or hold. source is blocked when new holds are blocked process-wide (/config/halfclose allow false), rule when the service declares its own half_close_mode, and default when it leaves it unset and runs on the process default. not_applied, with source default, says why the default does not reach this service: the same reasons hold is refused on it (not fullproxy, TLS clients, P/D). A change to the default applies to half-closes from then on.
 //
 // swagger:model LoadbalanceEntryServiceArgumentsHalfCloseEffective
@@ -6093,13 +6304,16 @@ func (m *LoadbalanceEntryServiceArgumentsMtlsBackend) UnmarshalBinary(b []byte) 
 	return nil
 }
 
-// LoadbalanceEntryServiceArgumentsMtlsFrontend Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.
+// LoadbalanceEntryServiceArgumentsMtlsFrontend Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_cert_id, one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.
 //
 // swagger:model LoadbalanceEntryServiceArgumentsMtlsFrontend
 type LoadbalanceEntryServiceArgumentsMtlsFrontend struct {
 
 	// Standard Base64-encoded PEM CA bundle. When client_ca_path is empty, the gateway validates the bundle and stores it in its writable configuration directory for frontend client-certificate verification.
 	ClientCaCertData string `json:"client_ca_cert_data,omitempty"`
+
+	// Certificate ID of the CA bundle client certificates are verified against. It must name a /config/cert entry with usage "ca". Not with client_ca_path or client_ca_cert_data: a rule that sends it with either is refused with 400. PUT /config/cert/{certId} replaces the bundle on every listener whose rules name the ID; connections already made keep the bundle they were verified with. A certificate a rule names cannot be deleted. A build that takes this field lists the frontend_client_ca_cert_id capability as ready.
+	ClientCaCertID string `json:"client_ca_cert_id,omitempty"`
 
 	// Gateway-local PEM CA bundle path, up to 255 bytes. This path takes precedence when both CA fields are supplied.
 	ClientCaPath string `json:"client_ca_path,omitempty"`

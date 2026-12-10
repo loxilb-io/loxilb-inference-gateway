@@ -280,3 +280,22 @@ func TestCapabilitiesLbAllowedSources(t *testing.T) {
 		t.Fatalf("rule engine unavailable: ready = %s reason_code = %q limit = %v", boolPtrText(lb.Ready), lb.ReasonCode, lb.Limit)
 	}
 }
+
+// Whether mtls_frontend.client_ca_cert_id is taken is the build's answer, the
+// one rule admission and the read of a rule give.
+func TestCapabilitiesFrontendClientCACertID(t *testing.T) {
+	_, body := renderCapabilities(t, "", false)
+	c := entryNamed(t, body, cmn.CapabilityFrontendClientCACertID)
+	if c.Ready == nil || *c.Ready != cmn.MTLSBuild {
+		t.Fatalf("ready = %s, want %v", boolPtrText(c.Ready), cmn.MTLSBuild)
+	}
+	if cmn.MTLSBuild {
+		if c.ReasonCode != "" {
+			t.Errorf("a ready entry carries reason_code %q", c.ReasonCode)
+		}
+		return
+	}
+	if c.ReasonCode != cmn.ReasonFrontendTLSNotBuilt {
+		t.Errorf("reason_code = %q, want %q", c.ReasonCode, cmn.ReasonFrontendTLSNotBuilt)
+	}
+}

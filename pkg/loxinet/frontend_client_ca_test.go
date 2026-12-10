@@ -122,6 +122,7 @@ func TestPrepareFrontendMTLS(t *testing.T) {
 	t.Cleanup(func() { opts.Opts.ConfigPath = oldPath })
 	opts.Opts.ConfigPath = t.TempDir()
 	valid := base64.StdEncoding.EncodeToString(makeFrontendTestCA(t, 1))
+	frontendTestCertDir(t)
 	for _, tc := range []struct {
 		name      string
 		mode      cmn.LBMode
@@ -136,6 +137,11 @@ func TestPrepareFrontendMTLS(t *testing.T) {
 		{"malformed CA", cmn.LBModeFullProxy, cmn.LBServHTTPS, &cmn.MTLSFrontendConfig{ClientCertMode: "required", ClientCACertData: "malformed"}, true},
 		{"HTTP", cmn.LBModeFullProxy, 0, &cmn.MTLSFrontendConfig{ClientCertMode: "required", ClientCACertData: valid}, true},
 		{"non proxy", 0, cmn.LBServHTTPS, &cmn.MTLSFrontendConfig{ClientCertMode: "required", ClientCACertData: valid}, true},
+		{"certificate ID", cmn.LBModeFullProxy, cmn.LBServHTTPS, &cmn.MTLSFrontendConfig{ClientCertMode: "required", ClientCACertID: "client-ca"}, !cmn.MTLSBuild},
+		{"certificate ID of a client certificate", cmn.LBModeFullProxy, cmn.LBServHTTPS, &cmn.MTLSFrontendConfig{ClientCertMode: "required", ClientCACertID: "client-cert"}, true},
+		{"unknown certificate ID", cmn.LBModeFullProxy, cmn.LBServHTTPS, &cmn.MTLSFrontendConfig{ClientCertMode: "required", ClientCACertID: "absent"}, true},
+		{"certificate ID and a file", cmn.LBModeFullProxy, cmn.LBServHTTPS, &cmn.MTLSFrontendConfig{ClientCertMode: "required", ClientCACertID: "client-ca", ClientCAPath: "/ca.pem"}, true},
+		{"certificate ID and a bundle", cmn.LBModeFullProxy, cmn.LBServHTTPS, &cmn.MTLSFrontendConfig{ClientCertMode: "required", ClientCACertID: "client-ca", ClientCACertData: valid}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rule := cmn.LbServiceArg{Mode: tc.mode, Security: tc.security, MTLSFrontend: tc.frontend}
@@ -146,5 +152,48 @@ func TestPrepareFrontendMTLS(t *testing.T) {
 				t.Fatalf("admission wrote into the config directory: %v", err)
 			}
 		})
+	}
+}
+
+// frontendTestCertDir points the certificate registry at a directory of the
+// test holding a CA bundle under "client-ca" and a client certificate under
+// "client-cert".
+func frontendTestCertDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	for id, files := range map[string][]string{
+		"client-ca":   {"ca.crt"},
+		"client-cert": {"client.crt", "client.key"},
+	} {
+		if err := os.MkdirAll(filepath.Join(dir, id), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			if err := os.WriteFile(filepath.Join(dir, id, f), makeFrontendTestCA(t, 1), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	prev := cmn.CertManagedDir
+	cmn.CertManagedDir = dir
+	t.Cleanup(func() { cmn.CertManagedDir = prev })
+	return dir
+}
+
+// A CA named by certificate ID is the registry's file under the ID, handed to
+// the data path as it is: nothing is installed for it.
+func TestFrontendClientCACertIDPath(t *testing.T) {
+	dir := frontendTestCertDir(t)
+	root := t.TempDir()
+	f := &cmn.MTLSFrontendConfig{ClientCertMode: "required", ClientCACertID: "client-ca"}
+	path, bundle, err := resolveFrontendClientCA(root, f)
+	if err != nil || bundle != nil || path != filepath.Join(dir, "client-ca", "ca.crt") {
+		t.Fatalf("resolve: path %q, bundle %v, err %v", path, bundle != nil, err)
+	}
+	if got, err := frontendClientCAPath(root, f); err != nil || got != path {
+		t.Fatalf("install: path %q, err %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, cmn.FrontendClientCADir)); !os.IsNotExist(err) {
+		t.Fatalf("a certificate ID installed a bundle: %v", err)
 	}
 }

@@ -32,7 +32,7 @@ func TestBgpOnlyRuleHooksReturnTheSentinel(t *testing.T) {
 	if _, err := na.NetLbRuleGet(); !errors.Is(err, cmn.ErrBgpOnlyMode) {
 		t.Errorf("NetLbRuleGet returned %v, want cmn.ErrBgpOnlyMode", err)
 	}
-	if _, _, err := na.NetLbBackendCertRefresh("any"); !errors.Is(err, cmn.ErrBgpOnlyMode) {
-		t.Errorf("NetLbBackendCertRefresh returned %v, want cmn.ErrBgpOnlyMode", err)
+	if _, _, err := na.NetLbCertRefresh("any"); !errors.Is(err, cmn.ErrBgpOnlyMode) {
+		t.Errorf("NetLbCertRefresh returned %v, want cmn.ErrBgpOnlyMode", err)
 	}
 }

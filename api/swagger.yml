@@ -9730,14 +9730,14 @@ definitions:
     properties:
       name:
         type: string
-        description: 'Stable capability identifier. Deliberately not an enum: a build that gains a capability must not become unparseable to an older client. Known values - "kv_exact_vllm": admission of vLLM KV-exact (Tier 1.5) rules, kvExactMode 1 or 3 with kvEngineType vllm; "lb_allowed_sources": admission of allowedSources on the next load-balancer rule created; "backend_tls_verify": admission of mtls_backend.verify_server_cert, backend_ca_cert_id, backend_client_cert_id and backend_tls_server_name on a load-balancer rule.'
+        description: 'Stable capability identifier. Deliberately not an enum: a build that gains a capability must not become unparseable to an older client. Known values - "kv_exact_vllm": admission of vLLM KV-exact (Tier 1.5) rules, kvExactMode 1 or 3 with kvEngineType vllm; "lb_allowed_sources": admission of allowedSources on the next load-balancer rule created; "backend_tls_verify": admission of mtls_backend.verify_server_cert, backend_ca_cert_id, backend_client_cert_id and backend_tls_server_name on a load-balancer rule; "frontend_client_ca_cert_id": admission of mtls_frontend.client_ca_cert_id on a load-balancer rule.'
         example: kv_exact_vllm
       ready:
         type: boolean
         description: True when this Gateway can currently admit use of the capability. False means every attempt is refused with 412 until the deployment is changed - no request body can satisfy it. For kv_exact_vllm the verdict is complete for a model only when the request carried model_name; without it the tokenizer precondition is not evaluated.
       reason_code:
         type: string
-        description: 'Stable machine-readable code for why the capability is not ready, for clients that must branch without matching prose. Absent when ready. Known values - "KV_EXACT_SEED_UNSET": the Gateway was launched without a non-empty LLB_KV_NONE_HASH_SEED; "KV_EXACT_SEED_TOO_LONG": the seed exceeds the 23-byte representable bound; "KV_EXACT_TOKENIZER_UNLOADABLE": no tokenizer can be loaded for the model_name asked about (nothing staged under /etc/loxilb/tokenizers/<model-slug>/ and no published model profile carries one); "LB_SOURCE_CHECK_SLOTS_EXHAUSTED": every load-balancer rule slot able to carry source checks is held by an existing rule; "LB_RULES_UNAVAILABLE": this Gateway is not serving load-balancer rules (bgp-only mode); "BACKEND_TLS_NOT_BUILT": this Gateway was built without client-certificate support.'
+        description: 'Stable machine-readable code for why the capability is not ready, for clients that must branch without matching prose. Absent when ready. Known values - "KV_EXACT_SEED_UNSET": the Gateway was launched without a non-empty LLB_KV_NONE_HASH_SEED; "KV_EXACT_SEED_TOO_LONG": the seed exceeds the 23-byte representable bound; "KV_EXACT_TOKENIZER_UNLOADABLE": no tokenizer can be loaded for the model_name asked about (nothing staged under /etc/loxilb/tokenizers/<model-slug>/ and no published model profile carries one); "LB_SOURCE_CHECK_SLOTS_EXHAUSTED": every load-balancer rule slot able to carry source checks is held by an existing rule; "LB_RULES_UNAVAILABLE": this Gateway is not serving load-balancer rules (bgp-only mode); "BACKEND_TLS_NOT_BUILT", "FRONTEND_TLS_NOT_BUILT": this Gateway was built without client-certificate support.'
         example: KV_EXACT_SEED_UNSET
       reason:
         type: string
@@ -12471,8 +12471,9 @@ definitions:
               certificate. TLS-context updates have the serviceArguments lifecycle
               limitation. A listener verifies client certificates once for all of its
               rules, so the rules on one address, port and protocol send the same
-              mtls_frontend: the same client_cert_mode, the same CA (one client_ca_path, or
-              client_ca_cert_data that decodes to one bundle), require_client_cn,
+              mtls_frontend: the same client_cert_mode, the same CA (one client_ca_cert_id,
+              one client_ca_path, or client_ca_cert_data that decodes to one bundle),
+              require_client_cn,
               client_cn_pattern when require_client_cn is true, and client_crl_path. An
               absent mtls_frontend, or client_cert_mode disabled, asks for no verification.
               A rule that sends another is refused with 400 naming the rule already there;
@@ -12490,6 +12491,17 @@ definitions:
               client_ca_cert_data:
                 type: string
                 description: Standard Base64-encoded PEM CA bundle. When client_ca_path is empty, the gateway validates the bundle and stores it in its writable configuration directory for frontend client-certificate verification.
+              client_ca_cert_id:
+                type: string
+                description: >-
+                  Certificate ID of the CA bundle client certificates are verified
+                  against. It must name a /config/cert entry with usage "ca". Not with
+                  client_ca_path or client_ca_cert_data: a rule that sends it with either
+                  is refused with 400. PUT /config/cert/{certId} replaces the bundle on
+                  every listener whose rules name the ID; connections already made keep
+                  the bundle they were verified with. A certificate a rule names cannot
+                  be deleted. A build that takes this field lists the
+                  frontend_client_ca_cert_id capability as ready.
               require_client_cn:
                 type: boolean
                 default: false
@@ -12670,6 +12682,54 @@ definitions:
                 type: integer
                 x-omitempty: false
                 description: How many times the listener's backend context was replaced in place since the listener was created.
+          frontend_tls_effective:
+            type: object
+            readOnly: true
+            description: >-
+              What the data plane has installed for the clients of the rule's
+              listener, beside what the rule asks for in mtls_frontend. Present on
+              GET for mode=4 rules with security 1 or 2; ignored on input. Every
+              member but status describes the installed policy, never the request.
+              It is the policy new client connections are verified under, and does
+              not say that any connection was verified. The listener of an address,
+              port and protocol has one such policy, so rules that share a listener
+              report the same one.
+            properties:
+              status:
+                type: string
+                enum: [applied, pending, failed, unsupported]
+                description: >-
+                  applied: the listener verifies clients as the rule asks. pending:
+                  the rule has no listener in the data plane yet and nothing is
+                  installed. failed: the listener verifies clients otherwise than the
+                  rule asks, as the other members describe; this is the state of a
+                  rule whose listener could not load a CA bundle replaced under the
+                  same ID, and of a restored rule that disagrees with the rules on its
+                  listener. unsupported: this Gateway was built without
+                  client-certificate support, see the frontend_client_ca_cert_id
+                  capability; the listener verifies no client certificates.
+              client_cert_mode:
+                type: string
+                enum: [disabled, optional, required]
+                description: The client certificate mode in force. Always present.
+              client_ca:
+                type: string
+                description: >-
+                  The CA bundle client certificates are verified against: its
+                  certificate ID when it is a /config/cert entry, "inline" when it came
+                  in client_ca_cert_data, otherwise its file path; "none" when no
+                  client certificate is verified. Always present.
+              require_client_cn:
+                type: boolean
+                x-omitempty: false
+                description: The client certificate's name is checked against client_cn_pattern. Always present, false included.
+              client_cn_pattern:
+                type: string
+                description: The name pattern checked. Absent when require_client_cn is false.
+              generation:
+                type: integer
+                x-omitempty: false
+                description: How many times the listener's frontend context was replaced in place since the listener was created.
 
       endpoints:
         type: array

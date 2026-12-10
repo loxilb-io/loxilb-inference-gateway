@@ -117,3 +117,50 @@ func TestSerializeLBRuleReadsBackFrontendMTLSAsSent(t *testing.T) {
 		t.Errorf("require_client_cn reads back %v (present %v), want false", value, present)
 	}
 }
+
+// A client CA named by certificate ID reads back by its ID, and what the
+// listener runs reads back beside the request, its CA by name: never the file
+// the registry keeps under the ID.
+func TestSerializeLBRuleReadsBackFrontendCACertID(t *testing.T) {
+	lb := cmn.LbRuleMod{Serv: cmn.LbServiceArg{
+		MTLSFrontend: &cmn.MTLSFrontendConfig{ClientCertMode: "required", ClientCACertID: "client-ca"},
+		FrontendTLSEffective: &cmn.FrontendTLSEffectiveArg{Status: cmn.BackendTLSApplied,
+			ClientCertMode: cmn.FrontendTLSModeRequired, ClientCA: "client-ca", Generation: 2},
+	}}
+	wire, err := json.Marshal(serializeLBRule(lb).ServiceArguments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		MTLSFrontend map[string]interface{} `json:"mtls_frontend"`
+		Effective    map[string]interface{} `json:"frontend_tls_effective"`
+	}
+	if err := json.Unmarshal(wire, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.MTLSFrontend["client_ca_cert_id"] != "client-ca" {
+		t.Errorf("client_ca_cert_id reads back %v", got.MTLSFrontend["client_ca_cert_id"])
+	}
+	for _, key := range []string{"client_ca_path", "client_ca_cert_data"} {
+		if value, present := got.MTLSFrontend[key]; present {
+			t.Errorf("%s reads back %v, not sent", key, value)
+		}
+	}
+	want := map[string]interface{}{"status": "applied", "client_cert_mode": "required", "client_ca": "client-ca",
+		"require_client_cn": false, "generation": float64(2)}
+	if !reflect.DeepEqual(got.Effective, want) {
+		t.Errorf("frontend_tls_effective reads back %v, want %v", got.Effective, want)
+	}
+	if strings.Contains(string(wire), cmn.CertManagedDir) {
+		t.Errorf("a read names the registry's files: %s", wire)
+	}
+
+	// A rule whose listener does not terminate TLS has nothing to report.
+	wire, err = json.Marshal(serializeLBRule(cmn.LbRuleMod{}).ServiceArguments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(wire), "frontend_tls_effective") {
+		t.Errorf("a rule without TLS reports %s", wire)
+	}
+}

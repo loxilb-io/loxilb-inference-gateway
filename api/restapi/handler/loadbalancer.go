@@ -264,6 +264,7 @@ func ConfigPostLoadbalancer(params operations.PostConfigLoadbalancerParams, prin
 		lbRules.Serv.MTLSFrontend = &cmn.MTLSFrontendConfig{
 			ClientCAPath:     params.Attr.ServiceArguments.MtlsFrontend.ClientCaPath,
 			ClientCACertData: params.Attr.ServiceArguments.MtlsFrontend.ClientCaCertData,
+			ClientCACertID:   params.Attr.ServiceArguments.MtlsFrontend.ClientCaCertID,
 			ClientCNPattern:  params.Attr.ServiceArguments.MtlsFrontend.ClientCnPattern,
 		}
 		// Convert pointer fields to values
@@ -919,6 +920,7 @@ func serializeLBRule(lb cmn.LbRuleMod) *models.LoadbalanceEntry {
 			ClientCertMode:   &clientCertMode,
 			ClientCaPath:     lb.Serv.MTLSFrontend.ClientCAPath,
 			ClientCaCertData: lb.Serv.MTLSFrontend.ClientCACertData,
+			ClientCaCertID:   lb.Serv.MTLSFrontend.ClientCACertID,
 			RequireClientCn:  &requireClientCN,
 			ClientCnPattern:  lb.Serv.MTLSFrontend.ClientCNPattern,
 			ClientCrlPath:    lb.Serv.MTLSFrontend.ClientCRLPath,
@@ -948,6 +950,17 @@ func serializeLBRule(lb cmn.LbRuleMod) *models.LoadbalanceEntry {
 			ClientCertID: eff.ClientCertID,
 			ServerName:   eff.ServerName,
 			Generation:   int64(eff.Generation),
+		}
+	}
+
+	if eff := lb.Serv.FrontendTLSEffective; eff != nil {
+		tmpSvc.FrontendTLSEffective = &models.LoadbalanceEntryServiceArgumentsFrontendTLSEffective{
+			Status:          eff.Status,
+			ClientCertMode:  eff.ClientCertMode,
+			ClientCa:        eff.ClientCA,
+			RequireClientCn: eff.RequireClientCN,
+			ClientCnPattern: eff.ClientCNPattern,
+			Generation:      int64(eff.Generation),
 		}
 	}
 
