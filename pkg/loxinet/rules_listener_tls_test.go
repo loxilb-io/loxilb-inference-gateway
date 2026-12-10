@@ -202,6 +202,9 @@ func TestFrontendMTLSOfAsTheListenerApplies(t *testing.T) {
 		{"the file is used before the bundle",
 			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem", ClientCACertData: inline}),
 			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem"})},
+		{"one certificate ID",
+			required(cmn.MTLSFrontendConfig{ClientCACertID: "client-ca", ClientCNPattern: "*.a.example"}),
+			required(cmn.MTLSFrontendConfig{ClientCACertID: "client-ca"})},
 	}
 	for _, c := range same {
 		if diff := listenerTLSDiff(listenerTestAsked(c.a), listenerTestAsked(c.b)); len(diff) != 0 {
@@ -230,6 +233,20 @@ func TestFrontendMTLSOfAsTheListenerApplies(t *testing.T) {
 			"mtls_frontend client CA"},
 		{"a file and a bundle",
 			required(cmn.MTLSFrontendConfig{ClientCAPath: "/ca.pem"}),
+			required(cmn.MTLSFrontendConfig{ClientCACertData: inline}),
+			"mtls_frontend client CA"},
+		{"two certificate IDs",
+			required(cmn.MTLSFrontendConfig{ClientCACertID: "client-ca"}),
+			required(cmn.MTLSFrontendConfig{ClientCACertID: "other-ca"}),
+			"mtls_frontend client CA"},
+		// Only a rule that names the ID follows a replacement of the
+		// certificate, so the ID and the file under it are two sources.
+		{"a certificate ID and the file under it",
+			required(cmn.MTLSFrontendConfig{ClientCACertID: "client-ca"}),
+			required(cmn.MTLSFrontendConfig{ClientCAPath: frontendClientCACertIDPath("client-ca")}),
+			"mtls_frontend client CA"},
+		{"a certificate ID and a bundle",
+			required(cmn.MTLSFrontendConfig{ClientCACertID: "client-ca"}),
 			required(cmn.MTLSFrontendConfig{ClientCACertData: inline}),
 			"mtls_frontend client CA"},
 		{"require_client_cn",
@@ -263,7 +280,7 @@ func TestFrontendMTLSCoversEveryMember(t *testing.T) {
 	for i := 0; i < typ.NumField(); i++ {
 		got = append(got, typ.Field(i).Name)
 	}
-	want := []string{"ClientCertMode", "ClientCAPath", "ClientCACertData", "RequireClientCN", "ClientCNPattern", "ClientCRLPath"}
+	want := []string{"ClientCertMode", "ClientCAPath", "ClientCACertData", "ClientCACertID", "RequireClientCN", "ClientCNPattern", "ClientCRLPath"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("mtls_frontend members are %v, frontendMTLS was written for %v", got, want)
 	}

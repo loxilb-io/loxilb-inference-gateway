@@ -1517,7 +1517,7 @@ func init() {
           "x-nullable": true
         },
         "name": {
-          "description": "Stable capability identifier. Deliberately not an enum: a build that gains a capability must not become unparseable to an older client. Known values - \"kv_exact_vllm\": admission of vLLM KV-exact (Tier 1.5) rules, kvExactMode 1 or 3 with kvEngineType vllm; \"lb_allowed_sources\": admission of allowedSources on the next load-balancer rule created; \"backend_tls_verify\": admission of mtls_backend.verify_server_cert, backend_ca_cert_id, backend_client_cert_id and backend_tls_server_name on a load-balancer rule.",
+          "description": "Stable capability identifier. Deliberately not an enum: a build that gains a capability must not become unparseable to an older client. Known values - \"kv_exact_vllm\": admission of vLLM KV-exact (Tier 1.5) rules, kvExactMode 1 or 3 with kvEngineType vllm; \"lb_allowed_sources\": admission of allowedSources on the next load-balancer rule created; \"backend_tls_verify\": admission of mtls_backend.verify_server_cert, backend_ca_cert_id, backend_client_cert_id and backend_tls_server_name on a load-balancer rule; \"frontend_client_ca_cert_id\": admission of mtls_frontend.client_ca_cert_id on a load-balancer rule.",
           "example": "kv_exact_vllm",
           "type": "string"
         },
@@ -1530,7 +1530,7 @@ func init() {
           "type": "string"
         },
         "reason_code": {
-          "description": "Stable machine-readable code for why the capability is not ready, for clients that must branch without matching prose. Absent when ready. Known values - \"KV_EXACT_SEED_UNSET\": the Gateway was launched without a non-empty LLB_KV_NONE_HASH_SEED; \"KV_EXACT_SEED_TOO_LONG\": the seed exceeds the 23-byte representable bound; \"KV_EXACT_TOKENIZER_UNLOADABLE\": no tokenizer can be loaded for the model_name asked about (nothing staged under /etc/loxilb/tokenizers/\u003cmodel-slug\u003e/ and no published model profile carries one); \"LB_SOURCE_CHECK_SLOTS_EXHAUSTED\": every load-balancer rule slot able to carry source checks is held by an existing rule; \"LB_RULES_UNAVAILABLE\": this Gateway is not serving load-balancer rules (bgp-only mode); \"BACKEND_TLS_NOT_BUILT\": this Gateway was built without client-certificate support.",
+          "description": "Stable machine-readable code for why the capability is not ready, for clients that must branch without matching prose. Absent when ready. Known values - \"KV_EXACT_SEED_UNSET\": the Gateway was launched without a non-empty LLB_KV_NONE_HASH_SEED; \"KV_EXACT_SEED_TOO_LONG\": the seed exceeds the 23-byte representable bound; \"KV_EXACT_TOKENIZER_UNLOADABLE\": no tokenizer can be loaded for the model_name asked about (nothing staged under /etc/loxilb/tokenizers/\u003cmodel-slug\u003e/ and no published model profile carries one); \"LB_SOURCE_CHECK_SLOTS_EXHAUSTED\": every load-balancer rule slot able to carry source checks is held by an existing rule; \"LB_RULES_UNAVAILABLE\": this Gateway is not serving load-balancer rules (bgp-only mode); \"BACKEND_TLS_NOT_BUILT\", \"FRONTEND_TLS_NOT_BUILT\": this Gateway was built without client-certificate support.",
           "example": "KV_EXACT_SEED_UNSET",
           "type": "string"
         }
@@ -5873,6 +5873,50 @@ func init() {
               "type": "integer",
               "x-nullable": false
             },
+            "frontend_tls_effective": {
+              "description": "What the data plane has installed for the clients of the rule's listener, beside what the rule asks for in mtls_frontend. Present on GET for mode=4 rules with security 1 or 2; ignored on input. Every member but status describes the installed policy, never the request. It is the policy new client connections are verified under, and does not say that any connection was verified. The listener of an address, port and protocol has one such policy, so rules that share a listener report the same one.",
+              "properties": {
+                "client_ca": {
+                  "description": "The CA bundle client certificates are verified against: its certificate ID when it is a /config/cert entry, \"inline\" when it came in client_ca_cert_data, otherwise its file path; \"none\" when no client certificate is verified. Always present.",
+                  "type": "string"
+                },
+                "client_cert_mode": {
+                  "description": "The client certificate mode in force. Always present.",
+                  "enum": [
+                    "disabled",
+                    "optional",
+                    "required"
+                  ],
+                  "type": "string"
+                },
+                "client_cn_pattern": {
+                  "description": "The name pattern checked. Absent when require_client_cn is false.",
+                  "type": "string"
+                },
+                "generation": {
+                  "description": "How many times the listener's frontend context was replaced in place since the listener was created.",
+                  "type": "integer",
+                  "x-omitempty": false
+                },
+                "require_client_cn": {
+                  "description": "The client certificate's name is checked against client_cn_pattern. Always present, false included.",
+                  "type": "boolean",
+                  "x-omitempty": false
+                },
+                "status": {
+                  "description": "applied: the listener verifies clients as the rule asks. pending: the rule has no listener in the data plane yet and nothing is installed. failed: the listener verifies clients otherwise than the rule asks, as the other members describe; this is the state of a rule whose listener could not load a CA bundle replaced under the same ID, and of a restored rule that disagrees with the rules on its listener. unsupported: this Gateway was built without client-certificate support, see the frontend_client_ca_cert_id capability; the listener verifies no client certificates.",
+                  "enum": [
+                    "applied",
+                    "pending",
+                    "failed",
+                    "unsupported"
+                  ],
+                  "type": "string"
+                }
+              },
+              "readOnly": true,
+              "type": "object"
+            },
             "half_close_effective": {
               "description": "The half-close mode in force for new holds on this service, and where it came from. Present on GET for fullproxy services; ignored on input. mode is off or hold. source is blocked when new holds are blocked process-wide (/config/halfclose allow false), rule when the service declares its own half_close_mode, and default when it leaves it unset and runs on the process default. not_applied, with source default, says why the default does not reach this service: the same reasons hold is refused on it (not fullproxy, TLS clients, P/D). A change to the default applies to half-closes from then on.",
               "properties": {
@@ -6099,10 +6143,14 @@ func init() {
               "type": "object"
             },
             "mtls_frontend": {
-              "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.",
+              "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_cert_id, one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.",
               "properties": {
                 "client_ca_cert_data": {
                   "description": "Standard Base64-encoded PEM CA bundle. When client_ca_path is empty, the gateway validates the bundle and stores it in its writable configuration directory for frontend client-certificate verification.",
+                  "type": "string"
+                },
+                "client_ca_cert_id": {
+                  "description": "Certificate ID of the CA bundle client certificates are verified against. It must name a /config/cert entry with usage \"ca\". Not with client_ca_path or client_ca_cert_data: a rule that sends it with either is refused with 400. PUT /config/cert/{certId} replaces the bundle on every listener whose rules name the ID; connections already made keep the bundle they were verified with. A certificate a rule names cannot be deleted. A build that takes this field lists the frontend_client_ca_cert_id capability as ready.",
                   "type": "string"
                 },
                 "client_ca_path": {
@@ -38348,7 +38396,7 @@ func init() {
           "example": 29
         },
         "name": {
-          "description": "Stable capability identifier. Deliberately not an enum: a build that gains a capability must not become unparseable to an older client. Known values - \"kv_exact_vllm\": admission of vLLM KV-exact (Tier 1.5) rules, kvExactMode 1 or 3 with kvEngineType vllm; \"lb_allowed_sources\": admission of allowedSources on the next load-balancer rule created; \"backend_tls_verify\": admission of mtls_backend.verify_server_cert, backend_ca_cert_id, backend_client_cert_id and backend_tls_server_name on a load-balancer rule.",
+          "description": "Stable capability identifier. Deliberately not an enum: a build that gains a capability must not become unparseable to an older client. Known values - \"kv_exact_vllm\": admission of vLLM KV-exact (Tier 1.5) rules, kvExactMode 1 or 3 with kvEngineType vllm; \"lb_allowed_sources\": admission of allowedSources on the next load-balancer rule created; \"backend_tls_verify\": admission of mtls_backend.verify_server_cert, backend_ca_cert_id, backend_client_cert_id and backend_tls_server_name on a load-balancer rule; \"frontend_client_ca_cert_id\": admission of mtls_frontend.client_ca_cert_id on a load-balancer rule.",
           "type": "string",
           "example": "kv_exact_vllm"
         },
@@ -38361,7 +38409,7 @@ func init() {
           "type": "string"
         },
         "reason_code": {
-          "description": "Stable machine-readable code for why the capability is not ready, for clients that must branch without matching prose. Absent when ready. Known values - \"KV_EXACT_SEED_UNSET\": the Gateway was launched without a non-empty LLB_KV_NONE_HASH_SEED; \"KV_EXACT_SEED_TOO_LONG\": the seed exceeds the 23-byte representable bound; \"KV_EXACT_TOKENIZER_UNLOADABLE\": no tokenizer can be loaded for the model_name asked about (nothing staged under /etc/loxilb/tokenizers/\u003cmodel-slug\u003e/ and no published model profile carries one); \"LB_SOURCE_CHECK_SLOTS_EXHAUSTED\": every load-balancer rule slot able to carry source checks is held by an existing rule; \"LB_RULES_UNAVAILABLE\": this Gateway is not serving load-balancer rules (bgp-only mode); \"BACKEND_TLS_NOT_BUILT\": this Gateway was built without client-certificate support.",
+          "description": "Stable machine-readable code for why the capability is not ready, for clients that must branch without matching prose. Absent when ready. Known values - \"KV_EXACT_SEED_UNSET\": the Gateway was launched without a non-empty LLB_KV_NONE_HASH_SEED; \"KV_EXACT_SEED_TOO_LONG\": the seed exceeds the 23-byte representable bound; \"KV_EXACT_TOKENIZER_UNLOADABLE\": no tokenizer can be loaded for the model_name asked about (nothing staged under /etc/loxilb/tokenizers/\u003cmodel-slug\u003e/ and no published model profile carries one); \"LB_SOURCE_CHECK_SLOTS_EXHAUSTED\": every load-balancer rule slot able to carry source checks is held by an existing rule; \"LB_RULES_UNAVAILABLE\": this Gateway is not serving load-balancer rules (bgp-only mode); \"BACKEND_TLS_NOT_BUILT\", \"FRONTEND_TLS_NOT_BUILT\": this Gateway was built without client-certificate support.",
           "type": "string",
           "example": "KV_EXACT_SEED_UNSET"
         }
@@ -42689,6 +42737,50 @@ func init() {
               "minimum": 0,
               "x-nullable": false
             },
+            "frontend_tls_effective": {
+              "description": "What the data plane has installed for the clients of the rule's listener, beside what the rule asks for in mtls_frontend. Present on GET for mode=4 rules with security 1 or 2; ignored on input. Every member but status describes the installed policy, never the request. It is the policy new client connections are verified under, and does not say that any connection was verified. The listener of an address, port and protocol has one such policy, so rules that share a listener report the same one.",
+              "type": "object",
+              "properties": {
+                "client_ca": {
+                  "description": "The CA bundle client certificates are verified against: its certificate ID when it is a /config/cert entry, \"inline\" when it came in client_ca_cert_data, otherwise its file path; \"none\" when no client certificate is verified. Always present.",
+                  "type": "string"
+                },
+                "client_cert_mode": {
+                  "description": "The client certificate mode in force. Always present.",
+                  "type": "string",
+                  "enum": [
+                    "disabled",
+                    "optional",
+                    "required"
+                  ]
+                },
+                "client_cn_pattern": {
+                  "description": "The name pattern checked. Absent when require_client_cn is false.",
+                  "type": "string"
+                },
+                "generation": {
+                  "description": "How many times the listener's frontend context was replaced in place since the listener was created.",
+                  "type": "integer",
+                  "x-omitempty": false
+                },
+                "require_client_cn": {
+                  "description": "The client certificate's name is checked against client_cn_pattern. Always present, false included.",
+                  "type": "boolean",
+                  "x-omitempty": false
+                },
+                "status": {
+                  "description": "applied: the listener verifies clients as the rule asks. pending: the rule has no listener in the data plane yet and nothing is installed. failed: the listener verifies clients otherwise than the rule asks, as the other members describe; this is the state of a rule whose listener could not load a CA bundle replaced under the same ID, and of a restored rule that disagrees with the rules on its listener. unsupported: this Gateway was built without client-certificate support, see the frontend_client_ca_cert_id capability; the listener verifies no client certificates.",
+                  "type": "string",
+                  "enum": [
+                    "applied",
+                    "pending",
+                    "failed",
+                    "unsupported"
+                  ]
+                }
+              },
+              "readOnly": true
+            },
             "half_close_effective": {
               "description": "The half-close mode in force for new holds on this service, and where it came from. Present on GET for fullproxy services; ignored on input. mode is off or hold. source is blocked when new holds are blocked process-wide (/config/halfclose allow false), rule when the service declares its own half_close_mode, and default when it leaves it unset and runs on the process default. not_applied, with source default, says why the default does not reach this service: the same reasons hold is refused on it (not fullproxy, TLS clients, P/D). A change to the default applies to half-closes from then on.",
               "type": "object",
@@ -42915,11 +43007,15 @@ func init() {
               }
             },
             "mtls_frontend": {
-              "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.",
+              "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_cert_id, one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.",
               "type": "object",
               "properties": {
                 "client_ca_cert_data": {
                   "description": "Standard Base64-encoded PEM CA bundle. When client_ca_path is empty, the gateway validates the bundle and stores it in its writable configuration directory for frontend client-certificate verification.",
+                  "type": "string"
+                },
+                "client_ca_cert_id": {
+                  "description": "Certificate ID of the CA bundle client certificates are verified against. It must name a /config/cert entry with usage \"ca\". Not with client_ca_path or client_ca_cert_data: a rule that sends it with either is refused with 400. PUT /config/cert/{certId} replaces the bundle on every listener whose rules name the ID; connections already made keep the bundle they were verified with. A certificate a rule names cannot be deleted. A build that takes this field lists the frontend_client_ca_cert_id capability as ready.",
                   "type": "string"
                 },
                 "client_ca_path": {
@@ -44271,6 +44367,50 @@ func init() {
           "minimum": 0,
           "x-nullable": false
         },
+        "frontend_tls_effective": {
+          "description": "What the data plane has installed for the clients of the rule's listener, beside what the rule asks for in mtls_frontend. Present on GET for mode=4 rules with security 1 or 2; ignored on input. Every member but status describes the installed policy, never the request. It is the policy new client connections are verified under, and does not say that any connection was verified. The listener of an address, port and protocol has one such policy, so rules that share a listener report the same one.",
+          "type": "object",
+          "properties": {
+            "client_ca": {
+              "description": "The CA bundle client certificates are verified against: its certificate ID when it is a /config/cert entry, \"inline\" when it came in client_ca_cert_data, otherwise its file path; \"none\" when no client certificate is verified. Always present.",
+              "type": "string"
+            },
+            "client_cert_mode": {
+              "description": "The client certificate mode in force. Always present.",
+              "type": "string",
+              "enum": [
+                "disabled",
+                "optional",
+                "required"
+              ]
+            },
+            "client_cn_pattern": {
+              "description": "The name pattern checked. Absent when require_client_cn is false.",
+              "type": "string"
+            },
+            "generation": {
+              "description": "How many times the listener's frontend context was replaced in place since the listener was created.",
+              "type": "integer",
+              "x-omitempty": false
+            },
+            "require_client_cn": {
+              "description": "The client certificate's name is checked against client_cn_pattern. Always present, false included.",
+              "type": "boolean",
+              "x-omitempty": false
+            },
+            "status": {
+              "description": "applied: the listener verifies clients as the rule asks. pending: the rule has no listener in the data plane yet and nothing is installed. failed: the listener verifies clients otherwise than the rule asks, as the other members describe; this is the state of a rule whose listener could not load a CA bundle replaced under the same ID, and of a restored rule that disagrees with the rules on its listener. unsupported: this Gateway was built without client-certificate support, see the frontend_client_ca_cert_id capability; the listener verifies no client certificates.",
+              "type": "string",
+              "enum": [
+                "applied",
+                "pending",
+                "failed",
+                "unsupported"
+              ]
+            }
+          },
+          "readOnly": true
+        },
         "half_close_effective": {
           "description": "The half-close mode in force for new holds on this service, and where it came from. Present on GET for fullproxy services; ignored on input. mode is off or hold. source is blocked when new holds are blocked process-wide (/config/halfclose allow false), rule when the service declares its own half_close_mode, and default when it leaves it unset and runs on the process default. not_applied, with source default, says why the default does not reach this service: the same reasons hold is refused on it (not fullproxy, TLS clients, P/D). A change to the default applies to half-closes from then on.",
           "type": "object",
@@ -44497,11 +44637,15 @@ func init() {
           }
         },
         "mtls_frontend": {
-          "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.",
+          "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_cert_id, one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.",
           "type": "object",
           "properties": {
             "client_ca_cert_data": {
               "description": "Standard Base64-encoded PEM CA bundle. When client_ca_path is empty, the gateway validates the bundle and stores it in its writable configuration directory for frontend client-certificate verification.",
+              "type": "string"
+            },
+            "client_ca_cert_id": {
+              "description": "Certificate ID of the CA bundle client certificates are verified against. It must name a /config/cert entry with usage \"ca\". Not with client_ca_path or client_ca_cert_data: a rule that sends it with either is refused with 400. PUT /config/cert/{certId} replaces the bundle on every listener whose rules name the ID; connections already made keep the bundle they were verified with. A certificate a rule names cannot be deleted. A build that takes this field lists the frontend_client_ca_cert_id capability as ready.",
               "type": "string"
             },
             "client_ca_path": {
@@ -45597,6 +45741,50 @@ func init() {
         }
       }
     },
+    "LoadbalanceEntryServiceArgumentsFrontendTLSEffective": {
+      "description": "What the data plane has installed for the clients of the rule's listener, beside what the rule asks for in mtls_frontend. Present on GET for mode=4 rules with security 1 or 2; ignored on input. Every member but status describes the installed policy, never the request. It is the policy new client connections are verified under, and does not say that any connection was verified. The listener of an address, port and protocol has one such policy, so rules that share a listener report the same one.",
+      "type": "object",
+      "properties": {
+        "client_ca": {
+          "description": "The CA bundle client certificates are verified against: its certificate ID when it is a /config/cert entry, \"inline\" when it came in client_ca_cert_data, otherwise its file path; \"none\" when no client certificate is verified. Always present.",
+          "type": "string"
+        },
+        "client_cert_mode": {
+          "description": "The client certificate mode in force. Always present.",
+          "type": "string",
+          "enum": [
+            "disabled",
+            "optional",
+            "required"
+          ]
+        },
+        "client_cn_pattern": {
+          "description": "The name pattern checked. Absent when require_client_cn is false.",
+          "type": "string"
+        },
+        "generation": {
+          "description": "How many times the listener's frontend context was replaced in place since the listener was created.",
+          "type": "integer",
+          "x-omitempty": false
+        },
+        "require_client_cn": {
+          "description": "The client certificate's name is checked against client_cn_pattern. Always present, false included.",
+          "type": "boolean",
+          "x-omitempty": false
+        },
+        "status": {
+          "description": "applied: the listener verifies clients as the rule asks. pending: the rule has no listener in the data plane yet and nothing is installed. failed: the listener verifies clients otherwise than the rule asks, as the other members describe; this is the state of a rule whose listener could not load a CA bundle replaced under the same ID, and of a restored rule that disagrees with the rules on its listener. unsupported: this Gateway was built without client-certificate support, see the frontend_client_ca_cert_id capability; the listener verifies no client certificates.",
+          "type": "string",
+          "enum": [
+            "applied",
+            "pending",
+            "failed",
+            "unsupported"
+          ]
+        }
+      },
+      "readOnly": true
+    },
     "LoadbalanceEntryServiceArgumentsHalfCloseEffective": {
       "description": "The half-close mode in force for new holds on this service, and where it came from. Present on GET for fullproxy services; ignored on input. mode is off or hold. source is blocked when new holds are blocked process-wide (/config/halfclose allow false), rule when the service declares its own half_close_mode, and default when it leaves it unset and runs on the process default. not_applied, with source default, says why the default does not reach this service: the same reasons hold is refused on it (not fullproxy, TLS clients, P/D). A change to the default applies to half-closes from then on.",
       "type": "object",
@@ -45654,11 +45842,15 @@ func init() {
       }
     },
     "LoadbalanceEntryServiceArgumentsMtlsFrontend": {
-      "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.",
+      "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_cert_id, one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.",
       "type": "object",
       "properties": {
         "client_ca_cert_data": {
           "description": "Standard Base64-encoded PEM CA bundle. When client_ca_path is empty, the gateway validates the bundle and stores it in its writable configuration directory for frontend client-certificate verification.",
+          "type": "string"
+        },
+        "client_ca_cert_id": {
+          "description": "Certificate ID of the CA bundle client certificates are verified against. It must name a /config/cert entry with usage \"ca\". Not with client_ca_path or client_ca_cert_data: a rule that sends it with either is refused with 400. PUT /config/cert/{certId} replaces the bundle on every listener whose rules name the ID; connections already made keep the bundle they were verified with. A certificate a rule names cannot be deleted. A build that takes this field lists the frontend_client_ca_cert_id capability as ready.",
           "type": "string"
         },
         "client_ca_path": {

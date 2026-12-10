@@ -368,7 +368,7 @@ models:
         desc_sha256: 33b2aa94e7763efb1d8a31ea25e1daf5f5e7540cc7855f8f0892738f4e83732d
       mtls_frontend:
         label: extra-only
-        desc_sha256: da326969f2ad25bff7e138a7c2bf12e5626354a35c1d21f3433574fb50c05d69
+        desc_sha256: cf5bfeefa5dbca47baaa2a215ef35c884b6f4c45b3f3134fb82fe54629b1722e
       mtls_backend:
         label: extra-only
         desc_sha256: d1904627a208227bbba170f30ad9568c2e718a48d3ed526d407ecd756da128b8
@@ -405,6 +405,9 @@ models:
       backend_tls_effective:
         label: read-back
         desc_sha256: 063f86fe389e267f1c3aefc36066d7ef8d000518143fa8fba9e7e54108f42099
+      frontend_tls_effective:
+        label: read-back
+        desc_sha256: 0246a870a5f1447d5bbf5e40ab324d9b0200ceab0ede0ab75188cd4c604a75c1
   endpoints:
     source: definitions.LoadbalanceEntry.properties.endpoints.items.properties
     fields:

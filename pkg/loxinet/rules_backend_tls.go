@@ -72,8 +72,8 @@ func backendTLSChanged(r *ruleEnt, serv *cmn.LbServiceArg) bool {
 // here is that the listener or one of its TLS contexts could not be built.
 func lbPushRefusedText(policyKept bool) string {
 	if policyKept {
-		return "the data plane could not build the backend TLS context for this policy; " +
-			"the rule keeps its previous backend TLS policy, see the data plane log for the certificate that failed to load"
+		return "the data plane could not build the listener's TLS contexts for this policy; " +
+			"the rule keeps its previous backend TLS policy, see the data plane log for the certificate or CA bundle that failed to load"
 	}
 	return "the data plane did not install the rule: its listener or a TLS context could not be built, " +
 		"see the data plane log"
@@ -251,16 +251,16 @@ func (R *RuleH) lbReplaceUndo(r *ruleEnt, u *lbReplaceUndo, activateProbe bool) 
 	r.DP(DpCreate)
 }
 
-// lbRulesOfBackendCert returns the full-proxy rules whose backend leg refers
-// to a certificate ID, in key order.
-func (R *RuleH) lbRulesOfBackendCert(certID string) []*ruleEnt {
+// lbRulesOfCert returns the full-proxy rules that refer to a certificate ID,
+// for the client CA of their listener or for their backend leg, in key order.
+func (R *RuleH) lbRulesOfCert(certID string) []*ruleEnt {
 	var keys []string
 	for key, r := range R.tables[RtLB].eMap {
 		at, ok := r.act.action.(*ruleLBActs)
 		if !ok || at.mode != cmn.LBModeFullProxy {
 			continue
 		}
-		if r.backendCaCertId == certID || r.backendClientCertId == certID {
+		if r.refersToFrontendCert(certID) || r.refersToBackendCert(certID) {
 			keys = append(keys, key)
 		}
 	}
@@ -272,16 +272,29 @@ func (R *RuleH) lbRulesOfBackendCert(certID string) []*ruleEnt {
 	return rules
 }
 
-// RefreshLbBackendCert pushes again every rule whose backend leg refers to a
-// certificate ID, after the material under that ID was replaced, and waits
-// for the data plane. A listener builds a new backend context when the files
-// behind its IDs are not the ones its context was built from, and keeps the
-// one it has when the new one cannot be built. It returns how many rules were
-// pushed and names the ones whose listener kept its previous context. Those
-// are not pushed again until the certificate or the rule is next written:
-// the same files would be refused the same way.
-func (R *RuleH) RefreshLbBackendCert(certID string) (int, []string) {
-	rules := R.lbRulesOfBackendCert(certID)
+// refersToFrontendCert reports whether a rule verifies client certificates
+// against the CA bundle under a certificate ID.
+func (r *ruleEnt) refersToFrontendCert(certID string) bool {
+	return cmn.FrontendClientCACertIDOf(r.mtlsFrontend) == certID
+}
+
+// refersToBackendCert reports whether a rule's backend leg refers to a
+// certificate ID.
+func (r *ruleEnt) refersToBackendCert(certID string) bool {
+	return r.backendCaCertId == certID || r.backendClientCertId == certID
+}
+
+// RefreshLbCert pushes again every rule that refers to a certificate ID, for
+// the client CA of its listener or for its backend leg, after the material
+// under that ID was replaced, and waits for the data plane. A listener builds
+// a new frontend or backend context when the files behind it are not the
+// ones its context was built from, and keeps the contexts it has when a new
+// one cannot be built. It returns how many rules were pushed and names the
+// ones whose listener kept its previous contexts. Those are not pushed again
+// until the certificate or the rule is next written: the same files would be
+// refused the same way.
+func (R *RuleH) RefreshLbCert(certID string) (int, []string) {
+	rules := R.lbRulesOfCert(certID)
 	if len(rules) == 0 {
 		return 0, nil
 	}
@@ -291,18 +304,31 @@ func (R *RuleH) RefreshLbBackendCert(certID string) (int, []string) {
 	DpBrokerSyncBarrier(mh.dp)
 	var kept []string
 	for _, r := range rules {
+		frontend, backend := r.refersToFrontendCert(certID), r.refersToBackendCert(certID)
 		if r.sync == 0 {
-			r.backendTLSKept = false
+			if frontend {
+				r.frontendTLSKept = false
+			}
+			if backend {
+				r.backendTLSKept = false
+			}
 			continue
 		}
 		r.sync = 0
-		r.backendTLSKept = true
+		// The data plane replaces both contexts of a listener or neither,
+		// so the leg that names the certificate kept its previous one.
+		if frontend {
+			r.frontendTLSKept = true
+		}
+		if backend {
+			r.backendTLSKept = true
+		}
 		name := fmt.Sprintf("%s:%d (%s)", r.tuples.l3Dst.addr.IP.String(), r.tuples.l4Dst.valMin, listenerRuleName(&r.tuples))
 		kept = append(kept, name)
-		tk.LogIt(tk.LogError, "lb-rule %s keeps its previous backend TLS context: the material now under certificate %q was not loaded\n",
+		tk.LogIt(tk.LogError, "lb-rule %s keeps its previous TLS context: the material now under certificate %q was not loaded\n",
 			name, certID)
 	}
-	tk.LogIt(tk.LogInfo, "backend certificate %q replaced: %d rule(s) pushed, %d kept the previous context\n",
+	tk.LogIt(tk.LogInfo, "certificate %q replaced: %d rule(s) pushed, %d kept the previous context\n",
 		certID, len(rules), len(kept))
 	return len(rules), kept
 }

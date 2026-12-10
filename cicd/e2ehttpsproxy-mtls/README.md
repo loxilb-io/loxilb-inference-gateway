@@ -94,6 +94,16 @@ its rules apart. On `:2024` rules split by `path_prefix` (`/a`, `/b`, `/c`) shar
 - Once the last rule is deleted, a rule with another policy takes the kept listener, and the only
   rule of a listener can change its own policy with an update.
 
+### A client CA named by certificate ID (`validate_frontend_ca_rotation.sh`)
+On `:2026` two rules (`/a`, `/b`) name their client CA by one certificate ID (`usage: ca`):
+- Before the certificate is replaced, both paths serve a client of the scenario CA and refuse a
+  client of `rogue-ca`, and read back `frontend_tls_effective` `applied`, the ID, generation 0.
+- A rule that names the ID with a CA file, or names an ID of usage `client`, is answered `400`.
+- `PUT /config/cert/{certId}` with `rogue-ca` as the bundle: a connection made before the `PUT`
+  is still answered on it, both paths now serve a client of `rogue-ca` and refuse one of the
+  scenario CA, and read back generation 1.
+- `DELETE` of the ID is answered `400` while the rules name it, and `204` once they are gone.
+
 ## Certificate Hierarchy
 
 ```

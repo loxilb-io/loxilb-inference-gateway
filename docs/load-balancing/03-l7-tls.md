@@ -80,24 +80,31 @@ must carry `Strict-Transport-Security: max-age=31536000; includeSubDomains`.
 
 | Field | Meaning |
 |---|---|
-| `mtls_frontend.mode` | `0` off · `1` optional · `2` mandatory · `3` auto (optional→mandatory on cert arrival) |
-| `mtls_frontend.client_ca_path` | CA bundle that validates the client cert chain |
-| `mtls_frontend.client_crl_path` | CRL file for revocation (leaf-only); if empty, auto-derived as a sibling of `client_ca_path` |
+| `mtls_frontend.client_cert_mode` | `disabled` (default) · `optional` · `required` |
+| `mtls_frontend.client_ca_cert_id` | certificate ID of a CA bundle uploaded through `/config/cert` with `usage: ca`; replacing the certificate reloads it (§4.4) |
+| `mtls_frontend.client_ca_path` | CA bundle file on the gateway host that validates the client cert chain |
+| `mtls_frontend.client_ca_cert_data` | the CA bundle inline, base64-encoded PEM |
+| `mtls_frontend.client_crl_path` | CRL file for revocation (leaf-only); if empty, the `crl.pem` beside the CA bundle is used when present |
 | `mtls_frontend.client_cn_pattern` | `fnmatch` pattern matched against **SAN-DNS first, then CN** (wildcards supported) |
 | `mtls_frontend.require_client_cn` | enforce that the CN/SAN pattern matched |
 
+A rule that asks for client certificates names one CA. `client_ca_cert_id` cannot be given with
+`client_ca_path` or `client_ca_cert_data` (400). When both `client_ca_path` and
+`client_ca_cert_data` are given, the file is used.
+
 ```json
 { "mtls_frontend": {
-    "mode": 2,
-    "client_ca_path": "/etc/tls/client-ca.pem",
-    "client_crl_path": "/etc/tls/client-ca.crl",
+    "client_cert_mode": "required",
+    "client_ca_cert_id": "client-ca",
+    "require_client_cn": true,
     "client_cn_pattern": "*.corp.example.com" } }
 ```
 
 A listener verifies client certificates once, in the TLS handshake, for all of its rules. Rules
 that share an address, port and protocol (split by host, path or model) send the same
-`mtls_frontend`: the same `client_cert_mode`, the same CA (one `client_ca_path`, or inline data
-that decodes to one bundle), and the same `require_client_cn`, `client_cn_pattern` and
+`mtls_frontend`: the same `client_cert_mode`, the same CA (one `client_ca_cert_id`, one
+`client_ca_path`, or inline data that decodes to one bundle; a certificate ID and the file the
+registry keeps under it are two CAs), and the same `require_client_cn`, `client_cn_pattern` and
 `client_crl_path`. A rule without `mtls_frontend` asks for no client certificate. A rule that sends
 another policy is refused with 400, naming the rule already there. The only rule of a listener can
 change its policy with an update; to change the policy of a listener that has several rules, delete
@@ -105,7 +112,7 @@ them and create them again.
 
 ### 4.2 Verification flow
 
-1. Client cert chain arrives → OpenSSL chains it against `client_ca_path`.
+1. Client cert chain arrives → OpenSSL chains it against the listener's CA bundle.
 2. If a CRL is configured, the **leaf** cert is checked for revocation
    (`X509_V_FLAG_CRL_CHECK` — leaf-only, *not* full-chain). A revoked cert → handshake rejected.
 3. If `client_cn_pattern` is set: try each **SAN-DNS** entry first; if none match (or none present),
@@ -142,6 +149,49 @@ The material is uploaded through `/config/cert` with `usage: ca` or `usage: clie
 [Backend TLS verification and client certificates](25-backend-tls-verification.md) for the full
 procedure, and [Backend TLS argument changes](24-backend-tls-argument-changes.md) for what changes
 on upgrade.
+
+### 4.4 Client CA by certificate ID: rotation and read-back
+
+Upload the client CA once, with `usage: ca`, and name it from every rule of the listener:
+
+```bash
+curl -X POST http://localhost:11111/netlox/v1/config/cert \
+  -H "Content-Type: application/json" \
+  -d '{ "certId": "client-ca", "usage": "ca", "certPem": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----" }'
+```
+
+A rule is refused with 400 when the ID holds no CA bundle: nothing, or a server or client
+certificate.
+
+`PUT /config/cert/client-ca` replaces the bundle and pushes every rule that names the ID again.
+Each of their listeners builds a new verification context from the new bundle: handshakes that
+start after the `PUT` answer to it, and connections already established carry on. A listener that
+cannot load the new bundle keeps the contexts it has, for its clients and for its backends; the
+`PUT` answers 400 naming those rules, and the material stays stored. Write the certificate again to
+retry. The CRL file is read again at the same time when it has changed.
+
+To move clients from one CA to another without refusing either, `PUT` a bundle that holds both CAs,
+move the clients, then `PUT` the new CA alone.
+
+`DELETE /config/cert/client-ca` is refused with 400 while a rule names the ID.
+
+A file named by `client_ca_path` is read when the listener is built, and again only when one of
+its rules is next pushed: nothing watches the file. Name the CA by certificate ID to have it
+reloaded when it is replaced.
+
+Every read of a rule whose listener terminates TLS carries, beside `mtls_frontend`, what the
+listener runs for its clients in `frontend_tls_effective`:
+
+| Field | Meaning |
+|---|---|
+| `status` | `applied`: the listener verifies clients as the rule asks · `pending`: the rule has no listener in the data plane yet · `failed`: the listener runs another policy, or kept its previous context after a replacement it could not load · `unsupported`: this build cannot verify client certificates |
+| `client_cert_mode` | `disabled`, `optional` or `required`, as installed |
+| `client_ca` | the CA bundle installed: its certificate ID, `inline` for `client_ca_cert_data`, the path for `client_ca_path`, or `none` |
+| `require_client_cn`, `client_cn_pattern` | the name check installed |
+| `generation` | `0` for the context the listener was built with, one more at each replacement |
+
+Whether this gateway takes `client_ca_cert_id` reads in `GET /status/capabilities` as
+`frontend_client_ca_cert_id`.
 
 ---
 
@@ -297,6 +347,7 @@ generate the test cert material.
 | HSTS missing only on H2 | Raw `\r\n` write on h2 socket | Use the nghttp2 injector (`proxy_h2_inject_resp_headers`) |
 | `tls-hello` always DOWN | Probing the wrong (non-TLS) port, or handshake fails | Verify with `openssl s_client -connect <ep>:<port>`; fix `probePort` |
 | Cert rotation `PUT` → 404 or 400 | `404` = unknown certId; `400` = bad PEM / rotation failure | `POST` before `PUT`; validate PEM with `openssl x509 -text` |
+| Client CA `PUT` → 400 naming rules | The listeners of those rules could not load the new bundle and keep their previous context; `frontend_tls_effective.status` reads `failed` | Fix the bundle and `PUT` it again |
 | Per-probe CA ignored | `probeCAPath` file missing/unreadable | Ensure the file exists and is readable by the loxilb process |
 
 ---

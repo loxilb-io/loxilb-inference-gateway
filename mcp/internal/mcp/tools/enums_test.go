@@ -58,6 +58,7 @@ func TestValidateServiceExtra(t *testing.T) {
 		{"unknown", map[string]any{"fc_foo": 1}, "not a serviceArguments property"},
 		{"read-back fc", map[string]any{"fc_effective": "enforce"}, "read-back only"},
 		{"read-back tls", map[string]any{"backend_tls_effective": true}, "read-back only"},
+		{"read-back client tls", map[string]any{"frontend_tls_effective": true}, "read-back only"},
 		{"read-back half-close", map[string]any{"half_close_effective": "hold"}, "read-back only"},
 		{"first refusal is sorted", map[string]any{"zzz": 1, "aaa": 1}, `"aaa"`},
 	}

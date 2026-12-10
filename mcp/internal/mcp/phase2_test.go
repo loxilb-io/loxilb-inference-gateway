@@ -54,7 +54,7 @@ type mockLoxilb struct {
 
 // mockRuleJSON is the one rule the mock gateway holds (1.2.3.4:80/tcp, a
 // typed AI rule), served by GET /all and by the composite-key GET.
-const mockRuleJSON = `{"serviceArguments":{"externalIP":"1.2.3.4","port":80,"protocol":"tcp","name":"web","mode":4,"host":"models.example","path_prefix":"/v1","model_name":"llama3","sse_mode":true,"pd_disagg_mode":true,"pd_cache_aware_mode":true,"api_key_auth":"required","kvExactMode":1,"kvEngineType":"vllm","id":"rule-7","adminStateUp":false,"security":1,"jwt_auth_profile":"corp-oidc","eppEndpoint":"10.0.0.9:9002","kvExactApiMode":"chat","kvModelProfile":"qwen3-8b","fc_effective":{"mode":"enforce","max_outstanding":64},"backend_tls_effective":{"enabled":false},"half_close_effective":"relay"},"endpoints":[{"endpointIP":"10.0.0.1","targetPort":8000,"weight":1,"state":"active","ep_role":1,"nixl_port":9001}]}`
+const mockRuleJSON = `{"serviceArguments":{"externalIP":"1.2.3.4","port":80,"protocol":"tcp","name":"web","mode":4,"host":"models.example","path_prefix":"/v1","model_name":"llama3","sse_mode":true,"pd_disagg_mode":true,"pd_cache_aware_mode":true,"api_key_auth":"required","kvExactMode":1,"kvEngineType":"vllm","id":"rule-7","adminStateUp":false,"security":1,"jwt_auth_profile":"corp-oidc","eppEndpoint":"10.0.0.9:9002","kvExactApiMode":"chat","kvModelProfile":"qwen3-8b","fc_effective":{"mode":"enforce","max_outstanding":64},"backend_tls_effective":{"enabled":false},"frontend_tls_effective":{"status":"applied","client_ca":"client-ca"},"half_close_effective":"relay"},"endpoints":[{"endpointIP":"10.0.0.1","targetPort":8000,"weight":1,"state":"active","ep_role":1,"nixl_port":9001}]}`
 
 func newMockLoxilb(t *testing.T) *mockLoxilb {
 	t.Helper()

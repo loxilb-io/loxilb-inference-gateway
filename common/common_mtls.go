@@ -109,15 +109,20 @@ func (m *MTLSFrontendConfig) Validate() error {
 			m.ClientCertMode)
 	}
 
-	// If mode is not disabled, require CA path or data
+	// If mode is not disabled, require one CA source
 	if m.ClientCertMode != "disabled" {
-		if m.ClientCAPath == "" && m.ClientCACertData == "" {
-			return fmt.Errorf("client_ca_path or client_ca_cert_data required when client_cert_mode is %s",
-				m.ClientCertMode)
-		}
-
-		// Validate CA path if provided
-		if m.ClientCAPath != "" {
+		switch {
+		case m.ClientCACertID != "":
+			if m.ClientCAPath != "" || m.ClientCACertData != "" {
+				return fmt.Errorf("client_ca_cert_id cannot be given with client_ca_path or client_ca_cert_data")
+			}
+			if err := ValidateCertID(m.ClientCACertID); err != nil {
+				return fmt.Errorf("client_ca_cert_id: %v", err)
+			}
+			if usage := CertDiskUsage(m.ClientCACertID); usage != CertUsageCA {
+				return fmt.Errorf("client_ca_cert_id: %s", certUsageMismatch(usage, CertUsageCA))
+			}
+		case m.ClientCAPath != "":
 			// Check absolute path
 			if !filepath.IsAbs(m.ClientCAPath) {
 				return fmt.Errorf("client_ca_path must be absolute path: %s", m.ClientCAPath)
@@ -131,8 +136,13 @@ func (m *MTLSFrontendConfig) Validate() error {
 			if err := validatePEMFile(m.ClientCAPath); err != nil {
 				return fmt.Errorf("invalid client CA file: %w", err)
 			}
-		} else if _, err := DecodeFrontendClientCA(m.ClientCACertData); err != nil {
-			return err
+		case m.ClientCACertData != "":
+			if _, err := DecodeFrontendClientCA(m.ClientCACertData); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("client_ca_path, client_ca_cert_data or client_ca_cert_id required when client_cert_mode is %s",
+				m.ClientCertMode)
 		}
 	}
 

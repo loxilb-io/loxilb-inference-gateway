@@ -147,7 +147,7 @@ func TestLBListProjectsReadBackContract(t *testing.T) {
 		`"id":"rule-7"`, `"admin_state_up":false`, `"security":1`, `"jwt_auth_profile":"corp-oidc"`,
 		`"epp_endpoint":"10.0.0.9:9002"`, `"kv_exact_api_mode":"chat"`, `"kv_model_profile":"qwen3-8b"`,
 		`"fc_effective":{"max_outstanding":64,"mode":"enforce"}`, `"backend_tls_effective":{"enabled":false}`,
-		`"half_close_effective":"relay"`,
+		`"frontend_tls_effective":{"client_ca":"client-ca","status":"applied"}`, `"half_close_effective":"relay"`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("lb_list omitted %s: %s", want, text)

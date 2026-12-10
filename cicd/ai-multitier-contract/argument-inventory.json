@@ -3,7 +3,7 @@
   "scope": "LoadbalanceEntry fields and AI KV inventory query parameters; not a test-coverage claim",
   "sourceSha256": {
     "swagger-extras.yml": "ce71c78472c97eafcacacc097f1cd99f62ece70f78ec09a514a029dd53abac1c",
-    "swagger.yml": "1aafc403f3966981695efb002f2e50aa2c91eb964b5d8673277896d54ebbb31d"
+    "swagger.yml": "1f7af37e651c5de795b57a27e3db54df87ec8f14ad2da596f7a1f39f5b5b7fbd"
   },
   "fields": [
     {
@@ -2072,6 +2072,76 @@
       }
     },
     {
+      "id": "swagger.yml#/definitions/LoadbalanceEntry/serviceArguments/frontend_tls_effective",
+      "required": false,
+      "contract": {
+        "description": "What the data plane has installed for the clients of the rule's listener, beside what the rule asks for in mtls_frontend. Present on GET for mode=4 rules with security 1 or 2; ignored on input. Every member but status describes the installed policy, never the request. It is the policy new client connections are verified under, and does not say that any connection was verified. The listener of an address, port and protocol has one such policy, so rules that share a listener report the same one.",
+        "readOnly": true,
+        "type": "object"
+      }
+    },
+    {
+      "id": "swagger.yml#/definitions/LoadbalanceEntry/serviceArguments/frontend_tls_effective/client_ca",
+      "required": false,
+      "contract": {
+        "description": "The CA bundle client certificates are verified against: its certificate ID when it is a /config/cert entry, \"inline\" when it came in client_ca_cert_data, otherwise its file path; \"none\" when no client certificate is verified. Always present.",
+        "type": "string"
+      }
+    },
+    {
+      "id": "swagger.yml#/definitions/LoadbalanceEntry/serviceArguments/frontend_tls_effective/client_cert_mode",
+      "required": false,
+      "contract": {
+        "description": "The client certificate mode in force. Always present.",
+        "enum": [
+          "disabled",
+          "optional",
+          "required"
+        ],
+        "type": "string"
+      }
+    },
+    {
+      "id": "swagger.yml#/definitions/LoadbalanceEntry/serviceArguments/frontend_tls_effective/client_cn_pattern",
+      "required": false,
+      "contract": {
+        "description": "The name pattern checked. Absent when require_client_cn is false.",
+        "type": "string"
+      }
+    },
+    {
+      "id": "swagger.yml#/definitions/LoadbalanceEntry/serviceArguments/frontend_tls_effective/generation",
+      "required": false,
+      "contract": {
+        "description": "How many times the listener's frontend context was replaced in place since the listener was created.",
+        "type": "integer",
+        "x-omitempty": false
+      }
+    },
+    {
+      "id": "swagger.yml#/definitions/LoadbalanceEntry/serviceArguments/frontend_tls_effective/require_client_cn",
+      "required": false,
+      "contract": {
+        "description": "The client certificate's name is checked against client_cn_pattern. Always present, false included.",
+        "type": "boolean",
+        "x-omitempty": false
+      }
+    },
+    {
+      "id": "swagger.yml#/definitions/LoadbalanceEntry/serviceArguments/frontend_tls_effective/status",
+      "required": false,
+      "contract": {
+        "description": "applied: the listener verifies clients as the rule asks. pending: the rule has no listener in the data plane yet and nothing is installed. failed: the listener verifies clients otherwise than the rule asks, as the other members describe; this is the state of a rule whose listener could not load a CA bundle replaced under the same ID, and of a restored rule that disagrees with the rules on its listener. unsupported: this Gateway was built without client-certificate support, see the frontend_client_ca_cert_id capability; the listener verifies no client certificates.",
+        "enum": [
+          "applied",
+          "pending",
+          "failed",
+          "unsupported"
+        ],
+        "type": "string"
+      }
+    },
+    {
       "id": "swagger.yml#/definitions/LoadbalanceEntry/serviceArguments/half_close_effective",
       "required": false,
       "contract": {
@@ -2432,7 +2502,7 @@
       "id": "swagger.yml#/definitions/LoadbalanceEntry/serviceArguments/mtls_frontend",
       "required": false,
       "contract": {
-        "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.",
+        "description": "Frontend client-certificate verification settings for FullProxy with security 1 or 2 and an mTLS-enabled build. An enabled verification mode requires a CA bundle. The listener client trust applies when SNI selects a server certificate. TLS-context updates have the serviceArguments lifecycle limitation. A listener verifies client certificates once for all of its rules, so the rules on one address, port and protocol send the same mtls_frontend: the same client_cert_mode, the same CA (one client_ca_cert_id, one client_ca_path, or client_ca_cert_data that decodes to one bundle), require_client_cn, client_cn_pattern when require_client_cn is true, and client_crl_path. An absent mtls_frontend, or client_cert_mode disabled, asks for no verification. A rule that sends another is refused with 400 naming the rule already there; the only rule of a listener may change it. A snapshot or lbconfig restore keeps such a rule and logs an error.",
         "type": "object"
       }
     },
@@ -2441,6 +2511,14 @@
       "required": false,
       "contract": {
         "description": "Standard Base64-encoded PEM CA bundle. When client_ca_path is empty, the gateway validates the bundle and stores it in its writable configuration directory for frontend client-certificate verification.",
+        "type": "string"
+      }
+    },
+    {
+      "id": "swagger.yml#/definitions/LoadbalanceEntry/serviceArguments/mtls_frontend/client_ca_cert_id",
+      "required": false,
+      "contract": {
+        "description": "Certificate ID of the CA bundle client certificates are verified against. It must name a /config/cert entry with usage \"ca\". Not with client_ca_path or client_ca_cert_data: a rule that sends it with either is refused with 400. PUT /config/cert/{certId} replaces the bundle on every listener whose rules name the ID; connections already made keep the bundle they were verified with. A certificate a rule names cannot be deleted. A build that takes this field lists the frontend_client_ca_cert_id capability as ready.",
         "type": "string"
       }
     },

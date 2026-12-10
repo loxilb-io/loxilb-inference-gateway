@@ -441,16 +441,17 @@ func (na *NetAPIStruct) NetLbRuleDel(lm *cmn.LbRuleMod) (int, error) {
 	return ret, err
 }
 
-// NetLbBackendCertRefresh - Push again the load-balancer rules whose backend
-// leg refers to a certificate ID, after its material was replaced
-func (na *NetAPIStruct) NetLbBackendCertRefresh(certID string) (int, []string, error) {
+// NetLbCertRefresh - Push again the load-balancer rules that refer to a
+// certificate ID, for their client CA or their backend leg, after its
+// material was replaced
+func (na *NetAPIStruct) NetLbCertRefresh(certID string) (int, []string, error) {
 	if na.BgpPeerMode {
 		return 0, nil, cmn.ErrBgpOnlyMode
 	}
 	mh.mtx.Lock()
 	defer mh.mtx.Unlock()
 
-	pushed, kept := mh.zr.Rules.RefreshLbBackendCert(certID)
+	pushed, kept := mh.zr.Rules.RefreshLbCert(certID)
 	return pushed, kept, nil
 }
 

@@ -115,6 +115,19 @@ func backendTLSVerifyCapability() *models.CapabilityStatus {
 	return status
 }
 
+// frontendClientCACertIDCapability reports whether this gateway takes
+// mtls_frontend.client_ca_cert_id: a build that verifies client certificates
+// does, and reloads the CA when the certificate is replaced.
+func frontendClientCACertIDCapability() *models.CapabilityStatus {
+	name := cmn.CapabilityFrontendClientCACertID
+	ready := true
+	status := &models.CapabilityStatus{Name: &name, Ready: &ready}
+	if perr := cmn.FrontendTLSBuildPrecondition(cmn.MTLSBuild); perr != nil {
+		notReady(status, perr)
+	}
+	return status
+}
+
 // ConfigGetStatusCapabilities implements GET /status/capabilities: the
 // optional capabilities whose availability is decided by this gateway's
 // launch environment rather than by a request.
@@ -138,6 +151,7 @@ func ConfigGetStatusCapabilities(params operations.GetStatusCapabilitiesParams, 
 			kvExactVllmCapability(modelName),
 			lbAllowedSourcesCapability(),
 			backendTLSVerifyCapability(),
+			frontendClientCACertIDCapability(),
 		},
 	}
 	return operations.NewGetStatusCapabilitiesOK().WithPayload(payload)

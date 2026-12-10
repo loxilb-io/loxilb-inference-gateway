@@ -67,11 +67,16 @@ func frontendMTLSOf(f *cmn.MTLSFrontendConfig) frontendMTLS {
 }
 
 // frontendCASource names where the client CA bundle of a rule comes from: the
-// file it names, which the data path prefers when both are given, or else the
-// inline bundle, by the file the bundle is installed as. That file is named
-// after the decoded certificates, so two inline bundles that differ only in
-// their base64 line breaks are one source.
+// certificate ID it names, the file it names, which the data path prefers
+// over an inline bundle when both are given, or else the inline bundle, by
+// the file the bundle is installed as. That file is named after the decoded
+// certificates, so two inline bundles that differ only in their base64 line
+// breaks are one source. A certificate ID and the file under it are two
+// sources: only the ID is reloaded when the certificate is replaced.
 func frontendCASource(f *cmn.MTLSFrontendConfig) string {
+	if f.ClientCACertID != "" {
+		return "cert:" + f.ClientCACertID
+	}
 	if f.ClientCAPath != "" {
 		return "path:" + f.ClientCAPath
 	}

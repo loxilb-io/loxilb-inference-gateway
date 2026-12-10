@@ -48,6 +48,11 @@ func pruneFrontendClientCAs(configPath string, rules []cmn.LbRuleMod) error {
 		if f == nil {
 			continue
 		}
+		if f.ClientCACertID != "" {
+			// The certificate registry keeps that bundle, outside this
+			// directory.
+			continue
+		}
 		if f.ClientCAPath != "" {
 			target, err := filepath.EvalSymlinks(f.ClientCAPath)
 			if err == nil && filepath.Dir(target) == realDir {
