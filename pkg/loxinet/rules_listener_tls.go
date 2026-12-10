@@ -26,14 +26,93 @@ import (
 
 // listenerTLS is the part of a full-proxy rule that the data plane keeps once
 // per listener and not once per rule. Rules that differ only in host, path or
-// model share one listener, so they share its security mode, the client
-// certificate verification of its frontend TLS context and the TLS contexts
-// of its backend leg: whichever rule created the listener decides for all of
-// them.
+// model share one listener, so they share its security mode, the protocol
+// versions, ciphers and client certificate verification of its frontend TLS
+// context, its HSTS header and the TLS contexts of its backend leg: whichever
+// rule created the listener decides for all of them.
 type listenerTLS struct {
 	security cmn.LBSec
+	tls      frontendTLS
 	frontend frontendMTLS
 	backend  cmn.BackendTLSPolicy
+}
+
+// The protocol versions a TLS context accepts when a rule names none, as the
+// 0x03xx ordinals of tlsVersionsToRange.
+const (
+	tlsVersionDefaultMin uint8 = 0x03 // TLS 1.2
+	tlsVersionDefaultMax uint8 = 0x04 // TLS 1.3
+)
+
+// frontendTLS is what the frontend TLS context of a listener and the HTTP
+// answers it sends take from tls_versions, tls_ciphers and the three HSTS
+// arguments, in the form the data plane applies them: two requests the
+// listener would serve alike compare equal.
+type frontendTLS struct {
+	minVersion            uint8  // the lowest version accepted, as an ordinal of tlsVersionsToRange; 0 for the default
+	maxVersion            uint8  // the highest; 0 for the default
+	ciphers               string // as given; empty for the built-in lists
+	hstsMaxAge            uint32 // 0: no header is sent, and the two flags are not read
+	hstsIncludeSubdomains bool
+	hstsPreload           bool
+}
+
+// frontendTLSOf reads the arguments of a rule with the given security mode. A
+// listener without TLS reads none of them, so they are the zero value there.
+// A version bound that is the default one is 0, as is a bound not named, so
+// no tls_versions and [TLSv1.2, TLSv1.3] are one request.
+func frontendTLSOf(sec cmn.LBSec, versions []string, ciphers string, hstsMaxAge uint32, includeSubdomains, preload bool) frontendTLS {
+	if sec != cmn.LBServHTTPS && sec != cmn.LBServE2EHTTPS {
+		return frontendTLS{}
+	}
+	t := frontendTLS{ciphers: ciphers, hstsMaxAge: hstsMaxAge}
+	t.minVersion, t.maxVersion = tlsVersionsToRange(versions)
+	if t.minVersion == tlsVersionDefaultMin {
+		t.minVersion = 0
+	}
+	if t.maxVersion == tlsVersionDefaultMax {
+		t.maxVersion = 0
+	}
+	if hstsMaxAge != 0 {
+		t.hstsIncludeSubdomains = includeSubdomains
+		t.hstsPreload = preload
+	}
+	return t
+}
+
+// tlsVersionsToRange collapses the Octavia tls_versions list to a min..max range encoded as the
+// low-byte 0x03xx OpenSSL ordinal (TLSv1.0⇒0x01, TLSv1.1⇒0x02, TLSv1.2⇒0x03, TLSv1.3⇒0x04);
+// 0 ⇒ today's hardcoded floor/ceiling. Non-contiguous selections collapse to
+// the [min..max] span (Octavia documents this approximation). An empty list ⇒ (0,0) ⇒ unchanged.
+func tlsVersionsToRange(versions []string) (uint8, uint8) {
+	ord := func(v string) uint8 {
+		switch strings.ToUpper(strings.TrimSpace(v)) {
+		case "TLSV1.0", "TLS1.0", "TLSV1":
+			return 0x01
+		case "TLSV1.1", "TLS1.1":
+			return 0x02
+		case "TLSV1.2", "TLS1.2":
+			return 0x03
+		case "TLSV1.3", "TLS1.3":
+			return 0x04
+		default:
+			return 0
+		}
+	}
+	var minV, maxV uint8
+	for _, v := range versions {
+		o := ord(v)
+		if o == 0 {
+			continue
+		}
+		if minV == 0 || o < minV {
+			minV = o
+		}
+		if o > maxV {
+			maxV = o
+		}
+	}
+	return minV, maxV
 }
 
 // frontendMTLS is the client certificate verification a rule asks for, in the
@@ -93,6 +172,8 @@ func frontendCASource(f *cmn.MTLSFrontendConfig) string {
 func listenerTLSOfServ(serv *cmn.LbServiceArg) listenerTLS {
 	return listenerTLS{
 		security: serv.Security,
+		tls: frontendTLSOf(serv.Security, serv.TlsVersions, serv.TlsCiphers,
+			serv.HstsMaxAge, serv.HstsIncludeSubdomains, serv.HstsPreload),
 		frontend: frontendMTLSOf(serv.MTLSFrontend),
 		backend:  cmn.BackendTLSPolicyOf(serv),
 	}
@@ -101,6 +182,8 @@ func listenerTLSOfServ(serv *cmn.LbServiceArg) listenerTLS {
 func listenerTLSOfRule(r *ruleEnt) listenerTLS {
 	return listenerTLS{
 		security: r.secMode,
+		tls: frontendTLSOf(r.secMode, r.tlsVersions, r.tlsCiphers,
+			r.hstsMaxAge, r.hstsIncludeSubdomains, r.hstsPreload),
 		frontend: frontendMTLSOf(r.mtlsFrontend),
 		backend: cmn.BackendTLSPolicy{
 			Verify:       backendVerifyOf(r.mtlsBackend),
@@ -118,6 +201,12 @@ func listenerTLSDiff(a, b listenerTLS) []string {
 	if a.security != b.security {
 		diff = append(diff, "security")
 	}
+	if a.tls.minVersion != b.tls.minVersion || a.tls.maxVersion != b.tls.maxVersion {
+		diff = append(diff, "tls_versions")
+	}
+	if a.tls.ciphers != b.tls.ciphers {
+		diff = append(diff, "tls_ciphers")
+	}
 	if a.frontend.mode != b.frontend.mode {
 		diff = append(diff, "mtls_frontend.client_cert_mode")
 	}
@@ -132,6 +221,15 @@ func listenerTLSDiff(a, b listenerTLS) []string {
 	}
 	if a.frontend.crlPath != b.frontend.crlPath {
 		diff = append(diff, "mtls_frontend.client_crl_path")
+	}
+	if a.tls.hstsMaxAge != b.tls.hstsMaxAge {
+		diff = append(diff, "hsts_max_age")
+	}
+	if a.tls.hstsIncludeSubdomains != b.tls.hstsIncludeSubdomains {
+		diff = append(diff, "hsts_include_subdomains")
+	}
+	if a.tls.hstsPreload != b.tls.hstsPreload {
+		diff = append(diff, "hsts_preload")
 	}
 	if a.backend.Verify != b.backend.Verify {
 		diff = append(diff, "mtls_backend.verify_server_cert")
@@ -204,6 +302,6 @@ func (R *RuleH) lbListenerTLSConflict(self *ruleEnt, rt *ruleTuples, want listen
 // listener. It names the rule already there and the arguments, never a value.
 func listenerTLSConflictError(other *ruleEnt, diff []string) error {
 	return fmt.Errorf("%s: %s is already on this address, port and protocol with a different value; "+
-		"rules that share a listener share its security mode, client certificate verification and backend TLS policy",
+		"rules that share a listener share its security mode, TLS versions and ciphers, client certificate verification, HSTS header and backend TLS policy",
 		strings.Join(diff, ", "), listenerRuleName(&other.tuples))
 }

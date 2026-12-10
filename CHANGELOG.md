@@ -43,6 +43,17 @@ inference-gateway delta is enumerated in detail.
   there. A listener verifies client certificates once for all of its rules.
   A snapshot or lbconfig restore keeps such a rule and logs an error.
 
+- A full-proxy rule whose `tls_versions`, `tls_ciphers`, `hsts_max_age`,
+  `hsts_include_subdomains`, `hsts_preload`, `connectionLimit`,
+  `timeoutTcpInspect`, `timeoutMemberConnect` or `timeoutMemberData`
+  differs from the rules already on its address, port and protocol is
+  refused with 400, naming the arguments and the rule already there. A
+  listener applies one value of each for all of its rules. `tls_versions` is
+  compared as the range it selects, a `timeoutTcpInspect` of 0 is 10000, and
+  the two HSTS flags count only with a nonzero `hsts_max_age`.
+  `alpn_protocols` and `backend_protocol` may still differ. A snapshot or
+  lbconfig restore keeps such a rule and logs an error.
+
 - On a listener with an L7 policy, a read carrying several requests is
   refused with 400.
 

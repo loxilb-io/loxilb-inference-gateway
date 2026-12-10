@@ -4704,10 +4704,14 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 		}
 	}
 
-	// The data plane keeps the security mode, the client certificate check and
-	// the backend TLS contexts once per listener, so a rule that asks for something
+	// The data plane keeps the security mode, the frontend TLS context with its
+	// versions, ciphers and client certificate check, the HSTS header and the
+	// backend TLS contexts once per listener, and so the connection limit, the
+	// header deadline and the backend timeouts. A rule that asks for something
 	// else than the rules already on its listener would silently run with theirs.
 	// A restored configuration is kept whole and the disagreement is logged instead.
+	// A replace is checked against the other rules only: the only rule of a
+	// listener is recreated with its new values, its listener with it.
 	if lBActs.mode == cmn.LBModeFullProxy {
 		if other, diff := R.lbListenerTLSConflict(eRule, &rt, listenerTLSOfServ(&serv)); other != nil {
 			conflict := listenerTLSConflictError(other, diff)
@@ -4715,6 +4719,14 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 				return RuleArgsErr, &cmn.RuleArgumentError{Err: conflict}
 			}
 			tk.LogIt(tk.LogError, "lb-rule %s:%d restored on a listener it disagrees with, the listener's settings apply: %v\n",
+				serv.ServIP, serv.ServPort, conflict)
+		}
+		if other, diff := R.lbListenerConnConflict(eRule, &rt, listenerConnOfServ(&serv)); other != nil {
+			conflict := listenerConnConflictError(other, diff)
+			if !lbConfigReplay(&serv) {
+				return RuleArgsErr, &cmn.RuleArgumentError{Err: conflict}
+			}
+			tk.LogIt(tk.LogError, "lb-rule %s:%d restored on a listener it disagrees with, the listener's connection bounds apply: %v\n",
 				serv.ServIP, serv.ServPort, conflict)
 		}
 	}

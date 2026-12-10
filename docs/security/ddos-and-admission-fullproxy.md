@@ -88,6 +88,10 @@ conntrack for this, a proxied flow has nothing else). `0` is unlimited: nothing 
 refused. Pair it with `fc_max_outstanding` / `fc_max_queue_depth` for request-level
 capacity, and with `LLB_PD_MAX_TOTAL_INFLIGHT` for the process-wide valve.
 
+The ceiling and the gauge are the listener's. Rules that share an address, port and protocol
+(split by host, path or model) share them and send the same `connectionLimit`; a rule that sends
+another value is refused with 400, naming the rule already there.
+
 ## timeoutTcpInspect (header-completion deadline)
 
 A client that opens a connection and never completes its request headers (slowloris) is
@@ -97,6 +101,11 @@ byte, whether it keeps trickling bytes or goes silent; the drop is counted in
 it is keyed on the request's headers being complete, not on the `Host` header having been
 seen, so sending `Host:` first does not disarm it. It never bounds a body upload. On a TLS
 listener the same value also bounds the TLS handshake (below).
+
+The deadline is the listener's: it runs before a request is matched to a rule. Rules that share an
+address, port and protocol send the same `timeoutTcpInspect` (`0` and `10000` are the same), and
+the same `timeoutMemberConnect` and `timeoutMemberData`; a rule that sends another value is refused
+with 400.
 
 ## TLS handshake (TLS listeners)
 

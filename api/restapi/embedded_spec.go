@@ -4933,7 +4933,7 @@ func init() {
               "x-nullable": false
             },
             "alpn_protocols": {
-              "description": "HTTP ALPN capability list, typically [h2, http/1.1], [h2] or [http/1.1]. Recognized values override backend_protocol through a shared capability used by listener and backend TLS setup; list order is not preserved as preference order. Empty leaves backend_protocol in use. Implementation limitations: unknown tokens are ignored, an entirely unrecognized list falls back to backend_protocol, and the H1/both listener callback can select H1 without a common advertised protocol. This is not strict ALPN allow-list enforcement. See shared readback/update warnings.",
+              "description": "HTTP ALPN capability list, typically [h2, http/1.1], [h2] or [http/1.1]. Recognized values override backend_protocol through a shared capability used by listener and backend TLS setup; list order is not preserved as preference order. Empty leaves backend_protocol in use. Implementation limitations: unknown tokens are ignored, an entirely unrecognized list falls back to backend_protocol, and the H1/both listener callback can select H1 without a common advertised protocol. This is not strict ALPN allow-list enforcement. The protocols offered to clients are the listener's, taken from the rule that created it; rules that share a listener may send different values, and each rule's backend leg uses its own. See shared readback/update warnings.",
               "items": {
                 "type": "string"
               },
@@ -5082,7 +5082,7 @@ func init() {
               "type": "integer"
             },
             "connectionLimit": {
-              "description": "Concurrent-connection ceiling for the rule, counted across all of its endpoints; zero or absent means unlimited. Distinct from the per-source-IP security limits. POST stores it, PATCH overlays it when present (an explicit zero clears it) and GET reports it (omitted when zero); null is rejected. Enforced by the conntrack selector on DNAT-mode rules: once the rule's live connection count has reached the ceiling, further SYNs are dropped without a reset and without a conntrack entry, and a slot frees when a connection is torn down. FullProxy listeners enforce the ceiling at accept: excess connections are closed before request processing. HTTP/2 streams are not counted as separate connections.",
+              "description": "Concurrent-connection ceiling for the rule, counted across all of its endpoints; zero or absent means unlimited. Distinct from the per-source-IP security limits. POST stores it, PATCH overlays it when present (an explicit zero clears it) and GET reports it (omitted when zero); null is rejected. Enforced by the conntrack selector on DNAT-mode rules: once the rule's live connection count has reached the ceiling, further SYNs are dropped without a reset and without a conntrack entry, and a slot frees when a connection is torn down. FullProxy listeners enforce the ceiling at accept: excess connections are closed before request processing. HTTP/2 streams are not counted as separate connections. FullProxy rules that share a listener (address, port and protocol) share its ceiling and send the same value; a rule that sends another is refused with 400, naming the rule already there.",
               "format": "uint32",
               "type": "integer"
             },
@@ -5963,7 +5963,7 @@ func init() {
               "type": "boolean"
             },
             "hsts_max_age": {
-              "description": "HSTS max-age in seconds, injected on qualifying HTTPS responses when an L7 policy is attached and this value is nonzero. Zero disables injection; it does not emit max-age=0 to clear a browser policy. See shared listener lifecycle and readback gaps.",
+              "description": "HSTS max-age in seconds, injected on qualifying HTTPS responses when an L7 policy is attached and this value is nonzero. Zero disables injection; it does not emit max-age=0 to clear a browser policy. Rules that share a listener (address, port and protocol) and terminate TLS send the same value, and with a nonzero value the same hsts_include_subdomains and hsts_preload; a rule that sends others is refused with 400. See shared listener lifecycle and readback gaps.",
               "format": "uint32",
               "type": "integer"
             },
@@ -6398,26 +6398,26 @@ func init() {
               "x-nullable": false
             },
             "timeoutMemberConnect": {
-              "description": "Backend connect timeout in milliseconds, used when an L7 policy is attached. Zero uses 500 ms. Implementation gap: the value narrows to signed C int for poll without an admission bound; values above 2147483647 can become negative and must not be treated as supported deadlines. See serviceArguments for update/readback limitations.",
+              "description": "Backend connect timeout in milliseconds, used when an L7 policy is attached. Zero uses 500 ms. Implementation gap: the value narrows to signed C int for poll without an admission bound; values above 2147483647 can become negative and must not be treated as supported deadlines. See serviceArguments for update/readback limitations. FullProxy rules that share a listener (address, port and protocol) send the same value; a rule that sends another is refused with 400.",
               "format": "uint32",
               "type": "integer"
             },
             "timeoutMemberData": {
-              "description": "Relay idle timeout in milliseconds on a listener with an attached L7 policy. A nonzero value overrides the existing deadline and is rounded up to whole seconds; zero leaves the existing idle deadline in use. Implementation gap: uint32 addition during rounding can overflow near its maximum. Millisecond input does not imply subsecond enforcement.",
+              "description": "Relay idle timeout in milliseconds on a listener with an attached L7 policy. A nonzero value overrides the existing deadline and is rounded up to whole seconds; zero leaves the existing idle deadline in use. Implementation gap: uint32 addition during rounding can overflow near its maximum. Millisecond input does not imply subsecond enforcement. FullProxy rules that share a listener (address, port and protocol) send the same value; a rule that sends another is refused with 400.",
               "format": "uint32",
               "type": "integer"
             },
             "timeoutTcpInspect": {
-              "description": "Deadline in milliseconds for a client to send what the listener needs before it can route a request, as two separate windows - its request headers, counted from their first byte, and on a TLS listener its TLS handshake, counted from the accept. Zero uses 10000 ms. Checked once a second on a clock of whole seconds, so a connection is cut between the deadline and 2 s after it. This is not a general transport-level TCP inspection timeout or a claim of controller export support.",
+              "description": "Deadline in milliseconds for a client to send what the listener needs before it can route a request, as two separate windows - its request headers, counted from their first byte, and on a TLS listener its TLS handshake, counted from the accept. Zero uses 10000 ms. Checked once a second on a clock of whole seconds, so a connection is cut between the deadline and 2 s after it. FullProxy rules that share a listener (address, port and protocol) send the same deadline, zero and 10000 being the same; a rule that sends another is refused with 400. This is not a general transport-level TCP inspection timeout or a claim of controller export support.",
               "format": "uint32",
               "type": "integer"
             },
             "tls_ciphers": {
-              "description": "Cipher string passed to both the TLS 1.3 ciphersuite and TLS 1.2 cipher configuration calls for listener/backend contexts, regardless of the selected version range. Empty uses the built-in lists. A string longer than 255 bytes, and a string either call does not take, is refused with 400 before the rule is stored, on a FullProxy rule that terminates TLS; any other rule stores the value and does not use it. Because one string goes to both calls, a string that names only TLS 1.2 ciphers or only TLS 1.3 ciphersuites is refused; a string that names both kinds is taken. GET returns the stored string.",
+              "description": "Cipher string passed to both the TLS 1.3 ciphersuite and TLS 1.2 cipher configuration calls for listener/backend contexts, regardless of the selected version range. Empty uses the built-in lists. A string longer than 255 bytes, and a string either call does not take, is refused with 400 before the rule is stored, on a FullProxy rule that terminates TLS; any other rule stores the value and does not use it. Because one string goes to both calls, a string that names only TLS 1.2 ciphers or only TLS 1.3 ciphersuites is refused; a string that names both kinds is taken. GET returns the stored string. Rules that share a listener (address, port and protocol) and terminate TLS send the same string; a rule that sends another is refused with 400.",
               "type": "string"
             },
             "tls_versions": {
-              "description": "TLS version selection for listener/backend context setup. The encoder recognizes TLSv1.0 through TLSv1.3 and collapses recognized entries to an inclusive minimum/maximum range; empty uses TLS 1.2 through 1.3. Implementation limitations: noncontiguous selections include intermediate versions, unknown tokens are ignored, and an entirely unrecognized list uses default bounds. This is not exact allow-list enforcement; version policy and strict rejection require separate decisions and fixes.",
+              "description": "TLS version selection for listener/backend context setup. The encoder recognizes TLSv1.0 through TLSv1.3 and collapses recognized entries to an inclusive minimum/maximum range; empty uses TLS 1.2 through 1.3. Implementation limitations: noncontiguous selections include intermediate versions, unknown tokens are ignored, and an entirely unrecognized list uses default bounds. This is not exact allow-list enforcement; version policy and strict rejection require separate decisions and fixes. Rules that share a listener (address, port and protocol) and terminate TLS send lists with the same range, so an empty list and [TLSv1.2, TLSv1.3] are the same; a rule that sends another range is refused with 400.",
               "items": {
                 "type": "string"
               },
@@ -41821,7 +41821,7 @@ func init() {
               "x-nullable": false
             },
             "alpn_protocols": {
-              "description": "HTTP ALPN capability list, typically [h2, http/1.1], [h2] or [http/1.1]. Recognized values override backend_protocol through a shared capability used by listener and backend TLS setup; list order is not preserved as preference order. Empty leaves backend_protocol in use. Implementation limitations: unknown tokens are ignored, an entirely unrecognized list falls back to backend_protocol, and the H1/both listener callback can select H1 without a common advertised protocol. This is not strict ALPN allow-list enforcement. See shared readback/update warnings.",
+              "description": "HTTP ALPN capability list, typically [h2, http/1.1], [h2] or [http/1.1]. Recognized values override backend_protocol through a shared capability used by listener and backend TLS setup; list order is not preserved as preference order. Empty leaves backend_protocol in use. Implementation limitations: unknown tokens are ignored, an entirely unrecognized list falls back to backend_protocol, and the H1/both listener callback can select H1 without a common advertised protocol. This is not strict ALPN allow-list enforcement. The protocols offered to clients are the listener's, taken from the rule that created it; rules that share a listener may send different values, and each rule's backend leg uses its own. See shared readback/update warnings.",
               "type": "array",
               "items": {
                 "type": "string"
@@ -41970,7 +41970,7 @@ func init() {
               "minimum": 1
             },
             "connectionLimit": {
-              "description": "Concurrent-connection ceiling for the rule, counted across all of its endpoints; zero or absent means unlimited. Distinct from the per-source-IP security limits. POST stores it, PATCH overlays it when present (an explicit zero clears it) and GET reports it (omitted when zero); null is rejected. Enforced by the conntrack selector on DNAT-mode rules: once the rule's live connection count has reached the ceiling, further SYNs are dropped without a reset and without a conntrack entry, and a slot frees when a connection is torn down. FullProxy listeners enforce the ceiling at accept: excess connections are closed before request processing. HTTP/2 streams are not counted as separate connections.",
+              "description": "Concurrent-connection ceiling for the rule, counted across all of its endpoints; zero or absent means unlimited. Distinct from the per-source-IP security limits. POST stores it, PATCH overlays it when present (an explicit zero clears it) and GET reports it (omitted when zero); null is rejected. Enforced by the conntrack selector on DNAT-mode rules: once the rule's live connection count has reached the ceiling, further SYNs are dropped without a reset and without a conntrack entry, and a slot frees when a connection is torn down. FullProxy listeners enforce the ceiling at accept: excess connections are closed before request processing. HTTP/2 streams are not counted as separate connections. FullProxy rules that share a listener (address, port and protocol) share its ceiling and send the same value; a rule that sends another is refused with 400, naming the rule already there.",
               "type": "integer",
               "format": "uint32"
             },
@@ -42827,7 +42827,7 @@ func init() {
               "type": "boolean"
             },
             "hsts_max_age": {
-              "description": "HSTS max-age in seconds, injected on qualifying HTTPS responses when an L7 policy is attached and this value is nonzero. Zero disables injection; it does not emit max-age=0 to clear a browser policy. See shared listener lifecycle and readback gaps.",
+              "description": "HSTS max-age in seconds, injected on qualifying HTTPS responses when an L7 policy is attached and this value is nonzero. Zero disables injection; it does not emit max-age=0 to clear a browser policy. Rules that share a listener (address, port and protocol) and terminate TLS send the same value, and with a nonzero value the same hsts_include_subdomains and hsts_preload; a rule that sends others is refused with 400. See shared listener lifecycle and readback gaps.",
               "type": "integer",
               "format": "uint32"
             },
@@ -43262,26 +43262,26 @@ func init() {
               "x-nullable": false
             },
             "timeoutMemberConnect": {
-              "description": "Backend connect timeout in milliseconds, used when an L7 policy is attached. Zero uses 500 ms. Implementation gap: the value narrows to signed C int for poll without an admission bound; values above 2147483647 can become negative and must not be treated as supported deadlines. See serviceArguments for update/readback limitations.",
+              "description": "Backend connect timeout in milliseconds, used when an L7 policy is attached. Zero uses 500 ms. Implementation gap: the value narrows to signed C int for poll without an admission bound; values above 2147483647 can become negative and must not be treated as supported deadlines. See serviceArguments for update/readback limitations. FullProxy rules that share a listener (address, port and protocol) send the same value; a rule that sends another is refused with 400.",
               "type": "integer",
               "format": "uint32"
             },
             "timeoutMemberData": {
-              "description": "Relay idle timeout in milliseconds on a listener with an attached L7 policy. A nonzero value overrides the existing deadline and is rounded up to whole seconds; zero leaves the existing idle deadline in use. Implementation gap: uint32 addition during rounding can overflow near its maximum. Millisecond input does not imply subsecond enforcement.",
+              "description": "Relay idle timeout in milliseconds on a listener with an attached L7 policy. A nonzero value overrides the existing deadline and is rounded up to whole seconds; zero leaves the existing idle deadline in use. Implementation gap: uint32 addition during rounding can overflow near its maximum. Millisecond input does not imply subsecond enforcement. FullProxy rules that share a listener (address, port and protocol) send the same value; a rule that sends another is refused with 400.",
               "type": "integer",
               "format": "uint32"
             },
             "timeoutTcpInspect": {
-              "description": "Deadline in milliseconds for a client to send what the listener needs before it can route a request, as two separate windows - its request headers, counted from their first byte, and on a TLS listener its TLS handshake, counted from the accept. Zero uses 10000 ms. Checked once a second on a clock of whole seconds, so a connection is cut between the deadline and 2 s after it. This is not a general transport-level TCP inspection timeout or a claim of controller export support.",
+              "description": "Deadline in milliseconds for a client to send what the listener needs before it can route a request, as two separate windows - its request headers, counted from their first byte, and on a TLS listener its TLS handshake, counted from the accept. Zero uses 10000 ms. Checked once a second on a clock of whole seconds, so a connection is cut between the deadline and 2 s after it. FullProxy rules that share a listener (address, port and protocol) send the same deadline, zero and 10000 being the same; a rule that sends another is refused with 400. This is not a general transport-level TCP inspection timeout or a claim of controller export support.",
               "type": "integer",
               "format": "uint32"
             },
             "tls_ciphers": {
-              "description": "Cipher string passed to both the TLS 1.3 ciphersuite and TLS 1.2 cipher configuration calls for listener/backend contexts, regardless of the selected version range. Empty uses the built-in lists. A string longer than 255 bytes, and a string either call does not take, is refused with 400 before the rule is stored, on a FullProxy rule that terminates TLS; any other rule stores the value and does not use it. Because one string goes to both calls, a string that names only TLS 1.2 ciphers or only TLS 1.3 ciphersuites is refused; a string that names both kinds is taken. GET returns the stored string.",
+              "description": "Cipher string passed to both the TLS 1.3 ciphersuite and TLS 1.2 cipher configuration calls for listener/backend contexts, regardless of the selected version range. Empty uses the built-in lists. A string longer than 255 bytes, and a string either call does not take, is refused with 400 before the rule is stored, on a FullProxy rule that terminates TLS; any other rule stores the value and does not use it. Because one string goes to both calls, a string that names only TLS 1.2 ciphers or only TLS 1.3 ciphersuites is refused; a string that names both kinds is taken. GET returns the stored string. Rules that share a listener (address, port and protocol) and terminate TLS send the same string; a rule that sends another is refused with 400.",
               "type": "string"
             },
             "tls_versions": {
-              "description": "TLS version selection for listener/backend context setup. The encoder recognizes TLSv1.0 through TLSv1.3 and collapses recognized entries to an inclusive minimum/maximum range; empty uses TLS 1.2 through 1.3. Implementation limitations: noncontiguous selections include intermediate versions, unknown tokens are ignored, and an entirely unrecognized list uses default bounds. This is not exact allow-list enforcement; version policy and strict rejection require separate decisions and fixes.",
+              "description": "TLS version selection for listener/backend context setup. The encoder recognizes TLSv1.0 through TLSv1.3 and collapses recognized entries to an inclusive minimum/maximum range; empty uses TLS 1.2 through 1.3. Implementation limitations: noncontiguous selections include intermediate versions, unknown tokens are ignored, and an entirely unrecognized list uses default bounds. This is not exact allow-list enforcement; version policy and strict rejection require separate decisions and fixes. Rules that share a listener (address, port and protocol) and terminate TLS send lists with the same range, so an empty list and [TLSv1.2, TLSv1.3] are the same; a rule that sends another range is refused with 400.",
               "type": "array",
               "items": {
                 "type": "string"
@@ -43451,7 +43451,7 @@ func init() {
           "x-nullable": false
         },
         "alpn_protocols": {
-          "description": "HTTP ALPN capability list, typically [h2, http/1.1], [h2] or [http/1.1]. Recognized values override backend_protocol through a shared capability used by listener and backend TLS setup; list order is not preserved as preference order. Empty leaves backend_protocol in use. Implementation limitations: unknown tokens are ignored, an entirely unrecognized list falls back to backend_protocol, and the H1/both listener callback can select H1 without a common advertised protocol. This is not strict ALPN allow-list enforcement. See shared readback/update warnings.",
+          "description": "HTTP ALPN capability list, typically [h2, http/1.1], [h2] or [http/1.1]. Recognized values override backend_protocol through a shared capability used by listener and backend TLS setup; list order is not preserved as preference order. Empty leaves backend_protocol in use. Implementation limitations: unknown tokens are ignored, an entirely unrecognized list falls back to backend_protocol, and the H1/both listener callback can select H1 without a common advertised protocol. This is not strict ALPN allow-list enforcement. The protocols offered to clients are the listener's, taken from the rule that created it; rules that share a listener may send different values, and each rule's backend leg uses its own. See shared readback/update warnings.",
           "type": "array",
           "items": {
             "type": "string"
@@ -43600,7 +43600,7 @@ func init() {
           "minimum": 1
         },
         "connectionLimit": {
-          "description": "Concurrent-connection ceiling for the rule, counted across all of its endpoints; zero or absent means unlimited. Distinct from the per-source-IP security limits. POST stores it, PATCH overlays it when present (an explicit zero clears it) and GET reports it (omitted when zero); null is rejected. Enforced by the conntrack selector on DNAT-mode rules: once the rule's live connection count has reached the ceiling, further SYNs are dropped without a reset and without a conntrack entry, and a slot frees when a connection is torn down. FullProxy listeners enforce the ceiling at accept: excess connections are closed before request processing. HTTP/2 streams are not counted as separate connections.",
+          "description": "Concurrent-connection ceiling for the rule, counted across all of its endpoints; zero or absent means unlimited. Distinct from the per-source-IP security limits. POST stores it, PATCH overlays it when present (an explicit zero clears it) and GET reports it (omitted when zero); null is rejected. Enforced by the conntrack selector on DNAT-mode rules: once the rule's live connection count has reached the ceiling, further SYNs are dropped without a reset and without a conntrack entry, and a slot frees when a connection is torn down. FullProxy listeners enforce the ceiling at accept: excess connections are closed before request processing. HTTP/2 streams are not counted as separate connections. FullProxy rules that share a listener (address, port and protocol) share its ceiling and send the same value; a rule that sends another is refused with 400, naming the rule already there.",
           "type": "integer",
           "format": "uint32"
         },
@@ -44457,7 +44457,7 @@ func init() {
           "type": "boolean"
         },
         "hsts_max_age": {
-          "description": "HSTS max-age in seconds, injected on qualifying HTTPS responses when an L7 policy is attached and this value is nonzero. Zero disables injection; it does not emit max-age=0 to clear a browser policy. See shared listener lifecycle and readback gaps.",
+          "description": "HSTS max-age in seconds, injected on qualifying HTTPS responses when an L7 policy is attached and this value is nonzero. Zero disables injection; it does not emit max-age=0 to clear a browser policy. Rules that share a listener (address, port and protocol) and terminate TLS send the same value, and with a nonzero value the same hsts_include_subdomains and hsts_preload; a rule that sends others is refused with 400. See shared listener lifecycle and readback gaps.",
           "type": "integer",
           "format": "uint32"
         },
@@ -44892,26 +44892,26 @@ func init() {
           "x-nullable": false
         },
         "timeoutMemberConnect": {
-          "description": "Backend connect timeout in milliseconds, used when an L7 policy is attached. Zero uses 500 ms. Implementation gap: the value narrows to signed C int for poll without an admission bound; values above 2147483647 can become negative and must not be treated as supported deadlines. See serviceArguments for update/readback limitations.",
+          "description": "Backend connect timeout in milliseconds, used when an L7 policy is attached. Zero uses 500 ms. Implementation gap: the value narrows to signed C int for poll without an admission bound; values above 2147483647 can become negative and must not be treated as supported deadlines. See serviceArguments for update/readback limitations. FullProxy rules that share a listener (address, port and protocol) send the same value; a rule that sends another is refused with 400.",
           "type": "integer",
           "format": "uint32"
         },
         "timeoutMemberData": {
-          "description": "Relay idle timeout in milliseconds on a listener with an attached L7 policy. A nonzero value overrides the existing deadline and is rounded up to whole seconds; zero leaves the existing idle deadline in use. Implementation gap: uint32 addition during rounding can overflow near its maximum. Millisecond input does not imply subsecond enforcement.",
+          "description": "Relay idle timeout in milliseconds on a listener with an attached L7 policy. A nonzero value overrides the existing deadline and is rounded up to whole seconds; zero leaves the existing idle deadline in use. Implementation gap: uint32 addition during rounding can overflow near its maximum. Millisecond input does not imply subsecond enforcement. FullProxy rules that share a listener (address, port and protocol) send the same value; a rule that sends another is refused with 400.",
           "type": "integer",
           "format": "uint32"
         },
         "timeoutTcpInspect": {
-          "description": "Deadline in milliseconds for a client to send what the listener needs before it can route a request, as two separate windows - its request headers, counted from their first byte, and on a TLS listener its TLS handshake, counted from the accept. Zero uses 10000 ms. Checked once a second on a clock of whole seconds, so a connection is cut between the deadline and 2 s after it. This is not a general transport-level TCP inspection timeout or a claim of controller export support.",
+          "description": "Deadline in milliseconds for a client to send what the listener needs before it can route a request, as two separate windows - its request headers, counted from their first byte, and on a TLS listener its TLS handshake, counted from the accept. Zero uses 10000 ms. Checked once a second on a clock of whole seconds, so a connection is cut between the deadline and 2 s after it. FullProxy rules that share a listener (address, port and protocol) send the same deadline, zero and 10000 being the same; a rule that sends another is refused with 400. This is not a general transport-level TCP inspection timeout or a claim of controller export support.",
           "type": "integer",
           "format": "uint32"
         },
         "tls_ciphers": {
-          "description": "Cipher string passed to both the TLS 1.3 ciphersuite and TLS 1.2 cipher configuration calls for listener/backend contexts, regardless of the selected version range. Empty uses the built-in lists. A string longer than 255 bytes, and a string either call does not take, is refused with 400 before the rule is stored, on a FullProxy rule that terminates TLS; any other rule stores the value and does not use it. Because one string goes to both calls, a string that names only TLS 1.2 ciphers or only TLS 1.3 ciphersuites is refused; a string that names both kinds is taken. GET returns the stored string.",
+          "description": "Cipher string passed to both the TLS 1.3 ciphersuite and TLS 1.2 cipher configuration calls for listener/backend contexts, regardless of the selected version range. Empty uses the built-in lists. A string longer than 255 bytes, and a string either call does not take, is refused with 400 before the rule is stored, on a FullProxy rule that terminates TLS; any other rule stores the value and does not use it. Because one string goes to both calls, a string that names only TLS 1.2 ciphers or only TLS 1.3 ciphersuites is refused; a string that names both kinds is taken. GET returns the stored string. Rules that share a listener (address, port and protocol) and terminate TLS send the same string; a rule that sends another is refused with 400.",
           "type": "string"
         },
         "tls_versions": {
-          "description": "TLS version selection for listener/backend context setup. The encoder recognizes TLSv1.0 through TLSv1.3 and collapses recognized entries to an inclusive minimum/maximum range; empty uses TLS 1.2 through 1.3. Implementation limitations: noncontiguous selections include intermediate versions, unknown tokens are ignored, and an entirely unrecognized list uses default bounds. This is not exact allow-list enforcement; version policy and strict rejection require separate decisions and fixes.",
+          "description": "TLS version selection for listener/backend context setup. The encoder recognizes TLSv1.0 through TLSv1.3 and collapses recognized entries to an inclusive minimum/maximum range; empty uses TLS 1.2 through 1.3. Implementation limitations: noncontiguous selections include intermediate versions, unknown tokens are ignored, and an entirely unrecognized list uses default bounds. This is not exact allow-list enforcement; version policy and strict rejection require separate decisions and fixes. Rules that share a listener (address, port and protocol) and terminate TLS send lists with the same range, so an empty list and [TLSv1.2, TLSv1.3] are the same; a rule that sends another range is refused with 400.",
           "type": "array",
           "items": {
             "type": "string"
