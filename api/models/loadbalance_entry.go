@@ -1015,6 +1015,20 @@ type LoadbalanceEntryServiceArguments struct {
 	// Inclusive range end. Zero uses a single service port; a nonzero end below port is rejected after uint16 conversion. Original input range validation is missing, and a port range does not establish FullProxy/L7 attachment support.
 	PortMax int64 `json:"portMax,omitempty"`
 
+	// Prefix affinity balance bound: radix keeps the selector's choice when the matched endpoint has more requests in flight than the least-loaded eligible endpoint by more than this value. On create, omission or 0 stores zero and resolves to 3. On a replace POST, omission keeps the stored value, explicit 0 resets it to 3 and a positive value replaces it. Explicit JSON null is rejected before rule or data-plane mutation. Applied in place to the next request; what was learned is kept. Read back only when nonzero.
+	// Maximum: 255
+	// Minimum: 0
+	PrefixAffinityBalanceAbs int32 `json:"prefix_affinity_balance_abs,omitempty"`
+
+	// Prefix affinity threshold: the share, in percent, of the request's extracted prefix that must match before radix replaces the selector's choice. On create, omission or 0 stores zero and resolves to 20. On a replace POST, omission keeps the stored value, explicit 0 resets it to 20 and a positive value replaces it. Explicit JSON null is rejected before rule or data-plane mutation. Applied in place to the next request; what was learned is kept. Read back only when nonzero.
+	// Maximum: 100
+	// Minimum: 0
+	PrefixAffinityMatchPct int32 `json:"prefix_affinity_match_pct,omitempty"`
+
+	// Prefix affinity for a non-disaggregated fullproxy rule. radix routes a POST /v1/chat/completions request to an eligible endpoint that already served the longest matching prefix of its messages, after the rule's own selector has run; any request radix cannot serve keeps the selector's choice. Requires mode=4, pd_disagg_mode false, kvExactMode 0, sse_mode true and a declared fc_mode of observe or enforce; refused with sel=3 (persistence), with eppEndpoint and with mcp_protocol_version (a stateless MCP rule). A matched session_header_name pins the request; other requests may use radix. A request on an L7 route subset keeps the selector. Omitted on create means off. On a replace POST an omitted value keeps the stored one. Explicit JSON null is rejected. Applied in place: requests in flight complete; switching to off discards what was learned. A stored rule that no longer meets these conditions at restore or boot replay is loaded with off, which it then reads back and saves, and the reason is logged as an error. Read back only when radix.
+	// Enum: [off radix]
+	PrefixAffinityMode string `json:"prefix_affinity_mode,omitempty"`
+
 	// Optional translated/private service IP used for dataplane programming and validated as an IP address. Normal GET does not reconstruct it. L7 attachment still uses externalIP, so private-address listener attachment is not established.
 	PrivateIP string `json:"privateIP,omitempty"`
 
@@ -1319,6 +1333,18 @@ func (m *LoadbalanceEntryServiceArguments) Validate(formats strfmt.Registry) err
 	}
 
 	if err := m.validatePdSessionTTLSec(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := m.validatePrefixAffinityBalanceAbs(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := m.validatePrefixAffinityMatchPct(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := m.validatePrefixAffinityMode(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -2822,6 +2848,80 @@ func (m *LoadbalanceEntryServiceArguments) validatePdSessionTTLSec(formats strfm
 	}
 
 	if err := validate.MinimumInt("serviceArguments"+"."+"pd_session_ttl_sec", "body", int64(m.PdSessionTTLSec), 0, false); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (m *LoadbalanceEntryServiceArguments) validatePrefixAffinityBalanceAbs(formats strfmt.Registry) error {
+	if swag.IsZero(m.PrefixAffinityBalanceAbs) { // not required
+		return nil
+	}
+
+	if err := validate.MinimumInt("serviceArguments"+"."+"prefix_affinity_balance_abs", "body", int64(m.PrefixAffinityBalanceAbs), 0, false); err != nil {
+		return err
+	}
+
+	if err := validate.MaximumInt("serviceArguments"+"."+"prefix_affinity_balance_abs", "body", int64(m.PrefixAffinityBalanceAbs), 255, false); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (m *LoadbalanceEntryServiceArguments) validatePrefixAffinityMatchPct(formats strfmt.Registry) error {
+	if swag.IsZero(m.PrefixAffinityMatchPct) { // not required
+		return nil
+	}
+
+	if err := validate.MinimumInt("serviceArguments"+"."+"prefix_affinity_match_pct", "body", int64(m.PrefixAffinityMatchPct), 0, false); err != nil {
+		return err
+	}
+
+	if err := validate.MaximumInt("serviceArguments"+"."+"prefix_affinity_match_pct", "body", int64(m.PrefixAffinityMatchPct), 100, false); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+var loadbalanceEntryServiceArgumentsTypePrefixAffinityModePropEnum []interface{}
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["off","radix"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		loadbalanceEntryServiceArgumentsTypePrefixAffinityModePropEnum = append(loadbalanceEntryServiceArgumentsTypePrefixAffinityModePropEnum, v)
+	}
+}
+
+const (
+
+	// LoadbalanceEntryServiceArgumentsPrefixAffinityModeOff captures enum value "off"
+	LoadbalanceEntryServiceArgumentsPrefixAffinityModeOff string = "off"
+
+	// LoadbalanceEntryServiceArgumentsPrefixAffinityModeRadix captures enum value "radix"
+	LoadbalanceEntryServiceArgumentsPrefixAffinityModeRadix string = "radix"
+)
+
+// prop value enum
+func (m *LoadbalanceEntryServiceArguments) validatePrefixAffinityModeEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, loadbalanceEntryServiceArgumentsTypePrefixAffinityModePropEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (m *LoadbalanceEntryServiceArguments) validatePrefixAffinityMode(formats strfmt.Registry) error {
+	if swag.IsZero(m.PrefixAffinityMode) { // not required
+		return nil
+	}
+
+	// value enum
+	if err := m.validatePrefixAffinityModeEnum("serviceArguments"+"."+"prefix_affinity_mode", "body", m.PrefixAffinityMode); err != nil {
 		return err
 	}
 

@@ -69,6 +69,9 @@ func ConfigPostLoadbalancer(params operations.PostConfigLoadbalancerParams, prin
 	if err := pres.validatePDThresholds(); err != nil {
 		return errorResponseWithCode(http.StatusBadRequest, err.Error())
 	}
+	if err := pres.validatePrefixAffinity(); err != nil {
+		return errorResponseWithCode(http.StatusBadRequest, err.Error())
+	}
 	if err := pres.validateKVNumericArguments(params.Attr.ServiceArguments); err != nil {
 		return errorResponseWithCode(http.StatusBadRequest, err.Error())
 	}
@@ -190,6 +193,7 @@ func ConfigPostLoadbalancer(params operations.PostConfigLoadbalancerParams, prin
 	lbRules.Serv.PDSessionTTLSec = uint32(params.Attr.ServiceArguments.PdSessionTTLSec)
 	lbRules.Serv.PDPrefillTimeoutSec = uint16(params.Attr.ServiceArguments.PdPrefillTimeoutSec)
 	pres.applyPDThresholds(&lbRules.Serv, params.Attr.ServiceArguments)
+	pres.applyPrefixAffinity(&lbRules.Serv, params.Attr.ServiceArguments)
 	// The capacity admission queue of the service's pool, with presence so a
 	// replace can reset a depth to the process default with an explicit 0.
 	pres.applyFcQueue(&lbRules.Serv, params.Attr.ServiceArguments)
@@ -747,6 +751,17 @@ func serializeLBRule(lb cmn.LbRuleMod) *models.LoadbalanceEntry {
 	}
 	if lb.Serv.PDBalanceAbsThreshold != 0 {
 		tmpSvc.PdBalanceAbsThreshold = int32(lb.Serv.PDBalanceAbsThreshold)
+	}
+	// Prefix affinity: the mode only when radix, each threshold only when
+	// declared nonzero, so off and never named read back the same.
+	if lb.Serv.PrefixAffinityMode == "radix" {
+		tmpSvc.PrefixAffinityMode = lb.Serv.PrefixAffinityMode
+	}
+	if lb.Serv.PrefixAffinityMatchPct != 0 {
+		tmpSvc.PrefixAffinityMatchPct = int32(lb.Serv.PrefixAffinityMatchPct)
+	}
+	if lb.Serv.PrefixAffinityBalanceAbs != 0 {
+		tmpSvc.PrefixAffinityBalanceAbs = int32(lb.Serv.PrefixAffinityBalanceAbs)
 	}
 
 	// Capacity admission queue: the declared fields as posted (zero stays

@@ -15,6 +15,11 @@ inference-gateway delta is enumerated in detail.
 
 ### Added
 
+- A full-proxy AI rule can declare prefix-affinity (radix) routing:
+  `prefix_affinity_mode` (`off` | `radix`), `prefix_affinity_match_pct`
+  (0-100, default 20) and `prefix_affinity_balance_abs` (0-255, default 3),
+  on create, replace, GET, snapshot and restore.
+
 - `mtls_frontend.client_ca_cert_id` names the client CA of a rule by a
   `/config/cert` entry of usage `ca`. `PUT /config/cert/{certId}` reloads it
   on the listeners of the rules that name it: handshakes that start after the

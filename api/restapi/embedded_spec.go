@@ -6286,6 +6286,34 @@ func init() {
               "description": "Inclusive range end. Zero uses a single service port; a nonzero end below port is rejected after uint16 conversion. Original input range validation is missing, and a port range does not establish FullProxy/L7 attachment support.",
               "type": "integer"
             },
+            "prefix_affinity_balance_abs": {
+              "default": 3,
+              "description": "Prefix affinity balance bound: radix keeps the selector's choice when the matched endpoint has more requests in flight than the least-loaded eligible endpoint by more than this value. On create, omission or 0 stores zero and resolves to 3. On a replace POST, omission keeps the stored value, explicit 0 resets it to 3 and a positive value replaces it. Explicit JSON null is rejected before rule or data-plane mutation. Applied in place to the next request; what was learned is kept. Read back only when nonzero.",
+              "format": "int32",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer",
+              "x-nullable": false
+            },
+            "prefix_affinity_match_pct": {
+              "default": 20,
+              "description": "Prefix affinity threshold: the share, in percent, of the request's extracted prefix that must match before radix replaces the selector's choice. On create, omission or 0 stores zero and resolves to 20. On a replace POST, omission keeps the stored value, explicit 0 resets it to 20 and a positive value replaces it. Explicit JSON null is rejected before rule or data-plane mutation. Applied in place to the next request; what was learned is kept. Read back only when nonzero.",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer",
+              "x-nullable": false
+            },
+            "prefix_affinity_mode": {
+              "default": "off",
+              "description": "Prefix affinity for a non-disaggregated fullproxy rule. radix routes a POST /v1/chat/completions request to an eligible endpoint that already served the longest matching prefix of its messages, after the rule's own selector has run; any request radix cannot serve keeps the selector's choice. Requires mode=4, pd_disagg_mode false, kvExactMode 0, sse_mode true and a declared fc_mode of observe or enforce; refused with sel=3 (persistence), with eppEndpoint and with mcp_protocol_version (a stateless MCP rule). A matched session_header_name pins the request; other requests may use radix. A request on an L7 route subset keeps the selector. Omitted on create means off. On a replace POST an omitted value keeps the stored one. Explicit JSON null is rejected. Applied in place: requests in flight complete; switching to off discards what was learned. A stored rule that no longer meets these conditions at restore or boot replay is loaded with off, which it then reads back and saves, and the reason is logged as an error. Read back only when radix.",
+              "enum": [
+                "off",
+                "radix"
+              ],
+              "type": "string",
+              "x-nullable": false
+            },
             "privateIP": {
               "description": "Optional translated/private service IP used for dataplane programming and validated as an IP address. Normal GET does not reconstruct it. L7 attachment still uses externalIP, so private-address listener attachment is not established.",
               "type": "string"
@@ -9050,7 +9078,7 @@ func init() {
           "type": "string"
         },
         "features": {
-          "description": "Gateway-only capabilities this build implements, as stable tokens a controller checks before it sends the matching rule fields; absent on builds that predate the field. \"epp\": loadbalancer rules accept the Endpoint Picker fields (eppEndpoint, eppFailureMode, eppTimeoutMs, eppPlaintext) and the data plane consults the picker. \"api_key_auth\": the serviceArguments api_key_auth credential-policy declaration is accepted and enforced. \"jwt_auth_profile\": the Bearer arm (api_key_auth \"jwt\" and \"apikey-or-jwt\") and the jwt_auth_profile reference are accepted and enforced. \"no_endpoint_rule\": a host|path fullproxy rule is accepted with no endpoints, created or replaced, and answers the requests it takes by serviceArguments.no_endpoint_status (503 no_healthy_backend or 500 no_backend) on HTTP/1.1 and HTTP/2; emptying or refilling it is applied in place, so its requests never reach another rule in between. \"wildcard_host\": a serviceArguments.host \"*.\u003csuffix\u003e\" routes the requests whose host has one or more labels in front of \u003csuffix\u003e (Gateway API hostname semantics), after the exact host and before the host-less rules, on HTTP/1.1 and HTTP/2; any other host holding \"*\" is refused 400, and hosts compare without case. The REST layer ignores fields it does not know, so a build without a token would install a rule WITHOUT that policy and report success: a controller that does not find the token for a field it needs must not send the rule.",
+          "description": "Gateway-only capabilities this build implements, as stable tokens a controller checks before it sends the matching rule fields; absent on builds that predate the field. \"epp\": loadbalancer rules accept the Endpoint Picker fields (eppEndpoint, eppFailureMode, eppTimeoutMs, eppPlaintext) and the data plane consults the picker. \"api_key_auth\": the serviceArguments api_key_auth credential-policy declaration is accepted and enforced. \"jwt_auth_profile\": the Bearer arm (api_key_auth \"jwt\" and \"apikey-or-jwt\") and the jwt_auth_profile reference are accepted and enforced. \"no_endpoint_rule\": a host|path fullproxy rule is accepted with no endpoints, created or replaced, and answers the requests it takes by serviceArguments.no_endpoint_status (503 no_healthy_backend or 500 no_backend) on HTTP/1.1 and HTTP/2; emptying or refilling it is applied in place, so its requests never reach another rule in between. \"wildcard_host\": a serviceArguments.host \"*.\u003csuffix\u003e\" routes the requests whose host has one or more labels in front of \u003csuffix\u003e (Gateway API hostname semantics), after the exact host and before the host-less rules, on HTTP/1.1 and HTTP/2; any other host holding \"*\" is refused 400, and hosts compare without case. \"prefix_affinity\": serviceArguments prefix_affinity_mode, prefix_affinity_match_pct and prefix_affinity_balance_abs are accepted, checked against the rule's other fields and applied in place on a replace POST. The REST layer ignores fields it does not know, so a build without a token would install a rule WITHOUT that policy and report success: a controller that does not find the token for a field it needs must not send the rule.",
           "items": {
             "type": "string"
           },
@@ -16403,7 +16431,7 @@ func init() {
     },
     "/config/loadbalancer": {
       "post": {
-        "description": "Create a new load balancer service. A well-formed request can still be refused by this Gateway's own deployment state with 412 - a vLLM KV-exact rule without the launch seed or without a loadable tokenizer for its model_name, or allowedSources on a rule allocated a slot past the source-check range - and no request body can satisfy such a refusal; GET /status/capabilities reports the same verdicts before submission. A request for a rule that exists replaces it: a request that changes nothing is answered 409 lbrule-exists, and a field the request omits takes its default, except the fields a replace keeps when omitted - id, the administrative state, projectId, annotations, the secondary VIPs, api_key_auth, backend_protocol, half_close_mode, the fc_ fields, pd_cache_threshold and pd_balance_abs_threshold. A replace the data plane refuses leaves the rule as it was: it reads back with its old values, it keeps serving, and the same request sent again is refused again. A replace of a FullProxy rule keeps the listening socket. Unless the change is one the rule takes in place, its endpoint pool is built again: the requests waiting in its capacity queue are ended, and its session and conversation affinity and its counts start over.",
+        "description": "Create a new load balancer service. A well-formed request can still be refused by this Gateway's own deployment state with 412 - a vLLM KV-exact rule without the launch seed or without a loadable tokenizer for its model_name, or allowedSources on a rule allocated a slot past the source-check range - and no request body can satisfy such a refusal; GET /status/capabilities reports the same verdicts before submission. A request for a rule that exists replaces it: a request that changes nothing is answered 409 lbrule-exists, and a field the request omits takes its default, except the fields a replace keeps when omitted - id, the administrative state, projectId, annotations, the secondary VIPs, api_key_auth, backend_protocol, half_close_mode, the fc_ fields, pd_cache_threshold, pd_balance_abs_threshold and the three prefix_affinity_ fields. A replace the data plane refuses leaves the rule as it was: it reads back with its old values, it keeps serving, and the same request sent again is refused again. A replace of a FullProxy rule keeps the listening socket. Unless the change is one the rule takes in place, its endpoint pool is built again: the requests waiting in its capacity queue are ended, and its session and conversation affinity and its counts start over.",
         "parameters": [
           {
             "description": "Attributes for load balance service",
@@ -16849,7 +16877,7 @@ func init() {
           "application/merge-patch+json",
           "application/json"
         ],
-        "description": "Updates an existing L4 rule selected by VIP/port/protocol; does not create a missing rule. FullProxy rules are rejected. The handler overlays name, sel, inactiveTimeOut, monitor, probetype, probeport, probereq, proberesp, adminStateUp, pd_cache_threshold and pd_balance_abs_threshold when present, and replaces endpoints or allowedSources when their collection key is present. For the two P/D thresholds, omission retains the stored declaration, explicit 0 resets to the system default, and explicit null is rejected. Changes to security, egress, mode or the identifying tuple are guarded as immutable. Empty or null endpoints are rejected; serviceArguments:null does not clear the service configuration. Implementation warning: this is a restricted overlay, not general recursive RFC 7386 support for every LoadbalanceEntry field. Other schema fields are not applied by this handler. Canonical probeTimeout/probeRetries updates miss the handler's incorrectly lowercased presence checks; this is a wiring defect, not an alternate spelling of the API. Existing-member metadata updates also have the limitations documented on endpoints. The L4 path uses in-place reconciliation, but source inspection does not establish runtime connection preservation. Returns 200 on successful apply and 404 when absent; errors, including no-change detection, can prevent a successful apply.",
+        "description": "Updates an existing L4 rule selected by VIP/port/protocol; does not create a missing rule. FullProxy rules are rejected. The handler overlays name, sel, inactiveTimeOut, monitor, probetype, probeport, probereq, proberesp, adminStateUp, pd_cache_threshold and pd_balance_abs_threshold when present, and replaces endpoints or allowedSources when their collection key is present. For the two P/D thresholds, omission retains the stored declaration, explicit 0 resets to the system default, and explicit null is rejected. PATCH cannot set the three prefix_affinity_ fields: they need a FullProxy rule, which PATCH does not reach. An explicit null for any of them is rejected, and prefix_affinity_mode radix on an L4 rule is rejected. Changes to security, egress, mode or the identifying tuple are guarded as immutable. Empty or null endpoints are rejected; serviceArguments:null does not clear the service configuration. Implementation warning: this is a restricted overlay, not general recursive RFC 7386 support for every LoadbalanceEntry field. Other schema fields are not applied by this handler. Canonical probeTimeout/probeRetries updates miss the handler's incorrectly lowercased presence checks; this is a wiring defect, not an alternate spelling of the API. Existing-member metadata updates also have the limitations documented on endpoints. The L4 path uses in-place reconciliation, but source inspection does not establish runtime connection preservation. Returns 200 on successful apply and 404 when absent; errors, including no-change detection, can prevent a successful apply.",
         "operationId": "patchConfigLoadbalancerExternalipaddressIPAddressPortPortProtocolProto",
         "parameters": [
           {
@@ -22628,6 +22656,207 @@ func init() {
             ]
           }
         ]
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-FULLPROXY",
+        "kind": "requires",
+        "message": "Prefix affinity requires fullproxy mode.",
+        "require": [
+          {
+            "field": "/serviceArguments/mode",
+            "missing": 0,
+            "operator": "in",
+            "values": [
+              4
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-NON-PD",
+        "kind": "requires",
+        "message": "Prefix affinity is for non-disaggregated rules; P/D has its own affinity.",
+        "require": [
+          {
+            "field": "/serviceArguments/pd_disagg_mode",
+            "missing": false,
+            "operator": "in",
+            "values": [
+              false
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-EXACT-OFF",
+        "kind": "requires",
+        "message": "Prefix affinity requires kvExactMode 0.",
+        "require": [
+          {
+            "field": "/serviceArguments/kvExactMode",
+            "missing": 0,
+            "operator": "in",
+            "values": [
+              0
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-FC-DECLARED",
+        "kind": "requires",
+        "message": "Prefix affinity requires a declared fc_mode of observe or enforce.",
+        "require": [
+          {
+            "field": "/serviceArguments/fc_mode",
+            "operator": "in",
+            "values": [
+              "observe",
+              "enforce"
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-SSE",
+        "kind": "requires",
+        "message": "Prefix affinity requires sse_mode.",
+        "require": [
+          {
+            "field": "/serviceArguments/sse_mode",
+            "missing": false,
+            "operator": "in",
+            "values": [
+              true
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-NOT-STICKY",
+        "kind": "requires",
+        "message": "Prefix affinity cannot be combined with the persistence selector (sel=3).",
+        "require": [
+          {
+            "field": "/serviceArguments/sel",
+            "missing": 0,
+            "operator": "in",
+            "values": [
+              0,
+              1,
+              2,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-NO-EPP",
+        "kind": "requires",
+        "message": "Prefix affinity cannot be combined with an Endpoint Picker (eppEndpoint).",
+        "require": [
+          {
+            "field": "/serviceArguments/eppEndpoint",
+            "missing": "",
+            "operator": "in",
+            "values": [
+              ""
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-NO-MCP",
+        "kind": "requires",
+        "message": "Prefix affinity is not supported on a stateless MCP rule (mcp_protocol_version).",
+        "require": [
+          {
+            "field": "/serviceArguments/mcp_protocol_version",
+            "missing": "",
+            "operator": "in",
+            "values": [
+              ""
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
       }
     ],
     "scope": "#/definitions/LoadbalanceEntry",
@@ -30286,7 +30515,7 @@ func init() {
     },
     "/config/loadbalancer": {
       "post": {
-        "description": "Create a new load balancer service. A well-formed request can still be refused by this Gateway's own deployment state with 412 - a vLLM KV-exact rule without the launch seed or without a loadable tokenizer for its model_name, or allowedSources on a rule allocated a slot past the source-check range - and no request body can satisfy such a refusal; GET /status/capabilities reports the same verdicts before submission. A request for a rule that exists replaces it: a request that changes nothing is answered 409 lbrule-exists, and a field the request omits takes its default, except the fields a replace keeps when omitted - id, the administrative state, projectId, annotations, the secondary VIPs, api_key_auth, backend_protocol, half_close_mode, the fc_ fields, pd_cache_threshold and pd_balance_abs_threshold. A replace the data plane refuses leaves the rule as it was: it reads back with its old values, it keeps serving, and the same request sent again is refused again. A replace of a FullProxy rule keeps the listening socket. Unless the change is one the rule takes in place, its endpoint pool is built again: the requests waiting in its capacity queue are ended, and its session and conversation affinity and its counts start over.",
+        "description": "Create a new load balancer service. A well-formed request can still be refused by this Gateway's own deployment state with 412 - a vLLM KV-exact rule without the launch seed or without a loadable tokenizer for its model_name, or allowedSources on a rule allocated a slot past the source-check range - and no request body can satisfy such a refusal; GET /status/capabilities reports the same verdicts before submission. A request for a rule that exists replaces it: a request that changes nothing is answered 409 lbrule-exists, and a field the request omits takes its default, except the fields a replace keeps when omitted - id, the administrative state, projectId, annotations, the secondary VIPs, api_key_auth, backend_protocol, half_close_mode, the fc_ fields, pd_cache_threshold, pd_balance_abs_threshold and the three prefix_affinity_ fields. A replace the data plane refuses leaves the rule as it was: it reads back with its old values, it keeps serving, and the same request sent again is refused again. A replace of a FullProxy rule keeps the listening socket. Unless the change is one the rule takes in place, its endpoint pool is built again: the requests waiting in its capacity queue are ended, and its session and conversation affinity and its counts start over.",
         "summary": "Create a new Load balancer service",
         "parameters": [
           {
@@ -30732,7 +30961,7 @@ func init() {
         }
       },
       "patch": {
-        "description": "Updates an existing L4 rule selected by VIP/port/protocol; does not create a missing rule. FullProxy rules are rejected. The handler overlays name, sel, inactiveTimeOut, monitor, probetype, probeport, probereq, proberesp, adminStateUp, pd_cache_threshold and pd_balance_abs_threshold when present, and replaces endpoints or allowedSources when their collection key is present. For the two P/D thresholds, omission retains the stored declaration, explicit 0 resets to the system default, and explicit null is rejected. Changes to security, egress, mode or the identifying tuple are guarded as immutable. Empty or null endpoints are rejected; serviceArguments:null does not clear the service configuration. Implementation warning: this is a restricted overlay, not general recursive RFC 7386 support for every LoadbalanceEntry field. Other schema fields are not applied by this handler. Canonical probeTimeout/probeRetries updates miss the handler's incorrectly lowercased presence checks; this is a wiring defect, not an alternate spelling of the API. Existing-member metadata updates also have the limitations documented on endpoints. The L4 path uses in-place reconciliation, but source inspection does not establish runtime connection preservation. Returns 200 on successful apply and 404 when absent; errors, including no-change detection, can prevent a successful apply.",
+        "description": "Updates an existing L4 rule selected by VIP/port/protocol; does not create a missing rule. FullProxy rules are rejected. The handler overlays name, sel, inactiveTimeOut, monitor, probetype, probeport, probereq, proberesp, adminStateUp, pd_cache_threshold and pd_balance_abs_threshold when present, and replaces endpoints or allowedSources when their collection key is present. For the two P/D thresholds, omission retains the stored declaration, explicit 0 resets to the system default, and explicit null is rejected. PATCH cannot set the three prefix_affinity_ fields: they need a FullProxy rule, which PATCH does not reach. An explicit null for any of them is rejected, and prefix_affinity_mode radix on an L4 rule is rejected. Changes to security, egress, mode or the identifying tuple are guarded as immutable. Empty or null endpoints are rejected; serviceArguments:null does not clear the service configuration. Implementation warning: this is a restricted overlay, not general recursive RFC 7386 support for every LoadbalanceEntry field. Other schema fields are not applied by this handler. Canonical probeTimeout/probeRetries updates miss the handler's incorrectly lowercased presence checks; this is a wiring defect, not an alternate spelling of the API. Existing-member metadata updates also have the limitations documented on endpoints. The L4 path uses in-place reconciliation, but source inspection does not establish runtime connection preservation. Returns 200 on successful apply and 404 when absent; errors, including no-change detection, can prevent a successful apply.",
         "consumes": [
           "application/json",
           "application/merge-patch+json"
@@ -43150,6 +43379,34 @@ func init() {
               "description": "Inclusive range end. Zero uses a single service port; a nonzero end below port is rejected after uint16 conversion. Original input range validation is missing, and a port range does not establish FullProxy/L7 attachment support.",
               "type": "integer"
             },
+            "prefix_affinity_balance_abs": {
+              "description": "Prefix affinity balance bound: radix keeps the selector's choice when the matched endpoint has more requests in flight than the least-loaded eligible endpoint by more than this value. On create, omission or 0 stores zero and resolves to 3. On a replace POST, omission keeps the stored value, explicit 0 resets it to 3 and a positive value replaces it. Explicit JSON null is rejected before rule or data-plane mutation. Applied in place to the next request; what was learned is kept. Read back only when nonzero.",
+              "type": "integer",
+              "format": "int32",
+              "default": 3,
+              "maximum": 255,
+              "minimum": 0,
+              "x-nullable": false
+            },
+            "prefix_affinity_match_pct": {
+              "description": "Prefix affinity threshold: the share, in percent, of the request's extracted prefix that must match before radix replaces the selector's choice. On create, omission or 0 stores zero and resolves to 20. On a replace POST, omission keeps the stored value, explicit 0 resets it to 20 and a positive value replaces it. Explicit JSON null is rejected before rule or data-plane mutation. Applied in place to the next request; what was learned is kept. Read back only when nonzero.",
+              "type": "integer",
+              "format": "int32",
+              "default": 20,
+              "maximum": 100,
+              "minimum": 0,
+              "x-nullable": false
+            },
+            "prefix_affinity_mode": {
+              "description": "Prefix affinity for a non-disaggregated fullproxy rule. radix routes a POST /v1/chat/completions request to an eligible endpoint that already served the longest matching prefix of its messages, after the rule's own selector has run; any request radix cannot serve keeps the selector's choice. Requires mode=4, pd_disagg_mode false, kvExactMode 0, sse_mode true and a declared fc_mode of observe or enforce; refused with sel=3 (persistence), with eppEndpoint and with mcp_protocol_version (a stateless MCP rule). A matched session_header_name pins the request; other requests may use radix. A request on an L7 route subset keeps the selector. Omitted on create means off. On a replace POST an omitted value keeps the stored one. Explicit JSON null is rejected. Applied in place: requests in flight complete; switching to off discards what was learned. A stored rule that no longer meets these conditions at restore or boot replay is loaded with off, which it then reads back and saves, and the reason is logged as an error. Read back only when radix.",
+              "type": "string",
+              "default": "off",
+              "enum": [
+                "off",
+                "radix"
+              ],
+              "x-nullable": false
+            },
             "privateIP": {
               "description": "Optional translated/private service IP used for dataplane programming and validated as an IP address. Normal GET does not reconstruct it. L7 attachment still uses externalIP, so private-address listener attachment is not established.",
               "type": "string"
@@ -44779,6 +45036,34 @@ func init() {
         "portMax": {
           "description": "Inclusive range end. Zero uses a single service port; a nonzero end below port is rejected after uint16 conversion. Original input range validation is missing, and a port range does not establish FullProxy/L7 attachment support.",
           "type": "integer"
+        },
+        "prefix_affinity_balance_abs": {
+          "description": "Prefix affinity balance bound: radix keeps the selector's choice when the matched endpoint has more requests in flight than the least-loaded eligible endpoint by more than this value. On create, omission or 0 stores zero and resolves to 3. On a replace POST, omission keeps the stored value, explicit 0 resets it to 3 and a positive value replaces it. Explicit JSON null is rejected before rule or data-plane mutation. Applied in place to the next request; what was learned is kept. Read back only when nonzero.",
+          "type": "integer",
+          "format": "int32",
+          "default": 3,
+          "maximum": 255,
+          "minimum": 0,
+          "x-nullable": false
+        },
+        "prefix_affinity_match_pct": {
+          "description": "Prefix affinity threshold: the share, in percent, of the request's extracted prefix that must match before radix replaces the selector's choice. On create, omission or 0 stores zero and resolves to 20. On a replace POST, omission keeps the stored value, explicit 0 resets it to 20 and a positive value replaces it. Explicit JSON null is rejected before rule or data-plane mutation. Applied in place to the next request; what was learned is kept. Read back only when nonzero.",
+          "type": "integer",
+          "format": "int32",
+          "default": 20,
+          "maximum": 100,
+          "minimum": 0,
+          "x-nullable": false
+        },
+        "prefix_affinity_mode": {
+          "description": "Prefix affinity for a non-disaggregated fullproxy rule. radix routes a POST /v1/chat/completions request to an eligible endpoint that already served the longest matching prefix of its messages, after the rule's own selector has run; any request radix cannot serve keeps the selector's choice. Requires mode=4, pd_disagg_mode false, kvExactMode 0, sse_mode true and a declared fc_mode of observe or enforce; refused with sel=3 (persistence), with eppEndpoint and with mcp_protocol_version (a stateless MCP rule). A matched session_header_name pins the request; other requests may use radix. A request on an L7 route subset keeps the selector. Omitted on create means off. On a replace POST an omitted value keeps the stored one. Explicit JSON null is rejected. Applied in place: requests in flight complete; switching to off discards what was learned. A stored rule that no longer meets these conditions at restore or boot replay is loaded with off, which it then reads back and saves, and the reason is logged as an error. Read back only when radix.",
+          "type": "string",
+          "default": "off",
+          "enum": [
+            "off",
+            "radix"
+          ],
+          "x-nullable": false
         },
         "privateIP": {
           "description": "Optional translated/private service IP used for dataplane programming and validated as an IP address. Normal GET does not reconstruct it. L7 attachment still uses externalIP, so private-address listener attachment is not established.",
@@ -48887,7 +49172,7 @@ func init() {
           "type": "string"
         },
         "features": {
-          "description": "Gateway-only capabilities this build implements, as stable tokens a controller checks before it sends the matching rule fields; absent on builds that predate the field. \"epp\": loadbalancer rules accept the Endpoint Picker fields (eppEndpoint, eppFailureMode, eppTimeoutMs, eppPlaintext) and the data plane consults the picker. \"api_key_auth\": the serviceArguments api_key_auth credential-policy declaration is accepted and enforced. \"jwt_auth_profile\": the Bearer arm (api_key_auth \"jwt\" and \"apikey-or-jwt\") and the jwt_auth_profile reference are accepted and enforced. \"no_endpoint_rule\": a host|path fullproxy rule is accepted with no endpoints, created or replaced, and answers the requests it takes by serviceArguments.no_endpoint_status (503 no_healthy_backend or 500 no_backend) on HTTP/1.1 and HTTP/2; emptying or refilling it is applied in place, so its requests never reach another rule in between. \"wildcard_host\": a serviceArguments.host \"*.\u003csuffix\u003e\" routes the requests whose host has one or more labels in front of \u003csuffix\u003e (Gateway API hostname semantics), after the exact host and before the host-less rules, on HTTP/1.1 and HTTP/2; any other host holding \"*\" is refused 400, and hosts compare without case. The REST layer ignores fields it does not know, so a build without a token would install a rule WITHOUT that policy and report success: a controller that does not find the token for a field it needs must not send the rule.",
+          "description": "Gateway-only capabilities this build implements, as stable tokens a controller checks before it sends the matching rule fields; absent on builds that predate the field. \"epp\": loadbalancer rules accept the Endpoint Picker fields (eppEndpoint, eppFailureMode, eppTimeoutMs, eppPlaintext) and the data plane consults the picker. \"api_key_auth\": the serviceArguments api_key_auth credential-policy declaration is accepted and enforced. \"jwt_auth_profile\": the Bearer arm (api_key_auth \"jwt\" and \"apikey-or-jwt\") and the jwt_auth_profile reference are accepted and enforced. \"no_endpoint_rule\": a host|path fullproxy rule is accepted with no endpoints, created or replaced, and answers the requests it takes by serviceArguments.no_endpoint_status (503 no_healthy_backend or 500 no_backend) on HTTP/1.1 and HTTP/2; emptying or refilling it is applied in place, so its requests never reach another rule in between. \"wildcard_host\": a serviceArguments.host \"*.\u003csuffix\u003e\" routes the requests whose host has one or more labels in front of \u003csuffix\u003e (Gateway API hostname semantics), after the exact host and before the host-less rules, on HTTP/1.1 and HTTP/2; any other host holding \"*\" is refused 400, and hosts compare without case. \"prefix_affinity\": serviceArguments prefix_affinity_mode, prefix_affinity_match_pct and prefix_affinity_balance_abs are accepted, checked against the rule's other fields and applied in place on a replace POST. The REST layer ignores fields it does not know, so a build without a token would install a rule WITHOUT that policy and report success: a controller that does not find the token for a field it needs must not send the rule.",
           "type": "array",
           "items": {
             "type": "string"
@@ -49569,6 +49854,207 @@ func init() {
             ]
           }
         ]
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-FULLPROXY",
+        "kind": "requires",
+        "message": "Prefix affinity requires fullproxy mode.",
+        "require": [
+          {
+            "field": "/serviceArguments/mode",
+            "missing": 0,
+            "operator": "in",
+            "values": [
+              4
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-NON-PD",
+        "kind": "requires",
+        "message": "Prefix affinity is for non-disaggregated rules; P/D has its own affinity.",
+        "require": [
+          {
+            "field": "/serviceArguments/pd_disagg_mode",
+            "missing": false,
+            "operator": "in",
+            "values": [
+              false
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-EXACT-OFF",
+        "kind": "requires",
+        "message": "Prefix affinity requires kvExactMode 0.",
+        "require": [
+          {
+            "field": "/serviceArguments/kvExactMode",
+            "missing": 0,
+            "operator": "in",
+            "values": [
+              0
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-FC-DECLARED",
+        "kind": "requires",
+        "message": "Prefix affinity requires a declared fc_mode of observe or enforce.",
+        "require": [
+          {
+            "field": "/serviceArguments/fc_mode",
+            "operator": "in",
+            "values": [
+              "observe",
+              "enforce"
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-SSE",
+        "kind": "requires",
+        "message": "Prefix affinity requires sse_mode.",
+        "require": [
+          {
+            "field": "/serviceArguments/sse_mode",
+            "missing": false,
+            "operator": "in",
+            "values": [
+              true
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-NOT-STICKY",
+        "kind": "requires",
+        "message": "Prefix affinity cannot be combined with the persistence selector (sel=3).",
+        "require": [
+          {
+            "field": "/serviceArguments/sel",
+            "missing": 0,
+            "operator": "in",
+            "values": [
+              0,
+              1,
+              2,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-NO-EPP",
+        "kind": "requires",
+        "message": "Prefix affinity cannot be combined with an Endpoint Picker (eppEndpoint).",
+        "require": [
+          {
+            "field": "/serviceArguments/eppEndpoint",
+            "missing": "",
+            "operator": "in",
+            "values": [
+              ""
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
+      },
+      {
+        "enforcement": "server-static",
+        "evidence": "pkg/loxinet/rules_prefix_affinity.go:prefixAffinityValidate",
+        "id": "LB-RADIX-NO-MCP",
+        "kind": "requires",
+        "message": "Prefix affinity is not supported on a stateless MCP rule (mcp_protocol_version).",
+        "require": [
+          {
+            "field": "/serviceArguments/mcp_protocol_version",
+            "missing": "",
+            "operator": "in",
+            "values": [
+              ""
+            ]
+          }
+        ],
+        "when": {
+          "field": "/serviceArguments/prefix_affinity_mode",
+          "operator": "in",
+          "values": [
+            "radix"
+          ]
+        }
       }
     ],
     "scope": "#/definitions/LoadbalanceEntry",

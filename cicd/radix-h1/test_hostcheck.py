@@ -166,6 +166,34 @@ class HostCheck(unittest.TestCase):
         self.move_attachment("207 ", "/sys/fs/cgroup/system.slice/" + SCENARIO[1])
         self.assertSTOP("program 207")
 
+    # ---- bpftool 5.15 (Ubuntu 22.04) names the attach types differently ----
+    def bpftool_5_15(self):
+        """Rewrite the cgroup tree as bpftool 5.15 prints it: "device",
+        "ingress" and "egress" for cgroup_device, cgroup_inet_ingress and
+        cgroup_inet_egress. The program types of bpftool prog are the same."""
+        p = self.snap(TAG)["cgroup"]
+        with open(p) as f:
+            s = f.read()
+        for new, old in (("device", "cgroup_device"), ("ingress", "cgroup_inet_ingress"),
+                         ("egress", "cgroup_inet_egress")):
+            self.assertIn(" %s " % old, s)
+            s = s.replace(" %s " % old, " %s " % new)
+        self.assertNotIn("cgroup_", s)
+        with open(p, "w") as f:
+            f.write(s)
+
+    def test_bpftool_5_15_device_filters_on_scenario_containers_pass(self):
+        self.bpftool_5_15()
+        notes = self.assertOK()
+        self.assertTrue(any("runtime cgroup_device filters under the other scenario containers: 4" in n
+                            for n in notes), notes)
+
+    def test_bpftool_5_15_device_filter_on_a_foreign_docker_scope_stops(self):
+        self.bpftool_5_15()
+        self.move_attachment("206 ", STRANGER)
+        problems = self.assertSTOP("program 206", STRANGER)
+        self.assertEqual(len(problems), 1, problems)
+
 
 if __name__ == "__main__":
     unittest.main()

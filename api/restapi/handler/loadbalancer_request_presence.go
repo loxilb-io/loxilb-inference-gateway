@@ -134,6 +134,17 @@ func (p *loadbalancerRequestPresence) validatePDThresholds() error {
 	return nil
 }
 
+// validatePrefixAffinity refuses an explicit null for the three prefix
+// affinity fields: go-swagger decodes it to the same zero as an omission.
+func (p *loadbalancerRequestPresence) validatePrefixAffinity() error {
+	for _, key := range []string{"prefix_affinity_mode", "prefix_affinity_match_pct", "prefix_affinity_balance_abs"} {
+		if p.svcIsNull(key) {
+			return fmt.Errorf("%s must not be null", key)
+		}
+	}
+	return nil
+}
+
 // validateKVNumericArguments performs the semantic and destination-width
 // checks before handlers narrow generated signed values into uint32/uint16.
 // Zero is an intentional declaration sentinel for these fields. JSON null is
@@ -655,5 +666,25 @@ func (p *loadbalancerRequestPresence) applyPDThresholds(
 	if p.svcPresent("pd_balance_abs_threshold") || src.PdBalanceAbsThreshold != 0 {
 		dst.PDBalanceAbsThreshold = uint8(src.PdBalanceAbsThreshold)
 		dst.PDBalanceAbsThresholdPresent = p.svcPresent("pd_balance_abs_threshold")
+	}
+}
+
+// applyPrefixAffinity copies the prefix affinity declaration the way
+// applyPDThresholds does; an omitted mode keeps what dst holds (the stored
+// mode for PATCH, "" for POST, which the rule layer merges on a replace).
+func (p *loadbalancerRequestPresence) applyPrefixAffinity(
+	dst *cmn.LbServiceArg,
+	src *models.LoadbalanceEntryServiceArguments,
+) {
+	if p.svcPresent("prefix_affinity_mode") || src.PrefixAffinityMode != "" {
+		dst.PrefixAffinityMode = src.PrefixAffinityMode
+	}
+	if p.svcPresent("prefix_affinity_match_pct") || src.PrefixAffinityMatchPct != 0 {
+		dst.PrefixAffinityMatchPct = uint8(src.PrefixAffinityMatchPct)
+		dst.PrefixAffinityMatchPctPresent = p.svcPresent("prefix_affinity_match_pct")
+	}
+	if p.svcPresent("prefix_affinity_balance_abs") || src.PrefixAffinityBalanceAbs != 0 {
+		dst.PrefixAffinityBalanceAbs = uint8(src.PrefixAffinityBalanceAbs)
+		dst.PrefixAffinityBalanceAbsPresent = p.svcPresent("prefix_affinity_balance_abs")
 	}
 }

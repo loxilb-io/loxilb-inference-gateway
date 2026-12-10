@@ -96,6 +96,35 @@ snake_case (`pd_disagg_mode`, `sse_mode`, `model_name`, …) vs camelCase (`kvEx
 > weighs more than the streams it has in flight, and closing it leaves the
 > endpoint's load exactly where its remaining streams put it.
 
+**Prefix affinity (radix) — non-disaggregated rules** (how it routes: [doc 04 §1.1](04-ai-gateway-l7.md#11-prefix-affinity-radix))
+
+| Field | Type | Notes |
+|---|---|---|
+| `prefix_affinity_mode` | string | `off` or `radix`. `radix` sends a `POST /v1/chat/completions` request to the endpoint that already served the longest matching prefix of its messages, after the rule's own selector has run. Requires `mode: 4`, `pd_disagg_mode` false, `kvExactMode` `0`, `sse_mode: true` and a declared `fc_mode` of `observe` or `enforce`; refused with `sel: 3`, with `eppEndpoint` and with `mcp_protocol_version` (`400`, text below). Omitted on create means `off`; on a replace an omitted mode keeps the stored one; `null` is rejected. A change is applied in place: requests in flight complete, and `off` discards what was learned. Read back only when `radix`. |
+| `prefix_affinity_match_pct` | int | `0`–`100`: the share of the request's prefix that must match before radix replaces the selector's choice. Create omission/`0` uses `20`; on a replace omission retains, explicit `0` resets to `20`; `null` is rejected. Applied in place; what was learned is kept. Read back only when nonzero. |
+| `prefix_affinity_balance_abs` | int | `0`–`255`: radix keeps the selector's choice when the matched endpoint has more requests in flight than the least-loaded eligible endpoint by more than this value. Create omission/`0` uses `3`; replace, `null` and read-back as `prefix_affinity_match_pct`. |
+
+A refused declaration answers `400` with one of these `result` texts and leaves the stored rule as it was:
+
+| Combination with `prefix_affinity_mode: radix` | `result` |
+|---|---|
+| `mode` other than `4` | `prefix_affinity_mode radix requires fullproxy mode (mode=4)` |
+| `pd_disagg_mode: true` | `prefix_affinity_mode radix is not supported with pd_disagg_mode` |
+| `kvExactMode` other than `0` | `prefix_affinity_mode radix requires kvExactMode 0` |
+| `fc_mode` omitted, `inherit` or `off` (as the replace leaves it) | `prefix_affinity_mode radix requires a declared fc_mode of observe or enforce` |
+| `sse_mode` false (as the replace leaves it) | `prefix_affinity_mode radix requires sse_mode` |
+| `sel: 3` | `prefix_affinity_mode radix cannot be combined with sel=3 (persistence)` |
+| `eppEndpoint` set | `prefix_affinity_mode radix cannot be combined with eppEndpoint` |
+| `mcp_protocol_version` set | `prefix_affinity_mode radix is not supported with mcp_protocol_version` |
+
+Because an omitted mode keeps the stored one, a replace that turns `sse_mode` or `fc_mode` off on a
+radix rule is refused unless it also sends `prefix_affinity_mode: "off"`. A replace that changes only
+these three fields answers `200` and is applied in place; one that changes nothing answers `409`
+(`lbrule-exists`). A stored rule that no longer passes these checks at a snapshot restore or at boot
+is loaded with `off`, reads back and is saved as `off`, and an error line in the gateway log names
+the rule and the reason. Builds that take these fields advertise `prefix_affinity` in
+`GET /version` `features`.
+
 **Prefill/Decode disaggregation**
 
 | Field | Type | Notes |

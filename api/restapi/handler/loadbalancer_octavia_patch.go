@@ -75,6 +75,9 @@ func ConfigPatchLoadbalancer(params operations.PatchConfigLoadbalancerExternalip
 	if err := pres.validatePDThresholds(); err != nil {
 		return patchErr(err.Error())
 	}
+	if err := pres.validatePrefixAffinity(); err != nil {
+		return patchErr(err.Error())
+	}
 	if err := pres.validateUnsupportedKVNumericPatch(); err != nil {
 		return patchErr(err.Error())
 	}
@@ -159,6 +162,7 @@ func ConfigPatchLoadbalancer(params operations.PatchConfigLoadbalancerExternalip
 	if pb != nil && pb.ServiceArguments != nil {
 		sa := pb.ServiceArguments
 		pres.applyPDThresholds(&merged.Serv, sa)
+		pres.applyPrefixAffinity(&merged.Serv, sa)
 		pres.applyFcQueue(&merged.Serv, sa)
 		pres.applyFcGate(&merged.Serv, sa)
 		pres.applyFcBand(&merged.Serv, sa)

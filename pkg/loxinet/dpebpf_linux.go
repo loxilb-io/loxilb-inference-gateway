@@ -1887,6 +1887,10 @@ func DpLBRuleMod(w *LBDpWorkQ) int {
 	balanceThreshold := pdBalanceAbsThresholdEffective(w.PDBalanceAbsThreshold)
 	dat.pd_cache_threshold = C.uint8_t(cacheThreshold)
 	dat.pd_balance_abs_threshold = C.uint8_t(balanceThreshold)
+	// Prefix affinity of the rule's pool, thresholds resolved.
+	dat.prefix_affinity_mode = C.uint8_t(w.PrefixAffinityMode)
+	dat.prefix_affinity_match_pct = C.uint8_t(prefixAffinityEffective(w.PrefixAffinityMatchPct, prefixAffinityMatchPctDefault))
+	dat.prefix_affinity_balance_abs = C.uint8_t(prefixAffinityEffective(w.PrefixAffinityBalanceAbs, prefixAffinityBalanceAbsDefault))
 
 	// Capacity admission queue of the rule's pool, as declared (0 = the
 	// process default from the environment applies in the data plane).
