@@ -1381,7 +1381,18 @@ func (s *SockproxySync) applyQuotaSnapshotChunk(store *rl.RateLimiterStore, batc
 	s.quotaSnapshotMu.Lock()
 	defer s.quotaSnapshotMu.Unlock()
 
-	if s.quotaSnapshotMaster.Load() || batch.SnapshotIndex >= batch.SnapshotChunks {
+	if s.quotaSnapshotMaster.Load() {
+		// A master receives snapshots only in a split brain, when both
+		// nodes are masters and push at each other. The counters still
+		// merge, with max on both fields, so nothing is refunded; dropping
+		// them would let a caller spend its quota once on each node. The
+		// chunk does not count toward readiness: a peer must not release a
+		// master that took over without a recent snapshot, and ImportState
+		// never ends a snapshot warm-up.
+		store.ImportState(entries)
+		return
+	}
+	if batch.SnapshotIndex >= batch.SnapshotChunks {
 		return
 	}
 	// Each nonfinal part is full, and even an empty snapshot is sent as
