@@ -347,6 +347,31 @@ else
     code=1
 fi
 
+echo "#########################################"
+echo "Test 12: E2E mTLS Required - 150 New Connections With a Valid Certificate From One Address"
+echo "#########################################"
+
+# Every new connection presents and verifies the client certificate again.
+# A verified connection must not be refused for the connections that came
+# before it from the same address. One shell in the client namespace runs the
+# loop, so the 150 handshakes fall well inside a minute.
+t12_out=$($hexec l3h1 bash -c "for i in \$(seq 1 150); do
+    code=\$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
+        --cacert minica.pem \
+        --cert client1.internal.corp.com/cert.pem \
+        --key client1.internal.corp.com/key.pem \
+        https://${servIP}:2020)
+    echo \"\$i \$? \$code\"
+done")
+t12_ok=$(awk '$3 == 200' <<< "$t12_out" | wc -l)
+t12_first=$(awk '$3 != 200 {print "#" $1 " curl=" $2 " http=" $3; exit}' <<< "$t12_out")
+if [[ $t12_ok -eq 150 ]]; then
+    echo "  Test 12: 150 of 150 verified connections answered 200 [OK]"
+else
+    echo "  Test 12: $t12_ok of 150 verified connections answered 200, first refused: ${t12_first:-none} [FAILED]"
+    code=1
+fi
+
 bash ./validate_frontend_mtls_sni.sh "$servIP" || code=1
 
 # A rule that takes over a kept listener: runs while the backends are up, and
