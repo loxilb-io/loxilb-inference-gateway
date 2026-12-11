@@ -471,6 +471,118 @@ for f in reject twohost; do
   chk "OW-$f" "request 2 at a backend" false "$(field "$r" r2_reached)"
 done
 
+echo "--- FF: forwarded_for: X-Forwarded-For, -Proto and -Host set by the gateway on every request; what the client wrote under those names never reaches the backend"
+ffv() { $hexec l3ep1 cat /tmp/l7sec-$1.events | jq -r '"\(.line) \(.xff)/\(.xfp)/\(.xfh) \(.n_xff)\(.n_xfp)\(.n_xfh) \(.bsum)"' | paste -sd'|' -; }
+lbsa() { $dexec llb1 curl -s $API/loadbalancer/all | jq -c --argjson p "$1" ".lbAttr[] | select(.serviceArguments.port==\$p) | .serviceArguments.$2"; }
+FF=',"forwarded_for":true'
+chk RULE "FF forwarded_for, plain :2141 -> 8110" 200 "$(rule 2141 8110 120 "$FF")"
+chk RULE "FF forwarded_for, plain :2142 -> 8110" 200 "$(rule 2142 8110 120 "$FF")"
+chk RULE "FF policy on :2142" 204 "$(policy 2142)"
+chk RULE "FF forwarded_for, HTTPS :2143 -> 8110" 200 "$(rule 2143 8110 120 "$FF,\"security\":1")"
+chk RULE "FF no forwarded_for, HTTPS :2144 -> 8110" 200 "$(rule 2144 8110 120 ',"security":1')"
+chk RULE "FF forwarded_for, plain :2146 -> 8110 (replaced on an open connection)" 200 "$(rule 2146 8110 120 "$FF")"
+chk RULE "FF forwarded_for, plain :2147 -> 8114 (HTTP/2 backend)" 200 "$(rule 2147 8114 120 "$FF")"
+chk RULE "FF no forwarded_for, plain :2148 -> 8114 (HTTP/2 backend)" 200 "$(rule 2148 8114 120)"
+chk RULE "FF forwarded_for, plain :2149 -> 8106 (non-HTTP backend)" 200 "$(rule 2149 8106 120 "$FF")"
+chk RULE "FF forwarded_for with backend_protocol http2: refused" 400 "$(rule 2150 8110 120 "$FF,\"backend_protocol\":\"http2\"")"
+chk RULE "FF forwarded_for with mode 0 (not full proxy): refused" 400 "$($dexec llb1 curl -s -o /dev/null -w '%{http_code}' -X POST $API/loadbalancer -H 'Content-Type: application/json' \
+  -d '{"serviceArguments":{"externalIP":"'$VIP'","port":2150,"protocol":"tcp","sel":0,"mode":0,"forwarded_for":true},"endpoints":[{"endpointIP":"'$EP'","targetPort":8110,"weight":1}]}')"
+chk RULE "FF read back on :2141" true "$(lbsa 2141 forwarded_for)"
+chk RULE "FF read back on :2144 (not set)" null "$(lbsa 2144 forwarded_for)"
+chk RULE "FF /version lists forwarded_for" true "$($dexec llb1 curl -s http://localhost:11111/netlox/v1/version | jq '(.features // []) | index("forwarded_for") != null')"
+sleep 2
+E0=e3b0c44298fc1c14            # the empty body's digest
+R="10.10.10.1/http/app.example 111"    # set by the gateway, plain listener
+RS="10.10.10.1/https/app.example 111"  # set by the gateway, TLS listener
+U="198.51.100.7/https/evil.example 211"  # as the client wrote them
+ff() { # ff <id> <port> <form> <mode> <want statuses> <want backend record, '|' between requests>
+  ev_reset 8110
+  local r; r=$(client $2 "ff:$3" $4); sleep 0.5
+  local fb; fb=$(echo "$r" | jq -r .fb_sum)
+  echo "    $1 $3/$4: $r"
+  chk "$1" "client answers" "$5" "$(field "$r" statuses)"
+  chk "$1" "the backend's record" "${6//FB/$fb}" "$(ffv 8110)"
+}
+ff FF-first       2141 first      plain "[200]"         "GET /ff1 $R $E0"
+ff FF-post        2141 post       plain "[200]"         "POST /ff1 $R FB"
+ff FF-kapost      2141 kapost     plain "[200,200]"     "GET /ff1 $R $E0|POST /ff2 $R FB"
+ff FF-chunked     2141 chunked    plain "[200]"         "POST /ff1 $R FB"
+ff FF-opts        2141 opts       plain "[200]"         "OPTIONS /ff1 $R $E0"
+ff FF-split_name  2141 split_name plain "[200]"         "GET /ff1 $R $E0"
+ff FF-split_end   2141 split_end  plain "[200]"         "GET /ff1 $R $E0"
+ff FF-split_body  2141 split_body plain "[200]"         "POST /ff1 $R FB"
+ff FF-pipe        2141 pipe       plain "[200,200]"     "GET /ff1 $R $E0|GET /ff2 $R $E0"
+ff FF-pipebody    2141 pipebody   plain "[200,200,200]" "POST /ff1 $R FB|POST /ff2 $R FB|GET /ff3 $R $E0"
+ff FF-pipepart    2141 pipepart   plain "[200,200]"     "GET /ff1 $R $E0|POST /ff2 $R FB"
+ff FF-pipepart2   2141 pipepart2  plain "[200,200,200]" "GET /ff1 $R $E0|POST /ff2 $R FB|GET /ff3 $R $E0"
+ff FF-pipepart3   2141 pipepart3  plain "[200,200,200]" "GET /ff1 $R $E0|POST /ff2 $R FB|GET /ff3 $R $E0"
+ff FF-chunkwrites 2141 chunkwrites plain "[200]"        "POST /ff1 $R FB"
+ff FF-kachunk     2141 kachunk    plain "[200,200]"     "GET /ff1 $R $E0|POST /ff2 $R FB"
+ff FF-tls-first   2143 first      tls12 "[200]"         "GET /ff1 $RS $E0"
+ff FF-tls-kapost  2143 kapost     tls13 "[200,200]"     "GET /ff1 $RS $E0|POST /ff2 $RS FB"
+ff FF-tls-chunked 2143 chunked    tls13 "[200]"         "POST /ff1 $RS FB"
+ff FF-tls-split   2143 split_name tls13 "[200]"         "GET /ff1 $RS $E0"
+ff FF-tls-pipe    2143 pipebody   tls13 "[200,200,200]" "POST /ff1 $RS FB|POST /ff2 $RS FB|GET /ff3 $RS $E0"
+ff FF-tls-pipepart 2143 pipepart2 tls13 "[200,200,200]" "GET /ff1 $RS $E0|POST /ff2 $RS FB|GET /ff3 $RS $E0"
+ff FF-pol-kapost  2142 kapost     plain "[200,200]"     "GET /ff1 $R $E0|POST /ff2 $R FB"
+ff FF-pol-admin   2142 admin      plain "[403]"         ""
+ff FF-off-first   2102 first      plain "[200]"         "GET /ff1 $U $E0"
+ff FF-off-kapost  2102 kapost     plain "[200,200]"     "GET /ff1 $U $E0|POST /ff2 $U FB"
+for v in "first GET" "kapost GET" "chunked POST" "opts OPTIONS"; do
+  set -- $v
+  case $1 in
+    kapost) want="GET /ff1 /https/app.example 011 $E0|POST /ff2 /https/app.example 011 FB"; st="[200,200]" ;;
+    chunked) want="POST /ff1 /https/app.example 011 FB"; st="[200]" ;;
+    *) want="$2 /ff1 /https/app.example 011 $E0"; st="[200]" ;;
+  esac
+  ff "FF-https-$1" 2144 "$1:clean" tls13 "$st" "$want"
+done
+for m in plain tls13; do
+  p=2143; [ $m = plain ] && p=2141
+  r=$(client $p "sweep:ff:$EVS" $m)
+  echo "    FF sweep/$m: $(echo "$r" | jq -c '{whole,whole_backend,offsets,status_differs_n,backend_differs_n,status_differs}')"
+  chk "FF-sweep-$m" "offsets whose answer differs from the whole send's" 0 "$(field "$r" status_differs_n)"
+  chk "FF-sweep-$m" "offsets whose backend record differs from the whole send's" 0 "$(field "$r" backend_differs_n)"
+  chk "FF-sweep-$m" "the whole send at the backend" "$([ $m = plain ] && echo http || echo https) 10.10.10.1 app.example 1 1 1" \
+    "$(echo "$r" | jq -r '.whole_backend[0] | "\(.xfp) \(.xff) \(.xfh) \(.n_xff) \(.n_xfp) \(.n_xfh)"')"
+  r=$(client $p "plsweep:ff:$EVS" $m)
+  echo "    FF plsweep/$m: $(echo "$r" | jq -c '{whole,whole_backend,offsets,status_differs_n,backend_differs_n,status_differs}')"
+  chk "FF-plsweep-$m" "offsets whose answers differ from the single write's" 0 "$(field "$r" status_differs_n)"
+  chk "FF-plsweep-$m" "offsets whose backend records differ from the single write's" 0 "$(field "$r" backend_differs_n)"
+  chk "FF-plsweep-$m" "the single write: both requests at the backend with the gateway's values" "1 1 1|1 1 1" \
+    "$(echo "$r" | jq -r '[.whole_backend[] | "\(.n_xff) \(.n_xfp) \(.n_xfh)"] | join("|")')"
+done
+echo "--- FF: a replace turns forwarded_for off and on for the next request of an open connection"
+ev_reset 8110
+$hexec l3h1 python3 "$SDIR/client.py" $VIP 2146 ff:toggle plain > /tmp/l7sec-fftoggle.out 2>&1 &
+tpid=$!
+sleep 1.5
+chk FF-toggle "replaced without forwarded_for" 200 "$(rule 2146 8110 120)"
+chk FF-toggle "read back (not set)" null "$(lbsa 2146 forwarded_for)"
+sleep 3
+chk FF-toggle "replaced with forwarded_for" 200 "$(rule 2146 8110 120 "$FF")"
+wait $tpid
+r=$(tail -1 /tmp/l7sec-fftoggle.out); echo "    FF toggle: $r"
+chk FF-toggle "client answers" "[200,200,200]" "$(field "$r" statuses)"
+chk FF-toggle "one connection at the backend" 1 "$($hexec l3ep1 cat /tmp/l7sec-8110.events | jq -r .conn | sort -u | wc -l)"
+chk FF-toggle "the backend's record: on, off, on" "GET /ff1 $R $E0|GET /ff2 $U $E0|GET /ff3 $R $E0" "$(ffv 8110)"
+echo "--- FF: HTTP/2 (prior knowledge) to a forwarded_for rule; a request the gateway cannot parse"
+h2ff() { $hexec l3h1 curl -s -o /dev/null -w '%{http_code}' -m 5 --http2-prior-knowledge -H 'Host: app.example' \
+  -H 'X-Forwarded-For: 203.0.113.66' -H 'X-Forwarded-For: 198.51.100.7' -H 'X-Forwarded-Proto: https' \
+  -H 'X-Forwarded-Host: evil.example' "http://$VIP:$1/ff1"; }
+ev_reset 8114
+chk FF-h2 "HTTP/2 answer" 200 "$(h2ff 2147)"; sleep 0.5
+chk FF-h2 "the backend's record" "GET /ff1 $R $E0" "$(ffv 8114)"
+ev_reset 8114
+chk FF-h2-off "HTTP/2 answer, no forwarded_for" 200 "$(h2ff 2148)"; sleep 0.5
+chk FF-h2-off "the backend's record (as the client wrote them)" "GET /ff1 $U $E0" "$(ffv 8114)"
+ev_reset 8106
+r=$(client 2149 nonhttp); sleep 0.5
+echo "    FF nonhttp: $r"
+chk FF-nonhttp "client answers" "[400]" "$(field "$r" statuses)"
+chk FF-nonhttp "the connection is closed" true "$(field "$r" closed)"
+chk FF-nonhttp "streams relayed to the backend" 0 "$(ev_count 8106 '"raw"')"
+
 echo "  record: gateway=$($dexec llb1 /root/loxilb-io/loxilb/loxilb --version 2>&1 | tr '\n' ' ' | cut -c1-160)"
 echo ""
 if [ "$code" -eq 0 ]; then

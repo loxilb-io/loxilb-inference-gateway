@@ -93,6 +93,11 @@ Cases:
   stick:<row>:<n>:<events>
                      <n> connections, each GET /ok with the row's header
                      line; reports how many backends took them
+  ff:<form>[:clean]  requests whose heads carry client-written
+                     X-Forwarded-For (two lines), -Proto and -Host (none
+                     with clean), in the named form (FF_FORMS below); reports
+                     the answers and fb_sum, the digest the backend records
+                     for FB, a body that itself looks like header lines
 """
 import json, re, socket, ssl, sys, time
 vip, port, case = sys.argv[1], int(sys.argv[2]), sys.argv[3]
@@ -176,6 +181,22 @@ def req1(kind, seq):
     return b"GET /ok HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s\r\n\r\n" % seq.encode()
 
 
+# Client-written X-Forwarded-* lines, two of one name and the names in
+# three cases; and a body that looks like header lines, which no rewrite
+# of a head may touch.
+FF_SPOOF = ("X-Forwarded-For: 203.0.113.66\r\nx-forwarded-for: 198.51.100.7\r\n"
+            "X-Forwarded-Proto: https\r\nX-FORWARDED-HOST: evil.example\r\n")
+FB = b"X-Forwarded-For: 192.0.2.9\r\nHost: body.example\r\n\r\n"
+
+
+def ff_head(method, path, spoof, extra=""):
+    return ("%s %s HTTP/1.1\r\nHost: app.example\r\n%s%s\r\n" % (method, path, spoof, extra)).encode()
+
+
+def ff_chunked(body):
+    return b"%x\r\n%s\r\n%x\r\n%s\r\n0\r\n\r\n" % (10, body[:10], len(body) - 10, body[10:])
+
+
 ONE = {
     "dup_cl": "POST /allowed HTTP/1.1\r\n" + H + "Content-Length: 5\r\nContent-Length: 5\r\n\r\nhello",
     "obs_fold": "GET /allowed HTTP/1.1\r\n" + H + "X-A: a\r\n b\r\n\r\n",
@@ -187,7 +208,8 @@ ONE = {
 
 out = {"case": case, "mode": mode}
 # The rows sent as a pipelined request 2 (plsweep).
-ROWS2 = {"hdr": ("/ok", "Host: app.example\r\nX-Smuggled: admin\r\n")}
+ROWS2 = {"hdr": ("/ok", "Host: app.example\r\nX-Smuggled: admin\r\n"),
+         "ff": ("/ok", "Host: app.example\r\n" + FF_SPOOF)}
 
 if case in ONE:
     out.update(one(ONE[case].encode()))
@@ -243,8 +265,10 @@ elif case.startswith("sweep:"):
         "xapikey":   ("/ok", "Host: app.example\r\nX-Api-Key: k-should-not-pass\r\n"),
         "identity":  ("/ok", "Host: app.example\r\nX-Auth-User: someone\r\n"),
         "xff":       ("/ok", "Host: app.example\r\nX-Forwarded-For: 203.0.113.66\r\n"),
+        "ff":        ("/ok", "Host: app.example\r\n" + FF_SPOOF),
     }
     path, hdrs = ROWS[row]
+    FFK = ("xfp", "n_xff", "n_xfp", "n_xfh") if row == "ff" else ()
     def head(seq): return ("GET %s HTTP/1.1\r\n%sX-Seq: %s\r\nConnection: close\r\n\r\n" % (path, hdrs, seq)).encode()
     def send(seq, cut):
         h = head(seq)
@@ -263,7 +287,7 @@ elif case.startswith("sweep:"):
                 for l in open(f):
                     d = json.loads(l)
                     if d.get("seq") == seq:
-                        out.append({k: d.get(k) for k in ("line", "host", "x_smuggled", "cookie", "x_api_key", "x_auth", "xff", "xfh")} | {"be": f})
+                        out.append({k: d.get(k) for k in ("line", "host", "x_smuggled", "cookie", "x_api_key", "x_auth", "xff", "xfh") + FFK} | {"be": f})
             except FileNotFoundError:
                 pass
         return out
@@ -289,6 +313,7 @@ elif case.startswith("plsweep:"):
     # the single write's.
     _, row, evs = case.split(":", 2)
     path, hdrs = ROWS2[row]
+    FFK = ("xff", "xfp", "xfh", "n_xff", "n_xfp", "n_xfh") if row == "ff" else ()
     tag = "pl-%s-%s-%d" % (row, mode, int(time.time() * 1000) % 100000000)
     r1 = lambda t: ("GET /ok HTTP/1.1\r\nHost: app.example\r\nX-Seq: %s-1\r\n\r\n" % t).encode()
     r2 = lambda t: ("GET %s HTTP/1.1\r\n%sX-Seq: %s-2\r\nConnection: close\r\n\r\n" % (path, hdrs, t)).encode()
@@ -309,7 +334,7 @@ elif case.startswith("plsweep:"):
                 for l in open(f):
                     d = json.loads(l)
                     if d.get("seq") in (t + "-1", t + "-2"):
-                        out_.append({k: d.get(k) for k in ("line", "host", "x_smuggled", "cookie")} | {"n": d["seq"][-1], "be": f})
+                        out_.append({k: d.get(k) for k in ("line", "host", "x_smuggled", "cookie") + FFK} | {"n": d["seq"][-1], "be": f})
             except FileNotFoundError:
                 pass
         return out_
@@ -946,6 +971,48 @@ elif case == "xff_ka":
     s.sendall(("GET /allowed HTTP/1.1\r\n" + H + F + "X-Smuggled: xff-second\r\n\r\n").encode())
     b, closed = drain(s, 1.5)
     out.update({"statuses": stat(a) + stat(b), "closed": closed})
+elif case.startswith("ff:"):
+    # FF_FORMS: each a list of (delay before the write, bytes); a delay of
+    # None reads the answers so far first (a kept connection's next request).
+    form = case.split(":")[1]
+    sp = "" if case.endswith(":clean") else FF_SPOOF
+    G = lambda p, x="": ff_head("GET", p, sp, x)
+    P = lambda p: ff_head("POST", p, sp, "Content-Length: %d\r\n" % len(FB)) + FB
+    C = lambda p: ff_head("POST", p, sp, "Transfer-Encoding: chunked\r\n") + ff_chunked(FB)
+    g1 = G("/ff1")
+    cut = g1.index(b"X-Forwar") + 8 if sp else g1.index(b"Host:") + 3
+    pp = ff_head("POST", "/ff2", sp, "Content-Length: %d\r\n" % len(FB))
+    FF_FORMS = {
+        "first":      [(0, g1)],
+        "post":       [(0, P("/ff1"))],
+        "kapost":     [(0, g1), (None, P("/ff2"))],
+        "chunked":    [(0, C("/ff1"))],
+        "opts":       [(0, ff_head("OPTIONS", "/ff1", sp))],
+        "split_name": [(0, g1[:cut]), (0.3, g1[cut:])],
+        "split_end":  [(0, g1[:-1]), (0.3, g1[-1:])],
+        "split_body": [(0, P("/ff1")[:-len(FB) + 5]), (0.3, P("/ff1")[-len(FB) + 5:])],
+        "pipe":       [(0, g1 + G("/ff2"))],
+        "pipebody":   [(0, P("/ff1") + C("/ff2") + G("/ff3"))],
+        "pipepart":   [(0, g1 + pp + FB[:10]), (0.3, FB[10:])],
+        "pipepart2":  [(0, g1 + pp + FB[:10]), (0.3, FB[10:] + G("/ff3"))],
+        "pipepart3":  [(0, g1 + pp + FB[:10]), (0.3, FB[10:] + G("/ff3")[:20]), (0.3, G("/ff3")[20:])],
+        "chunkwrites": [(0, C("/ff1")[:-25]), (0.2, C("/ff1")[-25:-5]), (0.2, C("/ff1")[-5:])],
+        "kachunk":    [(0, g1), (None, C("/ff2")[:-25]), (0.2, C("/ff2")[-25:])],
+        "admin":      [(0, G("/admin"))],
+        "toggle":     [(0, g1), (3, G("/ff2")), (3, G("/ff3"))],
+    }
+    s = conn(); got = b""; closed = False
+    for d, b in FF_FORMS[form]:
+        if d is None:
+            a, closed = drain(s, 1.0); got += a
+        elif d:
+            time.sleep(d)
+        try: s.sendall(b)
+        except (ConnectionError, ssl.SSLError): closed = True; break
+    a, c2 = drain(s, 1.5); got += a
+    import hashlib
+    out.update({"statuses": stat_all(got), "closed": closed or c2,
+                "fb_sum": hashlib.sha256(FB).hexdigest()[:16]})
 else:
     sys.exit("unknown case " + case)
 print(json.dumps(out))

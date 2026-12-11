@@ -80,6 +80,7 @@ func fullFieldLbRule() cmn.LbRuleMod {
 			PathPrefix:         "/v1",
 			PathMatchMode:      "prefix",
 			NoEndpointStatus:   500,
+			ForwardedFor:       true,
 			ProxyProtocolV2:    true,
 			SockMapMode:        cmn.SockMapModeBoth,
 			Egress:             true,

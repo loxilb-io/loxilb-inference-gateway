@@ -89,6 +89,14 @@ The header is the listener's, like its TLS context (§2): rules that share an ad
 protocol send the same `hsts_max_age` and, when it is not `0`, the same `hsts_include_subdomains` and
 `hsts_preload`. A rule that sends other values is refused with 400.
 
+**Forwarded headers.** An HTTPS listener adds `X-Forwarded-Proto: https` and, when the request has
+exactly one `Host` of at most 255 bytes, `X-Forwarded-Host` with its value, whatever the request's
+method or body framing (chunked included). They are added to what the client sent under those names,
+not in place of it. A later request of a keep-alive connection gets them when its head starts a read
+and ends in it; one whose head is split across reads, or that follows another request in the same
+read, may not. A rule that sets `forwarded_for` writes `X-Forwarded-For`, `-Proto` and `-Host` itself
+on every request and removes the client's first ([doc 05](05-rest-api-reference.md)).
+
 ---
 
 ## 4. mTLS — client certificates, CRL & SAN/CN matching

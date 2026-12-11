@@ -153,6 +153,8 @@ func ConfigPostLoadbalancer(params operations.PostConfigLoadbalancerParams, prin
 	}
 	// What the rule answers while it has no endpoints: 0 (absent) is 503.
 	lbRules.Serv.NoEndpointStatus = int(params.Attr.ServiceArguments.NoEndpointStatus)
+	// The rule writes X-Forwarded-For, -Proto and -Host itself (rules_forwarded_for.go).
+	lbRules.Serv.ForwardedFor = params.Attr.ServiceArguments.ForwardedFor
 
 	lbRules.Serv.ProxyProtocolV2 = params.Attr.ServiceArguments.Proxyprotocolv2
 	// Directional sockmap acceleration - optional; nil/absent means "off" (domain treats "" as off)
@@ -660,6 +662,7 @@ func serializeLBRule(lb cmn.LbRuleMod) *models.LoadbalanceEntry {
 	}
 	tmpSvc.Proxyprotocolv2 = lb.Serv.ProxyProtocolV2
 	tmpSvc.NoEndpointStatus = int32(lb.Serv.NoEndpointStatus) // absent on a rule that may not have no endpoints
+	tmpSvc.ForwardedFor = lb.Serv.ForwardedFor
 	tmpSvc.Egress = lb.Serv.Egress
 	tmpSvc.TraceType = lb.Serv.TraceType // Tracing catalog (independent from GPU routing)
 	// Backend protocol capability - only meaningful for fullproxy mode (mode 4)

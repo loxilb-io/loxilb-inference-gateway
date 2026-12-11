@@ -84,12 +84,17 @@ const (
 	// prefix_affinity_match_pct and prefix_affinity_balance_abs are accepted
 	// and applied in place on a replace.
 	FeaturePrefixAffinity = "prefix_affinity"
+	// FeatureForwardedFor - serviceArguments.forwarded_for: every request a
+	// rule with it set takes leaves with X-Forwarded-For, X-Forwarded-Proto
+	// and X-Forwarded-Host written by the gateway, the client's removed.
+	FeatureForwardedFor = "forwarded_for"
 )
 
 // VersionFeatures - the features this build advertises, in a fixed order. A
 // fresh slice each call: callers may append to it.
 func VersionFeatures() []string {
-	return []string{FeatureEpp, FeatureAPIKeyAuth, FeatureJWTAuthProfile, FeatureNoEndpointRule, FeatureWildcardHost, FeaturePrefixAffinity}
+	return []string{FeatureEpp, FeatureAPIKeyAuth, FeatureJWTAuthProfile, FeatureNoEndpointRule, FeatureWildcardHost,
+		FeaturePrefixAffinity, FeatureForwardedFor}
 }
 
 // The answers no_endpoint_status may name: what a rule with no endpoints
@@ -1152,6 +1157,12 @@ type LbServiceArg struct {
 	// takes 500 (see the rules' zero-endpoint conditions); read back on such
 	// a rule as the value in force, absent on any other.
 	NoEndpointStatus int `json:"no_endpoint_status,omitempty"`
+	// ForwardedFor - every request the rule takes, HTTP/1.1 and HTTP/2, leaves
+	// with X-Forwarded-For (the client socket's peer), X-Forwarded-Proto (the
+	// client connection's scheme) and X-Forwarded-Host (the request's own
+	// host) written by the gateway; what the client sent under those names is
+	// removed. A fullproxy tcp rule whose backend_protocol is http1 only.
+	ForwardedFor bool `json:"forwarded_for,omitempty"`
 	// ProxyProtocolV2 - Enable proxy protocol v2
 	ProxyProtocolV2 bool `json:"proxyprotocolv2"`
 	// SockMapMode - Directional sockmap acceleration for this FullProxy service.
