@@ -11,7 +11,9 @@ HA timer. A BFD peer heard during that wait still takes part in the election.
 If XSync settles early, BFD uses its normal detection interval to distinguish
 ordinary startup negotiation from a missing peer. Runtime peer loss continues
 to use BFD detection. A genuine partition can temporarily leave both nodes
-active. When communication resumes, the two active ranks order the tie.
+active. While XSync still connects them, each merges the token-quota spend
+the other pushes, so a caller cannot spend its quota once on each node. When
+communication resumes, the two active ranks order the tie.
 
 A returning node starts as a candidate and stays BACKUP when it hears an active
 peer. Automatic L2 VIP advertisement begins only after an election outcome.

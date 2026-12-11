@@ -33,6 +33,7 @@ cd cicd && ./run_product_harness.sh ai-qos-ha-sync
 |---|---|
 | SYNC-1 | RateLimiterSync RPCs actually complete from the elected master |
 | SYNC-2 | a node holding no MASTER cluster instance sends none |
+| SYNC-3 | before any bucket is charged, the master still pushes complete (empty) snapshots, and they make the standby ready |
 | QOS-HA-002 | per-tenant token quota debt refuses at the other node |
 | QOS-HA-003 | per-tenant-per-model quota debt refuses at the other node |
 | QOS-HA-004 | per-key (`kq:`) quota debt refuses at the other node |

@@ -1362,6 +1362,54 @@ func TestManagedQuotaSnapshotCompletion(t *testing.T) {
 	requireWarming("peer cannot release a strict cold master", true)
 }
 
+// TestManagedQuotaSplitBrainMergesThePeersSpend: when BFD is cut and both
+// nodes of a managed pair are masters, each pushes complete snapshots at the
+// other. A master must still merge the counters in them, or a caller spends
+// its quota once on each node. Merging must not confirm readiness, so the
+// strict cold master stays warming.
+func TestManagedQuotaSplitBrainMergesThePeersSpend(t *testing.T) {
+	const host = "192.0.2.95"
+	coord := newTestCoordinator(newMockApplier(0))
+	store := rl.New()
+	store.StartQuotaSnapshotWarmup(0, nil)
+	coord.quotaSnapshotPeer = host
+	coord.quotaSnapshotStrict = true
+	coord.SetRateLimiterStore(store)
+	// The receiver publishes a limit for each tenant first, so the debt has a
+	// denominator to be read against.
+	store.AllowTokens("split-spender", 1, 1000, 0)
+	store.AllowTokens("split-control", 1, 1000, 0)
+
+	coord.updateQuotaSnapshotRole(true)
+	if !coord.quotaSnapshotMaster.Load() || !store.QuotaWarming() {
+		t.Fatalf("setup: want a strict cold master (master=%t warming=%t)",
+			coord.quotaSnapshotMaster.Load(), store.QuotaWarming())
+	}
+
+	// A drain time well ahead of now is what "this tenant has spent" looks
+	// like on the wire.
+	tat := time.Now().Add(90 * time.Second).UnixMilli()
+	if err := coord.ApplyRateLimiterBatch(host+":40321", &RateLimiterBatch{
+		SnapshotId: 1, SnapshotChunks: 1,
+		Entries: []*RateLimiterEntry{
+			{KeyId: rl.ScopeSentinelKeyID, IsTenant: true},
+			{KeyId: "t:split-spender", IsTenant: true, TokensConsumed: tat, EpochStartTs: 1},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if !store.IsTokenQuotaExceeded("split-spender") {
+		t.Errorf("the peer master's spend did not merge: the tenant can spend its quota again here")
+	}
+	if store.IsTokenQuotaExceeded("split-control") {
+		t.Errorf("control: a tenant the peer never charged is refused, so the refusal above proves nothing")
+	}
+	if !store.QuotaWarming() {
+		t.Errorf("the peer's snapshot released a strict cold master")
+	}
+}
+
 type failedQuotaTransport struct {
 	XSyncClient
 	closed int

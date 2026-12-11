@@ -280,6 +280,14 @@ inference-gateway delta is enumerated in detail.
   size; the choice is made per listener (see Known issues). Present in
   v0.9.9.2. Requires the datapath at `e8d13f9`.
 
+- On a two-node L2 pair, a node that was master dropped the token-quota
+  snapshots its peer pushed. When the pair split and both nodes became
+  masters, neither merged the other's spend, so a caller could spend a
+  tokens-per-minute quota once on each node. A master now merges them, with
+  the same max merge as a standby, so nothing is refunded. A snapshot merged
+  this way does not count as the complete snapshot that
+  `LLB_AI_QUOTA_REQUIRE_SYNC=1` waits for. Present in v0.9.9.2.
+
 ### Known issues
 
 - On an AI-gateway rule, a request refused for capacity while an earlier

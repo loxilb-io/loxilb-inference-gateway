@@ -334,38 +334,64 @@ echo "  elected MASTER=$MASTER ($MVIP)  STANDBY=$STANDBY ($SVIP)"
 
 ##############################################################################
 echo ""
-echo "--- SYNC-3: a master with no quota state must push nothing ---"
+echo "--- SYNC-3: with no quota state, the master's snapshots make the standby ready ---"
 ##############################################################################
 # peer_up is NOT the oracle here. Six sites write that gauge, most of them on
 # the session-sync path, so a peer_up of 1 is consistent with a
 # RateLimiterSync that has never been attempted. The discriminating series is
 # the push-latency histogram's per-RPC count: only sendRateLimiterBatch
 # observes it with rpc="RateLimiterSync", and only after the RPC returned.
-
-RL_BEFORE=$(metric "$MASTER" loxilb_sockproxy_sync_push_latency_seconds_count 'rpc="RateLimiterSync"')
-
-# SYNC-3 first, because it can only be asked BEFORE any AI request is served
-# and the answer is destroyed by the seed below.
 #
-# config.sh has already written a dozen tenant, user and key rate limits, and
-# each of those writes builds a live RPS limiter on the spot. None of them is
-# quota state: an RPS bucket's rate and burst have no field on the sync wire
-# at all, so a peer receiving one gets a name and a timestamp and skips it.
-# With no bucket yet charged there is therefore nothing to replicate, and a
-# master that pushes anyway is pushing rows its peer will drop — five times a
-# second, for the life of the process, at the cost of real RPCs.
+# The two nodes are a managed L2 pair. Its master pushes a COMPLETE snapshot
+# every push interval, and an empty one is still sent: a lone scope sentinel
+# that says "this is all of my quota state". The standby confirms that it is
+# ready only from such a snapshot; until then it answers every request that
+# resolves a quota bound with 429 token_quota_warming. So a master that has
+# charged nothing still pushes, and the push is what readies its standby.
 #
-# Zero is read as an assertion and not as an absence: the metric helper
-# reports an absent counter family as 0 and a failed scrape as "unreadable",
-# so a dark node cannot pass this by being unmeasurable.
+# SYNC-3 first, because only before any AI request is served can the
+# standby's readiness have come from nothing but those snapshots. config.sh
+# has written a dozen tenant, user and key rate limits, but an RPS bucket has
+# no field on the sync wire, so none of them is quota state.
+#
+# Wait on the pushes, then ask the standby once. The standby applies a
+# snapshot before it answers the RPC, but the histogram also counts an RPC
+# that returned an error, so wait for five (one second of pushes) rather
+# than one. A retry loop on the probe would not do: the standby's first
+# warming answer starts its own warm-up deadline, which would then admit the
+# probe without any snapshot.
+#
+# Zero is read as an answer and not as an absence: the metric helper reports
+# an absent counter family as 0 and a failed scrape as "unreadable", so a
+# dark node cannot pass this by being unmeasurable.
+RL_BEFORE="unreadable"
+for _ in $(seq 1 30); do
+  RL_BEFORE=$(metric "$MASTER" loxilb_sockproxy_sync_push_latency_seconds_count 'rpc="RateLimiterSync"')
+  [ "$RL_BEFORE" = "unreadable" ] && break
+  awk -v v="$RL_BEFORE" 'BEGIN{exit !(v>=5)}' && break
+  sleep 1
+done
 if [ "$RL_BEFORE" = "unreadable" ]; then
-  bad "SYNC-3 no quota state means no push" \
+  bad "SYNC-3 a: $MASTER pushes a snapshot before any bucket is charged" \
       "the master's push counter is unreadable before the first request"
-elif awk -v v="$RL_BEFORE" 'BEGIN{exit !(v==0)}'; then
-  ok "SYNC-3 no quota state means no push" "count=0 with $MASTER holding only RPS limiter rows"
+elif ! awk -v v="$RL_BEFORE" 'BEGIN{exit !(v>=5)}'; then
+  bad "SYNC-3 a: $MASTER pushes a snapshot before any bucket is charged" \
+      "only $RL_BEFORE RateLimiterSync pushes completed in 30s; its standby has nothing to confirm readiness from"
 else
-  bad "SYNC-3 no quota state means no push" \
-      "$MASTER completed $RL_BEFORE RateLimiterSync RPCs before any bucket was charged; every row in them is one the receiver drops"
+  ok "SYNC-3 a: $MASTER pushes a snapshot before any bucket is charged" "count=$RL_BEFORE"
+  new_nonce
+  S3_BODY=$($hexec l3h1 curl -s -w '\n%{http_code}' --max-time 10 -X POST \
+    -H 'Content-Type: application/json' -H "X-Test-Nonce: $LAST_NONCE" \
+    -H "X-Api-Key: $(key_raw ha-warm-key)" --data "$BODY" \
+    "http://$SVIP:2020/v1/chat/completions" 2>/dev/null)
+  S3_CODE=$(printf '%s' "$S3_BODY" | tail -1)
+  case "$S3_BODY" in
+    *token_quota_warming*)
+      bad "SYNC-3 b: $STANDBY is ready from those snapshots" \
+          "HTTP $S3_CODE token_quota_warming; it confirmed none of the $RL_BEFORE snapshots" ;;
+    *)
+      chk_code "SYNC-3 b: $STANDBY is ready from those snapshots" 200 "$S3_CODE" ;;
+  esac
 fi
 
 
@@ -443,13 +469,12 @@ echo "--- SYNC-1 / QOS-HA-001: rate-limiter state actually crosses the wire ---"
 # status line from a sync failure. Seeding before the window closed reported
 # the warm-up as "the seed request was refused on the master".
 #
-# What that ordering costs, stated rather than glossed: the warm-up probe
-# charges a bucket of its own, so pushes are already running by the time the
-# mark below is taken and this case no longer proves that the SEED started
+# What this case proves, stated rather than glossed: pushes are already
+# running before the mark below is taken (SYNC-3 shows the master pushes
+# even with no quota state), so it does not prove that the SEED started
 # them. It proves liveness — the master is completing RateLimiterSync RPCs —
 # which is all any case downstream needs from it, and it still fails against
-# a build whose push loop never dials. The causal claim moved up to SYNC-3,
-# which is the only point in the run where "no quota state yet" is true.
+# a build whose push loop never dials.
 
 RL_BEFORE=$(metric "$MASTER" loxilb_sockproxy_sync_push_latency_seconds_count 'rpc="RateLimiterSync"')
 # Give the master some quota state to push. The seed identity carries a

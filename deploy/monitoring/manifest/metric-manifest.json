@@ -1,8 +1,8 @@
 {
  "schema_version": 1,
  "provenance": {
-  "generated_at": "2026-12-11T00:04:47+00:00",
-  "source_revision": "1d75a57924e4a9bff310c678a8fd970712eba7de"
+  "generated_at": "2026-12-11T02:22:12+00:00",
+  "source_revision": "e3ca3bdfdcb6911c8c663e496d7aa87076ab2f5e"
  },
  "contract": {
   "total": 365,
@@ -19193,8 +19193,8 @@
      "kind": "method",
      "receiver": "SockproxySync",
      "file": "pkg/loxinet/sockproxy_sync.go",
-     "def_line": 1521,
-     "call_line": 1567,
+     "def_line": 1532,
+     "call_line": 1578,
      "calls": "SockproxySyncPeerScopeVersionSet",
      "note": "three sites, one per outcome: :1437 a parsed sentinel, :1446 a sentinel this build cannot read (0), :1481 no sentinel at all (1). Written on EVERY batch rather than warn-once, so the series tracks a peer upgrade instead of only announcing it. The label is the peer HOST: peerKey arrives carrying the sender's ephemeral source port, which would mint a new child per reconnect and could never be joined with peer_up's bare-IP label"
     },
