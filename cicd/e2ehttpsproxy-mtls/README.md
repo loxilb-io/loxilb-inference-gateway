@@ -67,6 +67,12 @@ This test validates complete end-to-end mutual TLS (mTLS) functionality in loxil
 ### Test 6: Backend server certificate verification
 - **Skipped**: a rule cannot request backend certificate verification in this release
 
+### Test 12: 150 new connections with a valid certificate from one address
+- One client opens 150 new connections in a row on `:2020` (client certificate required), each
+  with the valid certificate, so each verifies the certificate again
+- **Expected**: all 150 answered 200. A verified connection is not refused for the connections
+  that came before it from the same address
+
 ### A rule takes over a kept listener (`validate_takeover.sh`)
 Deleting the last rule of a listener keeps the listener, and an endpoint change on a full proxy
 rule is a remove followed by a create in the data plane. The rule that comes back must be judged

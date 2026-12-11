@@ -157,6 +157,16 @@ inference-gateway delta is enumerated in detail.
 
 ### Fixed
 
+- A frontend mTLS listener (`client_cert_mode` `required` or `optional`)
+  refused a connection whose client certificate verified, with alert
+  `internal_error`, once 100 such connections had come from the same IPv4
+  address within 60 s. The count covered every mTLS listener of the gateway,
+  so a client that opens a connection per request, or clients behind one NAT
+  address, were refused for up to 60 s. Verified connections are no longer
+  counted or refused; per-source connection rates are set with the security
+  rate limits (`connRateEnabled`). Present in v0.9.9.2. Requires the datapath
+  at `9183889`.
+
 - A request the gateway could not frame reached the backend on rules other
   than AI-gateway and MCP rules - the framer's verdict was acted on only on
   those rules - it is now refused with 400 and the connection closed on
