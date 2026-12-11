@@ -342,3 +342,33 @@ uint64_t proxy_get_fc_anomaly(int kind) {
     (void)kind;
     return 0;
 }
+
+/*
+ * Weak stub for proxy_get_radix_stats (prefix affinity per-pool counters).
+ * Same contract as the stubs above: radix_metrics.go declares the extern and
+ * the twin; this copy of the struct is the third of the lockstep triple
+ * (sockproxy_metrics.h is canonical), checked by TestProxyRadixStatLockstep.
+ */
+#define PROXY_RADIX_REASONS 19
+#define PROXY_RADIX_LEARN 7
+#define PROXY_RADIX_SCAN 14
+#define PROXY_RADIX_POOL_LEN 64
+
+typedef struct proxy_radix_svc_stat {
+    uint32_t xip;
+    uint16_t xport;
+    uint8_t  protocol;
+    uint8_t  pad;
+    char     pool[PROXY_RADIX_POOL_LEN];
+    uint64_t decided[PROXY_RADIX_REASONS];
+    uint64_t learn[PROXY_RADIX_LEARN];
+    uint64_t scan_skip[PROXY_RADIX_SCAN];
+} proxy_radix_svc_stat_t;
+_Static_assert(sizeof(proxy_radix_svc_stat_t) == 392, "proxy_radix_svc_stat_t size");
+
+__attribute__((weak))
+int proxy_get_radix_stats(proxy_radix_svc_stat_t *out, int max) {
+    (void)out;
+    (void)max;
+    return 0;
+}

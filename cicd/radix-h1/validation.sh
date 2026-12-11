@@ -473,6 +473,10 @@ else
   leg PIPE FAIL "$detail"
 fi
 
+# The metric families against the [RADIX_STATS] line, on the pools of the
+# traffic above
+source "$SCN_DIR/legs_metrics.sh"
+
 # The rule API: item A, transitions with an SSE answer held open, a rule
 # emptied and refilled, then the configuration contract.
 itema chwbl-one 3011 8 one

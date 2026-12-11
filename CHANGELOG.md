@@ -42,6 +42,13 @@ inference-gateway delta is enumerated in detail.
   (0-100, default 20) and `prefix_affinity_balance_abs` (0-255, default 3),
   on create, replace, GET, snapshot and restore.
 
+- Prefix-affinity metrics per service and pool, for each pool with radix on:
+  `loxilb_ai_prefix_affinity_decisions_total{reason}`,
+  `loxilb_ai_prefix_affinity_learn_total{outcome}` and
+  `loxilb_ai_prefix_affinity_scan_skip_total{cause}`, with closed label
+  values. A pool switched to `off` stops its series and keeps its counts for
+  when it is switched on again; a re-created rule counts from 0.
+
 - `mtls_frontend.client_ca_cert_id` names the client CA of a rule by a
   `/config/cert` entry of usage `ca`. `PUT /config/cert/{certId}` reloads it
   on the listeners of the rules that name it: handshakes that start after the

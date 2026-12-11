@@ -1,17 +1,17 @@
 {
  "schema_version": 1,
  "provenance": {
-  "generated_at": "2026-12-01T07:11:29+00:00",
-  "source_revision": "a7a6f6d94bfb34f635826f349140048e3c81a6af",
+  "generated_at": "2026-12-11T00:04:57+00:00",
+  "source_revision": "1d75a57924e4a9bff310c678a8fd970712eba7de",
   "upstream_repository": "https://github.com/loxilb-io/loxilb",
   "upstream_revision": "4fa515f08017e845470218990a0a8961f5426e7e"
  },
  "contract": {
-  "gateway_families": 362,
+  "gateway_families": 365,
   "upstream_families": 60,
   "present_identical": 35,
   "present_divergent": 0,
-  "absent": 327,
+  "absent": 330,
   "upstream_only": 25
  },
  "upstream_only": [
@@ -1353,6 +1353,51 @@
    "gateway": {
     "type": "counter",
     "labels": []
+   }
+  },
+  {
+   "name": "loxilb_ai_prefix_affinity_decisions_total",
+   "owner": "loxilb",
+   "class": "default",
+   "parity": "absent",
+   "present_upstream": false,
+   "gateway": {
+    "type": "counter",
+    "labels": [
+     "pool",
+     "reason",
+     "service"
+    ]
+   }
+  },
+  {
+   "name": "loxilb_ai_prefix_affinity_learn_total",
+   "owner": "loxilb",
+   "class": "default",
+   "parity": "absent",
+   "present_upstream": false,
+   "gateway": {
+    "type": "counter",
+    "labels": [
+     "outcome",
+     "pool",
+     "service"
+    ]
+   }
+  },
+  {
+   "name": "loxilb_ai_prefix_affinity_scan_skip_total",
+   "owner": "loxilb",
+   "class": "default",
+   "parity": "absent",
+   "present_upstream": false,
+   "gateway": {
+    "type": "counter",
+    "labels": [
+     "cause",
+     "pool",
+     "service"
+    ]
    }
   },
   {
