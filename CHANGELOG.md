@@ -13,6 +13,15 @@ inference-gateway delta is enumerated in detail.
 
 ## [Unreleased]
 
+### Build
+
+- Build with Go 1.26.12 (was 1.26.11) and `golang.org/x/net` v0.64.0 (was
+  v0.62.0). They fix GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051
+  and GO-2026-7052 in `net/http`, `net/http/httputil` and `mime/multipart`,
+  which the vulnerability gate reports as reachable. `golang.org/x/crypto`
+  v0.60.0, `x/sys` v0.50.0, `x/sync` v0.25.0, `x/term` v0.48.0 and `x/text`
+  v0.44.0 move with x/net.
+
 ### Added
 
 - `forwarded_for` on a full-proxy rule: every request the rule takes leaves
