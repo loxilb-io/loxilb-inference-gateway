@@ -256,3 +256,78 @@ func TestPairWithdrawalAndSimultaneousRecovery(t *testing.T) {
 		t.Fatalf("withdrawal failed: %s/%d", low.CiState, high.MyDisc)
 	}
 }
+
+type reclaimRecorder struct {
+	roles    []string
+	reclaims int
+}
+
+func (n *reclaimRecorder) BFDSessionNotify(_, _, role string) {
+	n.roles = append(n.roles, role)
+}
+
+func (n *reclaimRecorder) BFDSessionReclaimNotify(_, _ string) {
+	n.reclaims++
+}
+
+// A MASTER that keeps its role through an interval in which the peer may have
+// taken over asks for its VIPs to be announced again once, when the peer is
+// heard below master rank. A node that yields never asks.
+func TestElectionMasterReclaimsVIPsAfterPeerYields(t *testing.T) {
+	type step struct {
+		lost  bool
+		state SessionState
+		rank  uint32
+	}
+	lost := step{lost: true}
+	master, backup := common.CIMasterStateString, common.CIBackupStateString
+	for _, tc := range []struct {
+		name       string
+		role       string
+		backupRank uint32
+		myRank     uint32
+		peerRank   uint32
+		steps      []step
+		roles      string
+		reclaims   int
+	}{
+		{"partition healed, the peer that took over yields", master, highBackupRank, highMasterRank, lowBackupRank,
+			[]step{lost, {false, BFDDown, lowMasterRank}, {false, BFDInit, lowMasterRank}, {false, BFDUp, lowMasterRank},
+				{false, BFDUp, lowBackupRank}, {false, BFDUp, lowBackupRank}}, "", 1},
+		{"peer heard at a master rank, then yields", master, highBackupRank, highMasterRank, lowBackupRank,
+			[]step{{false, BFDUp, lowMasterRank}, {false, BFDUp, lowBackupRank}, {false, BFDUp, lowBackupRank}}, "", 1},
+		{"peer withdraws after holding a master rank", master, highBackupRank, highMasterRank, lowBackupRank,
+			[]step{{false, BFDUp, lowMasterRank}, {false, BFDUp, withdrawnRank}}, "", 1},
+		{"peer silent, then heard as a backup", master, highBackupRank, highMasterRank, lowBackupRank,
+			[]step{lost, {false, BFDDown, lowBackupRank}, {false, BFDInit, lowBackupRank}, {false, BFDUp, lowBackupRank}}, "", 1},
+		{"steady pair", master, highBackupRank, highMasterRank, lowBackupRank,
+			[]step{{false, BFDUp, lowBackupRank}, {false, BFDUp, lowBackupRank}}, "", 0},
+		{"take-over without hearing the peer", backup, highBackupRank, highBackupRank, highMasterRank,
+			[]step{lost, {false, BFDDown, lowBackupRank}, {false, BFDInit, lowBackupRank}, {false, BFDUp, lowBackupRank},
+				{false, BFDUp, lowBackupRank}}, "MASTER", 1},
+		{"take-over after hearing the peer withdraw", backup, highBackupRank, highBackupRank, highMasterRank,
+			[]step{{false, BFDUp, withdrawnRank}, {false, BFDUp, lowBackupRank}}, "MASTER", 0},
+		{"the node that yields", master, lowBackupRank, lowMasterRank, lowBackupRank,
+			[]step{lost, {false, BFDDown, highMasterRank}, {false, BFDInit, highMasterRank}, {false, BFDUp, highMasterRank},
+				{false, BFDUp, highMasterRank}}, "BACKUP", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			n := &reclaimRecorder{}
+			b := &bfdSession{
+				pairElection: true, backupRank: tc.backupRank, MyDisc: tc.myRank, RemDisc: tc.peerRank,
+				State: BFDUp, CiState: tc.role, LastRxTS: time.Now(), openAt: time.Now().Add(-time.Minute),
+				TimeOut: 100, ReqMinRxInt: 100, MyMulti: 3, Notify: n, Fin: make(chan bool), ops: make(chan struct{}, 1),
+			}
+			for _, s := range tc.steps {
+				if s.lost {
+					b.checkSessTimeoutAt(time.Now().Add(time.Second))
+					continue
+				}
+				b.RunSessionSM(&WireRaw{State: s.state, Multi: 3, Disc: s.rank, RDisc: b.MyDisc, DesMinTxInt: 100})
+			}
+			if got := strings.Join(n.roles, ","); got != tc.roles || n.reclaims != tc.reclaims {
+				t.Fatalf("roles %q reclaims %d, want %q and %d", got, n.reclaims, tc.roles, tc.reclaims)
+			}
+		})
+	}
+}

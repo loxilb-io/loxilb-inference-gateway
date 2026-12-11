@@ -98,6 +98,7 @@ type bfdSession struct {
 	backupRank     uint32
 	openAt         time.Time
 	peerLost       bool
+	reclaim        bool
 	RemoteName     string
 	Instance       string
 	Cxn            net.Conn
@@ -529,9 +530,11 @@ func (b *bfdSession) pairNotificationLocked(state electionState) func() {
 	}
 	result := elect(b.MyDisc, b.RemDisc, state, disposition == PairEligible, false)
 	if result.role == b.CiState {
-		return nil
+		return b.reclaimNotificationLocked(state)
 	}
 	b.CiState = result.role
+	// A take-over decided without hearing the peer can overlap the peer's own.
+	b.reclaim = result.role == cmn.CIMasterStateString && state != electionUp
 	if disposition == PairEligible {
 		b.MyDisc = b.backupRank
 		if result.role == cmn.CIMasterStateString {
@@ -549,6 +552,31 @@ func (b *bfdSession) pairNotificationLocked(state electionState) func() {
 			notify.BFDSessionNotify(inst, remote, result.role)
 		}
 	}
+}
+
+// reclaimNotificationLocked covers a MASTER that keeps its role while its peer
+// may hold the VIPs as well: the peer went silent, as in a partition, or was
+// heard at a master rank. A peer that takes over announces the VIPs with its
+// own L2 address, and when it yields it removes them without announcing
+// anything, so neighbours that learned its address keep sending there. Once
+// the peer is heard below master rank again, the notifier is asked to announce
+// the VIPs again. Called under Mutex when the role does not change.
+func (b *bfdSession) reclaimNotificationLocked(state electionState) func() {
+	switch {
+	case b.CiState != cmn.CIMasterStateString:
+		b.reclaim = false
+	case state == electionPeerLost || (b.RemDisc >= lowMasterRank && b.RemDisc <= highMasterRank):
+		b.reclaim = true
+	case b.reclaim && state == electionUp && b.RemDisc >= withdrawnRank && b.RemDisc <= highBackupRank:
+		b.reclaim = false
+		if n, ok := b.Notify.(interface {
+			BFDSessionReclaimNotify(instance, remote string)
+		}); ok {
+			inst, remote := b.Instance, b.RemoteName
+			return func() { n.BFDSessionReclaimNotify(inst, remote) }
+		}
+	}
+	return nil
 }
 
 // Called under Mutex and the operation token. Capture the callback arguments

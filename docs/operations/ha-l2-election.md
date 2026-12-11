@@ -80,6 +80,7 @@ series appears when its reason is used. The reason values are fixed.
 | `frontend_down` | The configured frontend is down or its identity and VIP prefixes cannot be confirmed. |
 | `vip_withdrawal_failed` | The removal attempt left local VIP addresses unconfirmed. |
 | `external_role_refused` | A role write conflicts with the current BFD election. |
+| `vip_reclaim` | The node stayed MASTER while the peer could have held the VIPs too (the peer went silent or was heard at a master rank), and the peer is heard below master rank again. The node announces its VIPs again, three times over 2 s, because the peer removed them without an announcement. This is not a role change. |
 
 If BFD alone is cut at startup, XSync can be ready on both nodes and both
 can become active. On reconnect the higher-IP active rank keeps the VIP

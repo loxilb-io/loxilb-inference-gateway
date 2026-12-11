@@ -318,6 +318,15 @@ inference-gateway delta is enumerated in detail.
   this way does not count as the complete snapshot that
   `LLB_AI_QUOTA_REQUIRE_SYNC=1` waits for. Present in v0.9.9.2.
 
+- On a two-node L2 pair, when the peer of a master that stayed master took
+  over for a while (the pair split, or the master was cut off) and then
+  yielded, clients kept sending the VIP's traffic to the peer's MAC address
+  until the next periodic VIP announcement, up to 30 s later. The peer
+  announces the VIP when it takes over and removes it without an announcement
+  when it yields, and the master announced only on a role change. The master
+  now announces its VIPs again, three times over 2 s, once the peer is heard
+  below master rank (election reason `vip_reclaim`). Present in v0.9.9.2.
+
 ### Known issues
 
 - On an AI-gateway rule, a request refused for capacity while an earlier

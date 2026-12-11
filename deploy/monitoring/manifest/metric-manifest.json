@@ -1,8 +1,8 @@
 {
  "schema_version": 1,
  "provenance": {
-  "generated_at": "2026-12-11T02:34:00+00:00",
-  "source_revision": "171e7ad1ed0d0d42f0c5cb2c2ebc2718a63cc1f2"
+  "generated_at": "2026-12-11T03:58:03+00:00",
+  "source_revision": "4ab03fd0db040be727ae44081563b8be1fd8310b"
  },
  "contract": {
   "total": 365,
@@ -8171,7 +8171,7 @@
      "file": "pkg/loxinet/apiclient.go",
      "def_line": 862,
      "writes": "haElectionEvents",
-     "note": "The refusal writer uses external_role_refused. BFDSessionElectionNotify in cluster.go records role transitions using these fixed reasons: active_alone, active_without_bfd, peer_timeout, preferred_rank, peer_preferred, equal_rank, legacy_peer, peer_withdrawn, waiting_for_peer, ineligible, invalid_local_rank, shutdown_withdrawal, frontend_down, vip_withdrawal_failed."
+     "note": "The refusal writer uses external_role_refused. BFDSessionElectionNotify in cluster.go records role transitions using these fixed reasons: active_alone, active_without_bfd, peer_timeout, preferred_rank, peer_preferred, equal_rank, legacy_peer, peer_withdrawn, waiting_for_peer, ineligible, invalid_local_rank, shutdown_withdrawal, frontend_down, vip_withdrawal_failed. BFDSessionReclaimNotify in cluster.go uses vip_reclaim when a MASTER that kept its role announces its VIPs again after its peer yields."
     },
     {
      "symbol": "ConfigPostCIState",
