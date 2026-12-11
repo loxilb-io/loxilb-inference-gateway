@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "go": "1.26.11",
-  "x_net": "v0.62.0",
+  "go": "1.26.12",
+  "x_net": "v0.64.0",
   "grpc": "v1.83.2",
   "gobgp": {
     "default": "v3.35.0",

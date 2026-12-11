@@ -130,6 +130,8 @@ func TestLbSockMapL7CodeRefused(t *testing.T) {
 		// carry the tenant's key upstream from the second keep-alive request on —
 		// which is why it refuses request and both, and why response is unaffected.
 		"api_key_auth=disabled (explicit)": {apiKeyAuth: cmn.ApiKeyAuthDisabled, allowsRespCd: true},
+		// forwarded_for rewrites request heads and nothing in a response.
+		"forwarded_for": {mutate: func(s *cmn.LbServiceArg) { s.ForwardedFor = true }, allowsRespCd: true},
 	}
 	for name, tc := range perRequest {
 		for mode, code := range map[string]uint8{"both": 1, "request": 2, "response": 3} {
@@ -213,6 +215,11 @@ func TestSockMapPerRequestL7DirsSplit(t *testing.T) {
 	}
 	if req, resp := sockMapPerRequestL7Dirs(&serv, "", false); req || resp {
 		t.Fatalf("a service that declares nothing owns neither direction, got req=%v resp=%v", req, resp)
+	}
+	f := sockMapServ("both")
+	f.ForwardedFor = true
+	if req, resp := sockMapPerRequestL7Dirs(&f, "", false); !req || resp {
+		t.Fatalf("forwarded_for owns the request direction only, got req=%v resp=%v", req, resp)
 	}
 }
 

@@ -608,6 +608,7 @@ type ruleEnt struct {
 	sockMapMode                 uint8         // Directional sockmap accel: 0=off,1=both,2=request,3=response
 	halfCloseMode               uint8         // half-close hold, enum sp_hold_mode: 0=unset,1=off,2=hold
 	noEndpointStatus            int           // the answer while the rule has no endpoints: 503 or 500 (rules_no_endpoint.go)
+	forwardedFor                bool          // X-Forwarded-For, -Proto and -Host written on every request (rules_forwarded_for.go)
 	aiDefaultResv               aiDefaultResv // default reservation for a request without max_tokens, as declared
 	aiObjectiveStrict           bool          // a request naming an objective it may not use is refused, not defaulted
 	egress                      bool
@@ -1378,6 +1379,8 @@ func (R *RuleH) GetLBRule() ([]cmn.LbRuleMod, error) {
 		// The answer in force while the rule has no endpoints, read back on
 		// a rule that may have none (a rule kept from before the field
 		// answers 503); absent on any other, as its input is refused there.
+		ret.Serv.ForwardedFor = data.forwardedFor
+
 		if lbZeroEndpointsRefusal(&ret.Serv) == nil {
 			ret.Serv.NoEndpointStatus = data.noEndpointStatus
 			if ret.Serv.NoEndpointStatus == 0 {
@@ -4688,6 +4691,9 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 	if noEpErr != nil {
 		return RuleArgsErr, &cmn.RuleArgumentError{Err: noEpErr}
 	}
+	if err := lbForwardedForRefusal(&serv, lbNextBackendProtocol(&serv, eRule)); err != nil {
+		return RuleArgsErr, &cmn.RuleArgumentError{Err: err}
+	}
 	if other := R.lbListenerMCPConflict(eRule, &rt, string(serv.MCPProtocolVersion)); other != nil {
 		return RuleArgsErr, &cmn.RuleArgumentError{Err: fmt.Errorf("mcp_protocol_version: %s shares this address and port with a different MCP transport mode; all overlapping rules must agree", listenerRuleName(&other.tuples))}
 	}
@@ -5039,7 +5045,8 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 			eRule.noEndpointStatus != nextNoEndpointStatus ||
 			eRule.prefixAffinityMode != nextPrefixAffinityMode ||
 			eRule.prefixAffinityMatchPct != nextPrefixAffinityMatchPct ||
-			eRule.prefixAffinityBalanceAbs != nextPrefixAffinityBalanceAbs) {
+			eRule.prefixAffinityBalanceAbs != nextPrefixAffinityBalanceAbs ||
+			eRule.forwardedFor != serv.ForwardedFor) {
 			ruleChg = true
 			inPlaceOnlyChg = true
 		}
@@ -5258,6 +5265,7 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 		eRule.fcCfg = nextFcCfg
 		eRule.halfCloseMode = nextHalfClose
 		eRule.noEndpointStatus = nextNoEndpointStatus
+		eRule.forwardedFor = serv.ForwardedFor
 		eRule.aiDefaultResv = nextAIDefaultResv
 		eRule.aiObjectiveStrict = nextAIObjectiveStrict
 		eRule.cbEnable = serv.CbEnable
@@ -5636,6 +5644,7 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 	// Store the half-close hold mode
 	r.halfCloseMode = nextHalfClose
 	r.noEndpointStatus = nextNoEndpointStatus
+	r.forwardedFor = serv.ForwardedFor
 
 	// Store the default reservation
 	r.aiDefaultResv = nextAIDefaultResv
@@ -7591,6 +7600,7 @@ func (r *ruleEnt) LB2DP(work DpWorkT) int {
 	}
 	nWork.HalfCloseMode = r.halfCloseDpMode()
 	nWork.NoEndpointStatus = lbNoEndpointDpStatus(r.noEndpointStatus)
+	nWork.ForwardedFor = r.forwardedFor
 	nWork.AIDefaultTokens = r.aiDefaultResv.tokensInForce()
 	nWork.AIObjectiveStrict = r.aiObjectiveStrict
 	nWork.CbEnable = r.cbEnable

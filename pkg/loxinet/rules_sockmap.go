@@ -61,7 +61,7 @@ func lbSockMapCode(serv *cmn.LbServiceArg, sockMapSupport bool) (uint8, error) {
 // with the direction that was refused and the declaration that refused it,
 // because a service can now be refused in one direction and allowed in the
 // other: a declared api_key_auth owns the REQUEST bytes only.
-var errSockMapPerRequestL7 = errors.New("sockmap-accel is not allowed on a service whose data plane touches every request (sse_mode, pd_disagg_mode, a declared api_key_auth, or an attached L7 policy)")
+var errSockMapPerRequestL7 = errors.New("sockmap-accel is not allowed on a service whose data plane touches every request (sse_mode, pd_disagg_mode, a declared api_key_auth, forwarded_for, or an attached L7 policy)")
 
 // errSockMapL7Policy is the same refusal seen from the L7 policy side.
 var errSockMapL7Policy = errors.New("an L7 policy cannot be attached to a sockmap-accelerated service: acceleration is only allowed where the data plane rewrites nothing per request")
@@ -70,7 +70,7 @@ var errSockMapL7Policy = errors.New("an L7 policy cannot be attached to a sockma
 // or per-response work that acceleration would skip. Acceleration replaces the
 // userspace relay with a kernel redirect, so from the moment a direction is
 // accelerated userspace no longer sees those bytes and can neither inspect nor
-// rewrite them. Four declarations put work on that path:
+// rewrite them. Five declarations put work on that path:
 //
 //   - sse_mode and pd_disagg_mode: the proxy records each request from its
 //     response, and re-runs admission at every keep-alive request boundary.
@@ -83,6 +83,8 @@ var errSockMapL7Policy = errors.New("an L7 policy cannot be attached to a sockma
 //     aiGwModeFor, which resolves "disabled" to "not an AI gateway" — a correct
 //     answer to a different question (that one arms accounting, this one owns
 //     header bytes).
+//   - forwarded_for: the proxy rewrites X-Forwarded-For, -Proto and -Host
+//     on every request head.
 //   - an attached L7 policy: the proxy overwrites X-Forwarded-For, adds
 //     X-Forwarded-Port and -Proto, applies the insertHeaders SET/ADD/REMOVE
 //     operations on every request, and can inject a Set-Cookie on every response.
@@ -111,6 +113,8 @@ func sockMapPerRequestL7(serv *cmn.LbServiceArg, apiKeyAuth string, l7Attached b
 //   - a declared api_key_auth owns the REQUEST direction ONLY: the credential is
 //     validated and X-Api-Key is stripped before dispatch, both on the way in.
 //     Nothing in that declaration rewrites a response byte.
+//   - forwarded_for owns the REQUEST direction only, for the same reason: it
+//     rewrites request heads and nothing else.
 //
 // So a service whose ONLY disqualification is api_key_auth can accelerate the
 // response direction while the request direction stays on the userspace relay —
@@ -124,7 +128,7 @@ func sockMapPerRequestL7(serv *cmn.LbServiceArg, apiKeyAuth string, l7Attached b
 // the request path, which is still relayed.
 func sockMapPerRequestL7Dirs(serv *cmn.LbServiceArg, apiKeyAuth string, l7Attached bool) (req bool, resp bool) {
 	bothWays := aiGwModeFor(serv.SSEMode, serv.PDDisaggMode, "") || l7Attached
-	return bothWays || apiKeyAuthWireValue(apiKeyAuth) != 0, bothWays
+	return bothWays || apiKeyAuthWireValue(apiKeyAuth) != 0 || serv.ForwardedFor, bothWays
 }
 
 // lbSockMapL7Code refuses a sockMapMode other than off on such a service and

@@ -13,7 +13,29 @@ inference-gateway delta is enumerated in detail.
 
 ## [Unreleased]
 
+### Build
+
+- Build with Go 1.26.12 (was 1.26.11) and `golang.org/x/net` v0.64.0 (was
+  v0.62.0). They fix GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051
+  and GO-2026-7052 in `net/http`, `net/http/httputil` and `mime/multipart`,
+  which the vulnerability gate reports as reachable. `golang.org/x/crypto`
+  v0.60.0, `x/sys` v0.50.0, `x/sync` v0.25.0, `x/term` v0.48.0 and `x/text`
+  v0.44.0 move with x/net.
+
 ### Added
+
+- `forwarded_for` on a full-proxy rule: every request the rule takes leaves
+  with `X-Forwarded-For` set to the client's peer address,
+  `X-Forwarded-Proto` to the client connection's scheme and
+  `X-Forwarded-Host` to the request's `Host`, after the client's own fields
+  under those names are removed. It applies to every HTTP/1.1 request of a
+  connection (keep-alive, pipelined, split across reads, chunked) and to
+  HTTP/2 streams. A request the gateway cannot parse is answered 400 on such
+  a rule. Only a mode 4 IPv4 tcp rule whose `backend_protocol` is `http1`
+  may set it, and not with `sockMapMode` `both` or `request` (400
+  otherwise). A replace that only changes it applies in place, from the next
+  request. `GET /version` lists `forwarded_for`. Requires the datapath at
+  `515949c`.
 
 - A full-proxy AI rule can declare prefix-affinity (radix) routing:
   `prefix_affinity_mode` (`off` | `radix`), `prefix_affinity_match_pct`
@@ -44,6 +66,14 @@ inference-gateway delta is enumerated in detail.
   read-back. Requires the datapath at `f1e9c60`.
 
 ### Changed
+
+- An HTTPS listener now adds `X-Forwarded-Proto` and `X-Forwarded-Host` to
+  chunked requests, to requests of any method (`OPTIONS` included), and to
+  later requests of a keep-alive connection whose body arrives with the
+  head. Backends see these two fields on requests that used to come without
+  them. A first request whose head leaves no room for them in the receive
+  buffer is now sent without them; the connection used to close. Requires
+  the datapath at `515949c`.
 
 - When a rule is written to a listener whose client CA or CRL file changed
   since the listener read it, the listener reads it again. If the file cannot
