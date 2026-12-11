@@ -24,21 +24,6 @@ IDP=6a0c8a54-0000-4000-8000-000000003041
 IDN=6a0c8a54-0000-4000-8000-000000003044
 GOLD=$SCN_DIR/config-golden
 
-# gnorm: a GET or snapshot entry with run-dependent values removed (health
-# and counters), keys sorted
-gnorm() {
-  python3 -c '
-import json, re, sys
-d = json.load(sys.stdin)
-def clean(v):
-    if isinstance(v, dict):
-        return {k: clean(x) for k, x in sorted(v.items())
-                if not re.search(r"(?i)state|since|lasterror|counter|stats|inactive_?(count|since)|fc_effective|epoch|inflight|queued", k)}
-    if isinstance(v, list):
-        return [clean(x) for x in v]
-    return v
-print(json.dumps(clean(d), sort_keys=True))' 2>/dev/null || echo '{"unparsed":true}'
-}
 pa_keys() { python3 -c '
 import json, sys
 s = json.load(sys.stdin).get("serviceArguments", {})

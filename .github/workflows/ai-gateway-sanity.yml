@@ -525,6 +525,22 @@ jobs:
       - uses: ./.github/actions/ai-sanity-setup
         with:
           ghcr-token: ${{ secrets.GHCR_TOKEN || github.token }}
+      # Prefix routing is turned on by the rule's own arguments only. The old
+      # test switch (a build define, an environment variable, a helper) is
+      # named nowhere in the tree, the eBPF submodule included, nor in the
+      # gateway binary the setup step built. The names are put together from
+      # parts so this step does not match itself; a failed search fails it,
+      # and so does a checkout without the submodule (git grep skips it).
+      - name: The radix test switch is named nowhere (tree and binary)
+        run: |
+          [ -f loxilb-ebpf/common/sockproxy_http.c ] || { echo "tree: the eBPF submodule is not checked out"; exit 1; }
+          r=RADIX; pat="HAVE_${r}_TEST_SWITCH|LLB_${r}_POOLS|sp_radix_test""_arg"
+          rc=0; git grep --recurse-submodules -nIE "$pat" || rc=$?
+          [ "$rc" = 1 ] || { echo "tree: the radix test switch is named (or the search failed, rc $rc)"; exit 1; }
+          rc=0; n=$(docker run --rm --network none --entrypoint grep \
+            ghcr.io/loxilb-io/loxilb-inference-gateway:latest -cE "$pat" /root/loxilb-io/loxilb/loxilb) || rc=$?
+          [ "$rc" = 1 ] && [ "$n" = 0 ] || { echo "binary: the radix test switch is named ($n, rc $rc)"; exit 1; }
+          echo "radix test switch: named nowhere (tree, binary)"
       - name: Mock backend and client image
         run: |
           docker build -t rx4-mock:ci -f cicd/radix-h1/mock.Dockerfile cicd/radix-h1
