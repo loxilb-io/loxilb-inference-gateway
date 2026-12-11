@@ -244,9 +244,9 @@ fi
 
 # STICKY: a persistence pool may not declare radix (refused, the rule
 # unchanged) and has no radix state: nothing scanned or counted for it.
-g0=$(rule_get $PORT_STICKY)
+g0=$(rule_get $PORT_STICKY | gnorm)
 cst=$(rule_post $PORT_STICKY 3 "$AIGW$RADIX_ON"); rst=$(api_body)
-g1=$(rule_get $PORT_STICKY)
+g1=$(rule_get $PORT_STICKY | gnorm)
 snap; s0=$(statp $PORT_STICKY scans)
 client $PORT_STICKY run "$(plan st '[{"rid":"st-1","body":{"kind":"conv","conv":601,"turns":1}},{"rid":"st-2","body":{"kind":"conv","conv":601,"turns":2}}]')" | results > "$EVID/sticky.jsonl"
 snap; s1=$(statp $PORT_STICKY scans)

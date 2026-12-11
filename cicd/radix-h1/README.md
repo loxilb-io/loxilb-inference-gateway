@@ -94,9 +94,10 @@ the scenario).
 | CONFIG-patch | PATCH: null refused; radix on an L4 rule refused; a fullproxy rule is not patchable |
 | CONFIG-readback | a rule that never names the fields and the same rule set to `off` read back alike, and as `config-golden/` (recorded before the API had the fields) |
 | CONFIG-restore | a radix rule deleted and restored from its snapshot reads back the same |
+| FWD-RADIX | a rule that declares radix and `forwarded_for` (`:3061`, round robin); every request carries the client's own `X-Forwarded-For`, `-Proto` and `-Host`: (a) as E2 and E2-KA on new connections and on one kept connection (hit, `learn.ok`, `ka_moved` of that pool); (b) each of the 12 requests reaches its backend with exactly one `X-Forwarded-For` (the client's address), `X-Forwarded-Proto` (`http`) and `X-Forwarded-Host` (the request's `Host`), none of the client's values (the mock records those three fields for `fwd-` requests only) |
 | E9 | a gateway at info level: a marker string in a request is absent from every gateway log |
 
 Counters come from the gateway's `[RADIX_STATS]` log line (debug level,
 names and counts only), per pool where a leg owns its rule. The rule-API legs
 are in `legs_s6.sh` (shared with radix-h2) and `legs_config.sh`; METRICS is
-in `legs_metrics.sh` (shared with radix-h2).
+in `legs_metrics.sh` (shared with radix-h2); FWD-RADIX in `legs_fwd.sh`.

@@ -3,8 +3,10 @@
 
 One process per endpoint container. It answers POST /v1/chat/completions
 (JSON, or SSE when the body asks for "stream": true) and records one receipt
-per request: request id, endpoint name, receive time, status. It never
-records or prints request text.
+per request: request id, endpoint name, receive time, status. It records
+no other request text, and prints none, but for one leg: a request whose
+X-Request-Id starts with "fwd-" also gets the values of its X-Forwarded-For,
+X-Forwarded-Proto and X-Forwarded-Host as they arrived (FWD-RADIX).
 
 Usage: mock_backend.py <endpoint-name> <port> <receipts-file>
 
@@ -27,6 +29,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 NAME = sys.argv[1]
+XF_NAMES = ("X-Forwarded-For", "X-Forwarded-Proto", "X-Forwarded-Host")
 PORT = int(sys.argv[2])
 RECEIPTS = sys.argv[3]
 
@@ -48,8 +51,11 @@ def take_arms():
     return status, interim, close, delay
 
 
-def record(rid, status):
-    line = json.dumps({"rid": rid, "ep": NAME, "t": time.time(), "status": status})
+def record(rid, status, xf=None):
+    rec = {"rid": rid, "ep": NAME, "t": time.time(), "status": status}
+    if xf is not None:
+        rec["xf"] = xf
+    line = json.dumps(rec)
     with lock:
         with open(RECEIPTS, "a") as f:
             f.write(line + "\n")
@@ -135,7 +141,10 @@ class Handler(BaseHTTPRequestHandler):
         status, interim, close, delay = take_arms()
         if delay:
             time.sleep(delay / 1000.0)
-        record(rid, status)
+        xf = None
+        if rid.startswith("fwd-"):
+            xf = {n: self.headers.get_all(n) or [] for n in XF_NAMES}
+        record(rid, status, xf)
         if interim:
             self.wfile.write(b"HTTP/1.1 100 Continue\r\n\r\n")
         if status != 200:

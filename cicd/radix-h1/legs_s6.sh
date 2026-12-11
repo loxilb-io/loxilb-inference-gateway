@@ -68,6 +68,21 @@ rule_get() {
   local c; c=$(api GET "/config/loadbalancer/externalipaddress/$VIP/port/$1/protocol/tcp")
   [ "$c" = 404 ] || api_ok "GET-:$1" 200 "$c"; api_body
 }
+# gnorm: a GET or snapshot entry with run-dependent values removed (health
+# and counters), keys sorted
+gnorm() {
+  python3 -c '
+import json, re, sys
+d = json.load(sys.stdin)
+def clean(v):
+    if isinstance(v, dict):
+        return {k: clean(x) for k, x in sorted(v.items())
+                if not re.search(r"(?i)state|since|lasterror|counter|stats|inactive_?(count|since)|fc_effective|epoch|inflight|queued", k)}
+    if isinstance(v, list):
+        return [clean(x) for x in v]
+    return v
+print(json.dumps(clean(d), sort_keys=True))' 2>/dev/null || echo '{"unparsed":true}'
+}
 # rule_del <port>: deletes the rule rule_json made (host, path, match mode and
 # model are its key); anything but 200 fails a leg.
 rule_del() {

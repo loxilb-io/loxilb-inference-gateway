@@ -4,7 +4,7 @@ What `GET /config/loadbalancer/...` and the rule's entry of
 `GET /config/snapshot` return for a rule that never names
 `prefix_affinity_*` (port 3044, fixed id), recorded from the gateway as it
 was before the rule API carried those fields (Gateway main with the native
-pin of the change), normalized by `gnorm` in `legs_config.sh` (run-dependent
+pin of the change), normalized by `gnorm` in `legs_s6.sh` (run-dependent
 health, counters and flow-control state removed; keys sorted).
 
 `CONFIG-readback` compares the same rule, and the same rule set to

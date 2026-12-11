@@ -417,9 +417,9 @@ fi
 # STICKY: a persistence pool may not declare radix (refused, the rule
 # unchanged); it keeps its selector's pick and has no radix state, so
 # nothing is scanned or counted for it.
-g0=$(rule_get $PORT_STICKY)
+g0=$(rule_get $PORT_STICKY | gnorm)
 cst=$(rule_post $PORT_STICKY 3 "$AIGW$RADIX_ON"); rst=$(api_body)
-g1=$(rule_get $PORT_STICKY)
+g1=$(rule_get $PORT_STICKY | gnorm)
 snap; sk0=$(statp $PORT_STICKY scans)
 PST='[{"rid":"st-1","body":{"kind":"conv","conv":801,"turns":1}},{"rid":"st-2","body":{"kind":"conv","conv":801,"turns":2}},
       {"rid":"st-3","body":{"kind":"conv","conv":802,"turns":1}},{"rid":"st-4","body":{"kind":"conv","conv":802,"turns":2}}]'
@@ -489,6 +489,10 @@ xition chwbl 3022 8
 e13 3031
 toggle 3041 0 rr
 source "$SCN_DIR/legs_config.sh"
+
+# A rule with radix and forwarded_for: radix decides as without the field, and
+# each request reaches its backend with the gateway's X-Forwarded-* only
+source "$SCN_DIR/legs_fwd.sh"
 
 # The counters line itself
 nst=$(stats_lines | wc -l)
