@@ -109,6 +109,7 @@ eBPF map.
 | FAILOVER-13 | A node returns with an older configuration than its peer and is promoted. | RECORDED (+ harness restore check) |
 | FAILOVER-14 | A strict KV-exact rule held on both nodes: the new master installs its contract word and leaves the fence within 10 s of the fault (the take-over wakes the install). Two SGLang attestation simulators serve as prefill and decode. | PASS / FAIL |
 | FAILOVER-16 | Role changes without a restart: the MASTER is cut off (BFD dropped, client link down) and healed, three times with whichever node is MASTER; at every take-over the promoted node enforces the strict KV-exact rule within 10 s. NOT_RUN when no node is promoted twice. | PASS / FAIL |
+| FAILOVER-16.neighbour | After every heal of FAILOVER-16, does the client resolve the VIP to the MASTER's MAC within 10 s? When the cut node stays MASTER, the node that took over announced the VIP and removed it without an announcement when it yielded, so the MASTER must announce the VIP again (the periodic VIP sweep runs every 30 s). | PASS/FAIL |
 | FAILOVER-FRONTEND | Restart both fixture nodes with frontend election enabled, then cut the customer link while BFD stays UP, cut both frontends, restore eligibility, and replace the elected node's frontend with a new ifindex. | PASS when there is no VIP with both frontends down and each handoff or recovery has the expected sole owner |
 
 Every cross-node claim has three guards: a control identity that must be

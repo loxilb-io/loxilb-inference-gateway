@@ -7355,15 +7355,7 @@ func (R *RuleH) RulesSync() {
 	}
 
 	if time.Duration(time.Since(R.vipST).Seconds()) > time.Duration(VIPSweepDuration) {
-		for vip, vipElem := range R.vipMap {
-			ip := vipElem.pVIP
-			if ip == nil {
-				ip = net.ParseIP(vip)
-			}
-			if ip != nil {
-				R.AdvRuleVIP(ip, net.ParseIP(vip), vipElem.inst, vipElem.egr)
-			}
-		}
+		R.AdvertiseVIPs("")
 		R.vipST = time.Now()
 	}
 
@@ -8185,6 +8177,24 @@ func (R *RuleH) refreshPortVIPs(name string, ifindex int) {
 
 func (R *RuleH) AdvRuleVIP(IP net.IP, eIP net.IP, inst string, egress bool) error {
 	return R.advRuleVIP(IP, eIP, inst, egress, nil)
+}
+
+// AdvertiseVIPs - apply the cluster role to the VIPs of one instance again, or
+// of every instance when inst is empty: a MASTER holds and announces each one,
+// as the periodic VIP sweep does
+func (R *RuleH) AdvertiseVIPs(inst string) {
+	for vip, vipElem := range R.vipMap {
+		if inst != "" && vipElem.inst != inst {
+			continue
+		}
+		ip := vipElem.pVIP
+		if ip == nil {
+			ip = net.ParseIP(vip)
+		}
+		if ip != nil {
+			R.AdvRuleVIP(ip, net.ParseIP(vip), vipElem.inst, vipElem.egr)
+		}
+	}
 }
 
 func (R *RuleH) advRuleVIP(IP net.IP, eIP net.IP, inst string, egress bool, listeners []*ruleEnt) error {

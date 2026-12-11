@@ -151,6 +151,45 @@ func (ch *CIStateH) BFDSessionElectionNotify(instance, remote, role, reason stri
 	ch.BFDSessionNotify(instance, remote, role)
 }
 
+// VIP reclaim: announcements after the peer yields, one vipReclaimInterval apart.
+const (
+	vipReclaimRounds   = 3
+	vipReclaimInterval = time.Second
+)
+
+// BFDSessionReclaimNotify - this node stayed MASTER while its L2 pair peer may
+// have taken over and announced the VIPs, and the peer is now heard below
+// master rank again. No role change announces the VIPs in that case, so they
+// are announced here instead of at the next periodic VIP sweep.
+func (ch *CIStateH) BFDSessionReclaimNotify(instance, remote string) {
+	haElectionEvents.WithLabelValues("vip_reclaim").Inc()
+	tk.LogIt(tk.LogInfo, "HA reason=vip_reclaim instance=%s peer=%s role=%s\n", instance, remote, cmn.CIMasterStateString)
+	go ch.reclaimVIPs(instance)
+}
+
+// reclaimVIPs repeats the announcement: the peer applies its own take-over in
+// a goroutine, so its announcement can trail the rank that says it yielded,
+// and the link toward the neighbours can come back after the BFD path does.
+func (ch *CIStateH) reclaimVIPs(instance string) {
+	for round := range vipReclaimRounds {
+		if round > 0 {
+			select {
+			case <-bgpOperationContext().Done():
+				return
+			case <-time.After(vipReclaimInterval):
+			}
+		}
+		mh.mtx.Lock()
+		role, _ := ch.CIStateGetInst(instance)
+		if role != cmn.CIMasterStateString || mh.shutdownInProgress.Load() {
+			mh.mtx.Unlock()
+			return
+		}
+		mh.zr.Rules.AdvertiseVIPs(instance)
+		mh.mtx.Unlock()
+	}
+}
+
 func (ch *CIStateH) protectsL2VIP(instance string) bool {
 	return ch.l2PairPeer != "" && (instance == "" || instance == cmn.CIDefault)
 }
