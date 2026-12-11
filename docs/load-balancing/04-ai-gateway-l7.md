@@ -78,6 +78,21 @@ learned; changing a threshold keeps it. A stored rule that no longer meets the r
 snapshot is restored, or at boot, is loaded with prefix affinity off, reads back and is saved as
 `off`, and an error line in the gateway log names the rule and the reason.
 
+**Metrics.** Each pool with prefix affinity on reports, per `service` (`VIP:port`) and `pool` (its
+pool key), refreshed every 10 s:
+
+- `loxilb_ai_prefix_affinity_decisions_total{reason}`: one decision per request; `hit` replaced the
+  selector's pick, every other reason kept it.
+- `loxilb_ai_prefix_affinity_learn_total{outcome}`: at most one per request, taken at the request's
+  first final response status; `ok` learned the prefix for the endpoint that answered. `interim` is
+  not counted: an interim (1xx) status is never taken.
+- `loxilb_ai_prefix_affinity_scan_skip_total{cause}`: why a scan stopped before a key; the causes
+  sum to `decisions_total{reason="scan_skip"}`.
+
+A pool switched to `off` stops its series; switched on again, they return with the counts kept. A
+rule removed or re-created drops them, and a re-created one counts from 0. The `[RADIX_STATS]`
+debug log line carries the same counters and a few more (scan times, purges).
+
 ---
 
 ## 2. Prefill/Decode (P/D) disaggregation

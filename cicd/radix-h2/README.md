@@ -41,6 +41,7 @@ RX_IMG_MOCK=<mock.Dockerfile image> RX_RUN_DIR=<run folder> ./run.sh`
 | GUARD-FALLBACK | four streams of a prefix held on its endpoint, each a HIT; the fifth counts `balance` |
 | GUARD-RULES-APART | four streams held on Y; a prefix learned on idle X is a HIT on X |
 | QUIESCE | admission in-flight back to 0 on every pool used; no underflow or `notify-pin-FAIL` line in the run |
+| METRICS | as in radix-h1 (`../radix-h1/legs_metrics.sh`), on HTTP/2 |
 | ITEMA-*, XITION-*, E13 | as in radix-h1 (`../radix-h1/legs_s6.sh`), on HTTP/2 |
 | E9 | a gateway at info level: a marker string in a request is absent from every gateway log |
 | COOKIE | not driven (INFO). The cookie pin needs an L7 policy with `HTTP_COOKIE` persistence; covered by `test_radix_wiring`. |

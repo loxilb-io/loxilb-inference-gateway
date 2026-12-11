@@ -338,6 +338,10 @@ done
 if [ "$allbad" = 0 ] && [ "$zero" = 1 ]; then leg QUIESCE PASS "admission in-flight$infs; underflow + notify-pin-FAIL lines in the run: 0"
 else leg QUIESCE FAIL "admission in-flight$infs; underflow + notify-pin-FAIL lines: $allbad"; fi
 
+# The metric families against the [RADIX_STATS] line, on the pools of the
+# traffic above
+source "$H1_DIR/legs_metrics.sh"
+
 # The rule API: item A, transitions with an SSE answer held open, a rule
 # emptied and refilled.
 itema chwbl-one 3011 8 one

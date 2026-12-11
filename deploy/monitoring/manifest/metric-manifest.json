@@ -1,18 +1,18 @@
 {
  "schema_version": 1,
  "provenance": {
-  "generated_at": "2026-12-10T09:08:28+00:00",
-  "source_revision": "57351974a90a46fec2f55221d0b87402b0c6ef39"
+  "generated_at": "2026-12-11T00:04:47+00:00",
+  "source_revision": "1d75a57924e4a9bff310c678a8fd970712eba7de"
  },
  "contract": {
-  "total": 362,
+  "total": 365,
   "owners": {
-   "loxilb": 339,
+   "loxilb": 342,
    "loxilb-ai-controller": 19,
    "loxilb-kv-agent": 4
   },
   "classes": {
-   "default": 306,
+   "default": 309,
    "dpu-doca": 24,
    "aictrl-bridge": 8,
    "kv-agent-health": 1,
@@ -21,11 +21,11 @@
   }
  },
  "coverage": {
-  "default_families": 306,
+  "default_families": 309,
   "default_referenced": 184,
   "default_waived": 25,
-  "default_unreferenced": 97,
-  "writer_classified": 306,
+  "default_unreferenced": 100,
+  "writer_classified": 309,
   "writer_unclassified": 0,
   "writer_unverified": 80
  },
@@ -3990,6 +3990,141 @@
     }
    ],
    "verification_evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): three increment sites, all on store-unavailable branches. Scenario M03 owns the runtime proof."
+  },
+  {
+   "name": "loxilb_ai_prefix_affinity_decisions_total",
+   "owner": "loxilb",
+   "class": "default",
+   "packaged": true,
+   "type": "counter",
+   "definition_mechanism": "desc",
+   "labels": [
+    "service",
+    "pool",
+    "reason"
+   ],
+   "activation": "DP+C",
+   "priority": "diagnostic",
+   "privacy": "none",
+   "consumers": [],
+   "waiver": "",
+   "source": "api/prometheus/radix_metrics.go:99",
+   "release_scope": "release",
+   "runtime_scope": "gateway-default",
+   "implementation_status": "verified-static",
+   "activation_precondition": "a full-proxy AI rule with prefix_affinity_mode radix; one series per reason for each pool whose radix is on, the eighteen reasons (off is never counted), emitted at zero. A pool switched off stops its series and returns with its counts when switched on again; a re-created rule counts from zero.",
+   "writer_sources": [
+    {
+     "symbol": "Collect",
+     "kind": "method",
+     "receiver": "radixCollector",
+     "file": "api/prometheus/radix_metrics.go",
+     "def_line": 127,
+     "writes": "radixDecisionsDesc",
+     "note": "read from the Go-side store the 10s collection cycle refreshes from proxy_get_radix_stats; each Desc is named at its own MustNewConstMetric call so the extractor resolves the runtime type"
+    },
+    {
+     "symbol": "init",
+     "kind": "func",
+     "file": "api/prometheus/radix_metrics.go",
+     "def_line": 149,
+     "call_line": 150,
+     "calls": "radixCollector",
+     "entry_point": "registry-collector",
+     "note": "registry-mediated dispatch: the link is the receiver type handed to prometheus.MustRegister, not a direct call to Collect"
+    }
+   ],
+   "verification_evidence": "api/prometheus/radix_metrics_test.go TestRadixCollectorEmitsLabelledSeries compares all 38 series of one pool against the store, TestRadixLabelsMatchDatapath reads the label values from the datapath's enums and name tables, TestProxyRadixStatLockstep compares the twin and the stub with sockproxy_metrics.h, TestRadixCollectorEmptyStore and TestRadixSeriesBound pin no series without a radix pool and 256 x 38 at most, TestSortAndDedupeRadixSamples pins first-wins. Runtime: the METRICS leg of cicd/radix-h1 and cicd/radix-h2 compares the scrape with the [RADIX_STATS] line per pool."
+  },
+  {
+   "name": "loxilb_ai_prefix_affinity_learn_total",
+   "owner": "loxilb",
+   "class": "default",
+   "packaged": true,
+   "type": "counter",
+   "definition_mechanism": "desc",
+   "labels": [
+    "service",
+    "pool",
+    "outcome"
+   ],
+   "activation": "DP+C",
+   "priority": "diagnostic",
+   "privacy": "none",
+   "consumers": [],
+   "waiver": "",
+   "source": "api/prometheus/radix_metrics.go:104",
+   "release_scope": "release",
+   "runtime_scope": "gateway-default",
+   "implementation_status": "verified-static",
+   "activation_precondition": "a full-proxy AI rule with prefix_affinity_mode radix; one series per outcome for each pool whose radix is on, the seven outcomes (interim stays 0: an interim status is never taken), emitted at zero. A pool switched off stops its series and returns with its counts when switched on again; a re-created rule counts from zero.",
+   "writer_sources": [
+    {
+     "symbol": "Collect",
+     "kind": "method",
+     "receiver": "radixCollector",
+     "file": "api/prometheus/radix_metrics.go",
+     "def_line": 127,
+     "writes": "radixLearnDesc",
+     "note": "read from the Go-side store the 10s collection cycle refreshes from proxy_get_radix_stats; each Desc is named at its own MustNewConstMetric call so the extractor resolves the runtime type"
+    },
+    {
+     "symbol": "init",
+     "kind": "func",
+     "file": "api/prometheus/radix_metrics.go",
+     "def_line": 149,
+     "call_line": 150,
+     "calls": "radixCollector",
+     "entry_point": "registry-collector",
+     "note": "registry-mediated dispatch: the link is the receiver type handed to prometheus.MustRegister, not a direct call to Collect"
+    }
+   ],
+   "verification_evidence": "api/prometheus/radix_metrics_test.go TestRadixCollectorEmitsLabelledSeries compares all 38 series of one pool against the store, TestRadixLabelsMatchDatapath reads the label values from the datapath's enums and name tables, TestProxyRadixStatLockstep compares the twin and the stub with sockproxy_metrics.h, TestRadixCollectorEmptyStore and TestRadixSeriesBound pin no series without a radix pool and 256 x 38 at most, TestSortAndDedupeRadixSamples pins first-wins. Runtime: the METRICS leg of cicd/radix-h1 and cicd/radix-h2 compares the scrape with the [RADIX_STATS] line per pool."
+  },
+  {
+   "name": "loxilb_ai_prefix_affinity_scan_skip_total",
+   "owner": "loxilb",
+   "class": "default",
+   "packaged": true,
+   "type": "counter",
+   "definition_mechanism": "desc",
+   "labels": [
+    "service",
+    "pool",
+    "cause"
+   ],
+   "activation": "DP+C",
+   "priority": "diagnostic",
+   "privacy": "none",
+   "consumers": [],
+   "waiver": "",
+   "source": "api/prometheus/radix_metrics.go:109",
+   "release_scope": "release",
+   "runtime_scope": "gateway-default",
+   "implementation_status": "verified-static",
+   "activation_precondition": "a full-proxy AI rule with prefix_affinity_mode radix; one series per cause for each pool whose radix is on, the thirteen causes (ok is not a skip), emitted at zero. A pool switched off stops its series and returns with its counts when switched on again; a re-created rule counts from zero.",
+   "writer_sources": [
+    {
+     "symbol": "Collect",
+     "kind": "method",
+     "receiver": "radixCollector",
+     "file": "api/prometheus/radix_metrics.go",
+     "def_line": 127,
+     "writes": "radixScanSkipDesc",
+     "note": "read from the Go-side store the 10s collection cycle refreshes from proxy_get_radix_stats; each Desc is named at its own MustNewConstMetric call so the extractor resolves the runtime type"
+    },
+    {
+     "symbol": "init",
+     "kind": "func",
+     "file": "api/prometheus/radix_metrics.go",
+     "def_line": 149,
+     "call_line": 150,
+     "calls": "radixCollector",
+     "entry_point": "registry-collector",
+     "note": "registry-mediated dispatch: the link is the receiver type handed to prometheus.MustRegister, not a direct call to Collect"
+    }
+   ],
+   "verification_evidence": "api/prometheus/radix_metrics_test.go TestRadixCollectorEmitsLabelledSeries compares all 38 series of one pool against the store, TestRadixLabelsMatchDatapath reads the label values from the datapath's enums and name tables, TestProxyRadixStatLockstep compares the twin and the stub with sockproxy_metrics.h, TestRadixCollectorEmptyStore and TestRadixSeriesBound pin no series without a radix pool and 256 x 38 at most, TestSortAndDedupeRadixSamples pins first-wins. Runtime: the METRICS leg of cicd/radix-h1 and cicd/radix-h2 compares the scrape with the [RADIX_STATS] line per pool."
   },
   {
    "name": "loxilb_ai_rate_limit_hits_total",

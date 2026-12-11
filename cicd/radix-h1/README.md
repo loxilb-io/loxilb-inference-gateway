@@ -82,6 +82,7 @@ the scenario).
 | STICKY | radix declared on a persistence rule (`sel` 3) is refused and the rule is unchanged; the pool keeps its pick and has no radix state |
 | E8 | chunked and above-768 KiB bodies answered, bypass counted |
 | TOKENS | a body above 8,192 JSON tokens is routed by radix |
+| METRICS | after the traffic legs above, before the rule-API legs (no pool re-created yet): one request to each radix rule, one metrics period, then one scrape: the three `loxilb_ai_prefix_affinity_*` families equal the last `[RADIX_STATS]` line of each pool written after that request, per reason, outcome and cause (a name the line does not carry is 0); the scraped services are the radix rules; 38 series per pool; the causes sum to `scan_skip`; each family carries a value that is not 0 |
 | ITEMA-* | a rule that runs without `sse_mode` gets `sse_mode`, a declared `fc_mode` and radix by replace (one request, or `sse_mode` first and radix in a second); a learned prefix then hits. CHWBL and round-robin pools |
 | D1-SSE-h1, D1-SSE-h2 | INFO: a CHWBL rule without `sse_mode` gets it by replace (the pool is re-created) while an SSE answer is held open; records what that client receives and that the next request is served |
 | XITION-* | off to radix, threshold 100, balance 1, radix to off, each by replace while an SSE answer is held open (the mocks delay it 5 s): the held answer completes and the new value is in force for the next request; the pool is refreshed in place. Round-robin and CHWBL pools. `XITION-<kind>-off-route`: while the rule is off, later turns of the conversation learned before are placed by the rule's own selection (round robin walks the three endpoints; CHWBL keeps the endpoint of the system prompt) and the learn counters, printed again once radix is declared again, are those of the last line before the off |
@@ -97,4 +98,5 @@ the scenario).
 
 Counters come from the gateway's `[RADIX_STATS]` log line (debug level,
 names and counts only), per pool where a leg owns its rule. The rule-API legs
-are in `legs_s6.sh` (shared with radix-h2) and `legs_config.sh`.
+are in `legs_s6.sh` (shared with radix-h2) and `legs_config.sh`; METRICS is
+in `legs_metrics.sh` (shared with radix-h2).
