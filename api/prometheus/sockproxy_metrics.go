@@ -1518,10 +1518,10 @@ func RunSockproxyMetrics(ctx context.Context) {
 			routeHostMissingTotal.Add(float64(delta))
 		}
 
-		// 3h. Tier-1 byte shaper and the AI admission gate: republish the
-		// per-service stores their collectors emit from on scrape. Not delta
-		// paths - both are exported raw (see qos_shaper_metrics.go and
-		// ai_admission_metrics.go).
+		// 3h. Byte shaper, admission gate, prefix affinity: republish the stores
+		// their collectors emit from on scrape, exported raw, not as deltas (see
+		// qos_shaper_metrics.go, ai_admission_metrics.go, radix_metrics.go).
+		refreshRadixStore()
 		refreshQosShaperStore()
 		refreshAdmissionStore()
 		// 4. Save state for next cycle
