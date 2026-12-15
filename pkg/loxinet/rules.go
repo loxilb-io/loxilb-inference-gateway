@@ -4840,6 +4840,17 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 	if err != nil {
 		return RuleArgsErr, &cmn.RuleArgumentError{Err: err}
 	}
+	// A replace keeps the rule's host, path and model, so only a new rule can
+	// make a listener one whose rules route each request.
+	if lBActs.mode == cmn.LBModeFullProxy {
+		routes, peer := R.lbListenerSockMapRouting(eRule, &rt)
+		if eRule != nil {
+			peer = nil
+		}
+		if err := lbSockMapRoutingErr(&serv, sockMapCode, routes, peer); err != nil {
+			return RuleArgsErr, &cmn.RuleArgumentError{Err: err}
+		}
+	}
 	if err := fcExposeSockMapErr(&serv, nextFcCfg, sockMapCode); err != nil {
 		return RuleArgsErr, err
 	}

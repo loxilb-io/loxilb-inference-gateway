@@ -171,6 +171,72 @@ func lbSockMapL7Code(serv *cmn.LbServiceArg, code uint8, apiKeyAuth string, l7At
 	return 0, nil
 }
 
+// errSockMapRoutesByRequest refuses the request direction of sockmap
+// acceleration on a listener whose rules route each HTTP/1.1 request by its
+// host, path or model. The data plane routes every request of a keep-alive
+// connection to its own rule; once the kernel moves a client's bytes, the
+// requests after the first would ride the backend of the first. The response
+// direction stays allowed.
+var errSockMapRoutesByRequest = errors.New("sockmap-accel is not allowed in the request direction on a listener whose rules route each request by its host, path or model (more than one rule, or a rule with a host, path or model)")
+
+// lbListenerSockMapRouting describes the listener of rt for a rule being
+// written (self is the rule it replaces, or nil). routes: the listener routes
+// each request, because rt names a host, path or model, or another full-proxy
+// rule shares its address, protocol and port. peer: another rule on it whose
+// sockMapMode accelerates the request direction, the one with the smallest key
+// among several so the answer does not depend on map order, or nil.
+func (R *RuleH) lbListenerSockMapRouting(self *ruleEnt, rt *ruleTuples) (routes bool, peer *ruleEnt) {
+	routes = rt.path != "" || rt.pathPrefix != "" || rt.modelName != ""
+	var peerKey string
+	for key, r := range R.tables[RtLB].eMap {
+		if r == self {
+			continue
+		}
+		at, ok := r.act.action.(*ruleLBActs)
+		if !ok || at.mode != cmn.LBModeFullProxy {
+			continue
+		}
+		if !r.tuples.l3Dst.addr.IP.Equal(rt.l3Dst.addr.IP) ||
+			r.tuples.l4Prot.val != rt.l4Prot.val ||
+			r.tuples.l4Dst.valMin != rt.l4Dst.valMin {
+			continue
+		}
+		routes = true
+		if req, _ := sockMapDirs(r.sockMapMode); req && (peer == nil || key < peerKey) {
+			peer, peerKey = r, key
+		}
+	}
+	return routes, peer
+}
+
+// lbSockMapRoutingErr refuses a rule that would leave a listener whose rules
+// route each request with the request direction accelerated: one asking for
+// both or request there, or one that makes such a listener of one where
+// another rule asks for it. A restore or boot replay keeps the rule as saved
+// and logs: the data plane leaves the request direction of every connection
+// on such a listener on the userspace relay.
+func lbSockMapRoutingErr(serv *cmn.LbServiceArg, code uint8, routes bool, peer *ruleEnt) error {
+	replay := serv.RestoreReplay || serv.BootReplay
+	if req, _ := sockMapDirs(code); req && routes {
+		if !replay {
+			return fmt.Errorf("%w: sockMapMode %s asked; response or off is allowed",
+				errSockMapRoutesByRequest, serv.SockMapMode)
+		}
+		tk.LogIt(tk.LogWarning, "lb-rule %s:%d: sockMapMode %s restored on a listener whose rules route each request: its request direction stays on the userspace relay\n",
+			serv.ServIP, serv.ServPort, serv.SockMapMode)
+	}
+	if peer != nil {
+		if !replay {
+			return fmt.Errorf("%w: %s on this address and port has sockMapMode %s",
+				errSockMapRoutesByRequest, listenerRuleName(&peer.tuples),
+				cmn.SockMapCodeToMode(peer.sockMapMode))
+		}
+		tk.LogIt(tk.LogWarning, "lb-rule %s:%d: restored beside %s, which has sockMapMode %s: its request direction stays on the userspace relay\n",
+			serv.ServIP, serv.ServPort, listenerRuleName(&peer.tuples), cmn.SockMapCodeToMode(peer.sockMapMode))
+	}
+	return nil
+}
+
 // sockMapDirName names the refused direction(s) for an operator reading a 400.
 func sockMapDirName(req, resp bool) string {
 	switch {

@@ -165,8 +165,8 @@ func ckRead(t *testing.T, br *bufio.Reader, what string) ckGot {
 // arrives, whatever its size, as a Content-Length upload is. It used to be
 // held until its last chunk, and one larger than the 1 MiB request buffer
 // was cut near 972 KB with no answer. After it the connection carries the
-// next request, pipelined or not. A chunked request whose last chunk comes
-// in its first read, and a chunked JSON body, keep their own paths.
+// next request. A chunked request whose last chunk comes in its first read,
+// and a chunked JSON body, keep their own paths.
 func TestH1ChunkedUploadStream(t *testing.T) {
 	if mh.zr == nil || mh.dpEbpf == nil {
 		t.Skip("loxinet harness not initialized (run the whole package as root)")
@@ -217,13 +217,16 @@ func TestH1ChunkedUploadStream(t *testing.T) {
 					g, len(big), bigSum)
 			}
 
-			// On the same connection: 2 MiB of multipart with a trailer, its
-			// end and the next request in one write. Both are answered, in
-			// order, each by what it is.
+			// On the same connection: 2 MiB of multipart with a trailer, then
+			// the next request. Both are answered, in order, each by what it
+			// is. The rules of this listener route each request, so a request
+			// sent in the write that ends the upload would be refused
+			// (TestH1PipelinedReadOnRoutingListener); on a listener with one
+			// rule that takes every request it is answered
+			// (TestH1KeepAliveCatchAllRule).
 			mid, midSum := ckPayload(2 << 20)
 			head := ckHead("/upload/mid", "multipart/form-data; boundary=x", "Trailer: X-Upload-Sum\r\n")
-			tail := "0\r\nX-Upload-Sum: " + midSum + "\r\n\r\n" +
-				"GET /upload/next HTTP/1.1\r\nHost: " + upTestHost + "\r\n\r\n"
+			tail := "0\r\nX-Upload-Sum: " + midSum + "\r\n\r\n"
 			if _, err := c.Write(append(append([]byte(head), ckChunks(mid, 100<<10)...), tail...)); err != nil {
 				t.Fatal(err)
 			}
@@ -232,8 +235,9 @@ func TestH1ChunkedUploadStream(t *testing.T) {
 				t.Fatalf("2 MiB chunked upload: the backend got %+v, want %d bytes, sha256 and trailer %s",
 					g, len(mid), midSum)
 			}
-			if g = ckRead(t, br, "the request pipelined after the upload"); g.Path != "/upload/next" || g.Bytes != 0 {
-				t.Fatalf("the request pipelined after the upload was answered %+v, want GET /upload/next", g)
+			io.WriteString(c, "GET /upload/next HTTP/1.1\r\nHost: "+upTestHost+"\r\n\r\n")
+			if g = ckRead(t, br, "the request after the upload"); g.Path != "/upload/next" || g.Bytes != 0 {
+				t.Fatalf("the request after the upload was answered %+v, want GET /upload/next", g)
 			}
 
 			// A chunked request whose last chunk is in the same write as its

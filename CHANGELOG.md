@@ -67,6 +67,24 @@ inference-gateway delta is enumerated in detail.
 
 ### Changed
 
+- HTTP/1.1, on a listener whose rules route each request (more than one
+  full-proxy rule on the VIP:PORT, or a rule with a `host`, `path_prefix`
+  or `model_name`): every request on a kept connection is routed by its own
+  host, path and model, as the first one is. It goes to the endpoints of
+  the rule it selects, or gets `503 no_route` when it selects none. A
+  connection keeps its backend connection while its requests stay on one
+  rule. A listener with a single rule and no host, path or model, HTTP/2,
+  and a connection switched to another protocol are unchanged. Pipelined
+  requests on such a listener: see Known issues. Requires the datapath at
+  `b31cf1f`.
+
+- `sockMapMode` `both` and `request` are refused (`400`) on a listener
+  whose rules route each request, and so is a new rule on a listener where
+  another rule has one of them: the kernel relay does not route the
+  requests after the first. `response` stays allowed. A snapshot or
+  `lbconfig.txt` restore keeps such a rule and logs a warning; its request
+  direction stays on the userspace relay.
+
 - An HTTPS listener now adds `X-Forwarded-Proto` and `X-Forwarded-Host` to
   chunked requests, to requests of any method (`OPTIONS` included), and to
   later requests of a keep-alive connection whose body arrives with the
@@ -304,11 +322,14 @@ inference-gateway delta is enumerated in detail.
   64 KiB is. It was held until its last chunk, and one larger than the 1 MiB
   request buffer was cut at about 972 KB: the connection was reset with no
   answer, or answered `413 request_body_too_large` on an AI-gateway service.
-  The connection carries the next request after it, pipelined or not, and a
-  trailer reaches the backend. A chunk the client frames wrongly after the
-  body has started closes the connection. A chunked form and a chunked JSON
-  body that is not an object are still buffered and keep that limit on a
-  listener where a rule reads the body. HTTP/2 uploads are unchanged.
+  The connection carries the next request after it, and a trailer reaches
+  the backend. A next request in the same write as the end of the body is
+  carried on a listener with a single rule and no host, path or model, and
+  refused `400` on one whose rules route each request (see Known issues).
+  A chunk the client frames wrongly after the body has started closes the
+  connection. A chunked form and a chunked JSON body that is not an object
+  are still buffered and keep that limit on a listener where a rule reads
+  the body. HTTP/2 uploads are unchanged.
   Requires the datapath at `05b723b`.
 - HTTP/1.1, on a rule that does not route by model: a JSON or url-encoded
   form upload above 786,432 bytes with a `Content-Length` and no `model` in
@@ -339,6 +360,18 @@ inference-gateway delta is enumerated in detail.
 
 ### Known issues
 
+- HTTP/1.1, on a listener whose rules route each request (more than one
+  full-proxy rule on the VIP:PORT, or a rule with a `host`, `path_prefix`
+  or `model_name`): a read that carries more than one request (two
+  requests, or the end of one and the start of the next) is refused `400`,
+  as on a listener with an L7 policy, instead of each request being
+  answered in order. To be closed in this release.
+
+- On the same listeners, a request for another rule that arrives while an
+  earlier answer on the connection is still owed is not relayed: the owed
+  answer is delivered, then the connection is closed, and the client sends
+  the request again on a new connection. To be closed in this release.
+
 - On an AI-gateway rule, a request refused for capacity while an earlier
   request's answer on the same connection is still owed is answered before
   that request. Only a client that sends a request before the previous
@@ -357,6 +390,11 @@ inference-gateway delta is enumerated in detail.
 
 ### Upgrade notes
 
+- **`sockMapMode` `both` or `request` is refused on a listener whose rules
+  route each request** (more than one full-proxy rule on the VIP:PORT, or
+  a rule with a `host`, `path_prefix` or `model_name`), as is adding a rule
+  to a listener whose rule has one of them. Set `response` or `off` on the
+  existing rule before adding a rule to its listener.
 - **A TLS handshake has the listener's `timeoutTcpInspect`** (default
   10 s, checked once a second, so a handshake is cut between the deadline
   and 2 s after it) instead of about 1 s. A listener that sets

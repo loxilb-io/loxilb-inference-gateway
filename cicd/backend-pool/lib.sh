@@ -35,7 +35,7 @@ PORT_MODEL=4102   # two AI-gateway rules: model bepool-m1 -> ep1, bepool-m2 -> e
 PORT_TLS=4103     # TLS to the client and to the backend -> ep4
 PORT_SESS=4104    # host rule with a session header -> ep1
 PORT_PPV2=4105    # PROXY protocol v2 to the backend -> ep3
-PORT_SOCKMAP=4106 # sockmap acceleration, both directions -> ep1
+PORT_SOCKMAP=4106 # sockmap acceleration, response direction -> ep1
 PORT_CB=4107      # host rule with the circuit breaker on -> ep2
 PORT_REPL=4108    # host rule that selects by consistent hash (sel 8) -> ep1, then replaced
 

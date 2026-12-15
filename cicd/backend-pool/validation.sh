@@ -381,7 +381,10 @@ keep_logs cb
 
 # ------------------------------------------------------------------- arm sm
 start_arm sm "LLB_BACKEND_POOL=1 LLB_PROXY_WORKERS=$WORKERS" --sockmapsupport
-if add_rule $PORT_SOCKMAP 1 ', "sockMapMode": "both"'; then
+# response: the rule has a host and a path, so the gateway routes each request
+# and refuses the request direction (both, request). A leg paired in either
+# direction is never pooled.
+if add_rule $PORT_SOCKMAP 1 ', "sockMapMode": "response"'; then
   sleep 2
   host_check poststart-sm
   run sockmap $PORT_SOCKMAP "$(steps bepool-sm- 20)"
