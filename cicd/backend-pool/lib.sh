@@ -20,6 +20,7 @@ RUN=${BP_RUN_DIR:?BP_RUN_DIR is required}
 SCN_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 HOSTCHECK=$SCN_DIR/../radix-h1/hostcheck.sh
 EVID=$RUN/evidence
+IDS=$RUN/containers.ids   # "<name> <id>" of every container this run started
 VIP=10.10.10.254
 CLIENT_IP=10.10.10.1
 API=http://127.0.0.1:11111/netlox/v1
@@ -54,20 +55,31 @@ COMMON_RUN="--network none --cgroupns private --restart no"
 HOST_RUN="$COMMON_RUN $LIMITS_SMALL --cap-drop ALL --security-opt no-new-privileges"
 CERT_CMD="openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=bepool -keyout /tmp/key.pem -out /tmp/crt.pem 2>/dev/null"
 
+# run_d <name> <docker create arguments>: create a container, record the id
+# docker prints, then start it: one that was created and did not start is on
+# the record too. The removal goes by that record, never by a name.
+run_d() {
+  local n=$1 id
+  shift
+  id=$(docker create --name "$n" "$@") || return 1
+  echo "$n $id" >> "$IDS"
+  docker start "$id" >/dev/null || return 1
+}
+
 # The client and the four mocks: unprivileged, no capabilities.
 start_hosts() {
   local n args
   mkdir -p "$RUN/h1" "$EVID"
-  docker run -d --name "${P}h1" $HOST_RUN -v "$SCN_DIR:/opt/bepool:ro" -v "$RUN/h1:/opt/out" \
-    "$IMG_MOCK" sleep infinity >/dev/null || return 1
+  run_d "${P}h1" $HOST_RUN -v "$SCN_DIR:/opt/bepool:ro" -v "$RUN/h1:/opt/out" \
+    "$IMG_MOCK" sleep infinity || return 1
   for n in $EPS; do
     mkdir -p "$RUN/$n"
     : > "$RUN/$n/receipts.jsonl"
     args="python3 /opt/bepool/mock_backend.py $n 8000 /opt/out/receipts.jsonl"
     [ "$n" = ep3 ] && args="$args --ppv2"
     [ "$n" = ep4 ] && args="$CERT_CMD && exec $args --tls /tmp/crt.pem /tmp/key.pem"
-    docker run -d --name "$P$n" $HOST_RUN -v "$SCN_DIR:/opt/bepool:ro" -v "$RUN/$n:/opt/out" \
-      "$IMG_MOCK" sh -c "$args" >/dev/null || return 1
+    run_d "$P$n" $HOST_RUN -v "$SCN_DIR:/opt/bepool:ro" -v "$RUN/$n:/opt/out" \
+      "$IMG_MOCK" sh -c "$args" || return 1
     nsx "$n" ip link set lo up
   done
   nsx h1 ip link set lo up
@@ -78,8 +90,8 @@ start_hosts() {
 # The gateway container (privileged: eBPF load, bpffs and cgroup2 mounts inside).
 start_gw_container() {
   mkdir -p "$RUN/llb1"
-  docker run -d --name "${P}llb1" $COMMON_RUN $LIMITS_GW --privileged \
-    --entrypoint /bin/bash -v "$RUN/llb1:/opt/bepool-out" "$IMG_GW" -c 'sleep infinity' >/dev/null || return 1
+  run_d "${P}llb1" $COMMON_RUN $LIMITS_GW --privileged \
+    --entrypoint /bin/bash -v "$RUN/llb1:/opt/bepool-out" "$IMG_GW" -c 'sleep infinity' || return 1
   docker exec "${P}llb1" mkdir -p /opt/loxilb/cert || return 1
   docker cp "$RUN/h1/server.crt" "${P}llb1:/opt/loxilb/cert/server.crt" >/dev/null &&
     docker cp "$RUN/h1/server.key" "${P}llb1:/opt/loxilb/cert/server.key" >/dev/null || return 1
@@ -159,10 +171,19 @@ plan() { printf '%s\n' "$2" > "$RUN/h1/$1.json"; echo "/opt/out/$1.json"; }
 mock_admin() { docker exec "$P$1" python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000$2').read()"; }
 gw_log() { docker exec "${P}llb1" sh -c 'cat /var/log/loxilbdp.log /opt/bepool-out/loxilb-*.out 2>/dev/null'; }
 
+# remove_containers [<name>]: remove what this run recorded, by id: all of it,
+# or the container of that name. A removed one leaves the record. Returns 1
+# if a container it should have removed is still there.
 remove_containers() {
-  local n
-  say "removing: $NAMES"
-  for n in $NAMES; do docker rm -f -v "$n" >/dev/null 2>&1; done
-  for n in $NAMES; do docker inspect "$n" >/dev/null 2>&1 && say "STILL PRESENT: $n"; done
-  return 0
+  local only=${1:-} n id left=0
+  [ -s "$IDS" ] || { say "no container on record: nothing removed"; return 0; }
+  : > "$IDS.kept"
+  while read -r n id <&3; do
+    if [ -n "$only" ] && [ "$n" != "$only" ]; then echo "$n $id" >> "$IDS.kept"; continue; fi
+    say "removing: $n $(printf '%s' "$id" | cut -c1-12)"
+    docker rm -f -v "$id" >/dev/null 2>&1
+    docker inspect "$id" >/dev/null 2>&1 && { say "STILL PRESENT: $n $id"; echo "$n $id" >> "$IDS.kept"; left=1; }
+  done 3< "$IDS"
+  mv "$IDS.kept" "$IDS"
+  return $left
 }
