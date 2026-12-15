@@ -1,0 +1,402 @@
+#!/bin/bash
+# validation.sh - the legs of backend-pool (the shared backend connection pool).
+#
+# Five gateway arms on the same client and mocks:
+#   on   LLB_BACKEND_POOL=1, LLB_PROXY_WORKERS=2: the legs that count backend
+#        connections, and the legs whose connections must not be shared
+#   id5  LLB_BACKEND_POOL=1, LLB_BACKEND_POOL_IDLE_MS=5000 and one relay
+#        worker: the two rows that bound the connections of clients in turn,
+#        and the two whose backend closes under a request on a connection
+#        from the pool
+#   cb   LLB_BACKEND_POOL=1, LLB_BACKEND_POOL_IDLE_MS=60000 and one relay
+#        worker: a stream that is not HTTP, a rule whose endpoint is replaced
+#        under load, and a circuit breaker that reopens to an endpoint with a
+#        parked connection (its 30 s open time needs the long idle time)
+#   sm   as on, with --sockmapsupport: a sockmap rule is never pooled
+#   off  LLB_PROXY_WORKERS=2 only: one backend connection per request, as
+#        before the pool
+# A backend connection is counted from the mock's receipts: each carries the
+# number of the accepted connection it came in on. One line per leg in
+# evidence/legs.txt:   LEG <id> PASS|FAIL|INFO <detail>
+source "$(dirname "$0")/lib.sh"
+LEGS=$EVID/legs.txt
+: > "$LEGS"
+leg() { echo "LEG $1 $2 $3" | tee -a "$LEGS"; }
+GAP_MS=50     # between two clients of REUSE-SERIAL and TLS
+IDLE5_MS=5000 # the idle time of the arm those two rows run in
+IDLECB_MS=60000 # the idle time of arm cb
+ID5_WORKERS=1 # and its relay workers
+POOL_LOG=(-e '[BE_POOL] parked entry freed off its worker' -e '[BE_POOL] stale node dropped at take' -e '[BE_POOL] stale node dropped at the sweep')
+verdict() { if [ "$2" = 1 ]; then leg "$1" PASS "$3"; else leg "$1" FAIL "$3"; fi; }
+
+host_check() { # host_check <tag>: mandatory before traffic; a STOP ends the run
+  "$HOSTCHECK" "$1" "$EVID/host" $NAMES | tee "$EVID/hostcheck-$1.txt"
+  [ "${PIPESTATUS[0]}" = 0 ] || { say "host check $1 failed: stopping"; exit 3; }
+}
+
+# steps <prefix> <n> [<conc> [<tls> [<gap ms>]]]: n requests, each on a connection
+# of its own; the gap is the wait between one client's close and the next connect
+steps() {
+  python3 -c '
+import json, sys
+p, n, conc, tls, gap = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4] == "1", int(sys.argv[5])
+step = {"gap_ms": gap} if gap else {}
+print(json.dumps({"tls": tls, "conc": conc, "steps": [dict(step, rid="%s%d" % (p, i)) for i in range(1, n + 1)]}))' \
+    "$1" "$2" "${3:-1}" "${4:-0}" "${5:-0}"
+}
+# run <name> <port> <plan json>: results in evidence/<name>.jsonl
+run() { client "$2" "$(plan "$1" "$3")" | grep '^{' > "$EVID/$1.jsonl"; }
+# good <name>: "<answers with status 200 and their own request id>/<steps that asked for one>"
+good() {
+  python3 -c '
+import json, sys
+plan = json.load(open(sys.argv[2]))["steps"]
+want = {s["rid"] for s in plan if not s.get("abort")}
+rs = [json.loads(l) for l in open(sys.argv[1])]
+ok = sum(1 for r in rs if r["rid"] in want and r["status"] == 200 and r["echo"] == r["rid"])
+print("%d/%d" % (ok, len(want)))' "$EVID/$1.jsonl" "$RUN/h1/$1.json"
+}
+# conns <ep> <rid prefix>: backend connections that carried a request of that prefix
+conns() {
+  python3 -c '
+import json, sys
+print(len({r["conn"] for r in map(json.loads, open(sys.argv[1])) if r["rid"].startswith(sys.argv[2])}))' \
+    "$RUN/$1/receipts.jsonl" "$2"
+}
+# conn_of <ep> <rid>: the backend connection that request came in on, or none
+conn_of() {
+  python3 -c '
+import json, sys
+c = {r["conn"] for r in map(json.loads, open(sys.argv[1])) if r["rid"] == sys.argv[2]}
+print(",".join(map(str, sorted(c))) or "none")' "$RUN/$1/receipts.jsonl" "$2"
+}
+# control <name> <port> <ep> <rid prefix> [<step fields>]: the positive control
+# of a leg that asserts "not shared". Four more one-request clients in turn on
+# the same port: with two relay workers at least two of them find a parked
+# connection. Prints "<answers>/4 <backend connections that carried them>".
+control() {
+  run "$1" "$2" "$(python3 -c '
+import json, sys
+extra = json.loads("{%s}" % sys.argv[2])
+print(json.dumps({"steps": [dict(extra, rid="%s%d" % (sys.argv[1], i)) for i in range(1, 5)]}))' "$4" "${5:-}")"
+  echo "$(good "$1") $(conns "$3" "$4")"
+}
+# shared <control output>: 1 when all four were answered over fewer than four connections
+shared() { [ "$1" = 4/4 ] && [ "$2" -ge 1 ] && [ "$2" -lt 4 ] && echo 1 || echo 0; }
+# mock_ctl <ep> <path>: a mock's control; ep4 serves it over TLS
+mock_ctl() {
+  if [ "$1" = ep4 ]; then
+    docker exec "$P$1" python3 -c "import ssl, urllib.request; urllib.request.urlopen('https://127.0.0.1:8000$2', context=ssl._create_unverified_context()).read()"
+  else
+    mock_admin "$1" "$2"
+  fi
+}
+# status_of <name> <rid>: the status the client got (0: its connection closed with no answer)
+status_of() {
+  python3 -c '
+import json, sys
+print(",".join(str(r["status"]) for r in map(json.loads, open(sys.argv[1])) if r["rid"] == sys.argv[2]) or "none")' "$EVID/$1.jsonl" "$2"
+}
+# cut_leg <leg> <name> <port> <ep> <rid prefix> <tls 0|1>: the backend reads a
+# request and closes with no answer. Once on a connection opened for that
+# request (after the arm's idle time and 0.3 s every parked one has gone, and
+# the receipts must show that it carried no earlier request), once on one that
+# answered an earlier client: 8 clients in turn first, so the arm's one relay
+# worker holds a parked one. The client is told the same both times.
+cut_leg() {
+  local t n w o r f
+  t=$([ "$6" = 1 ] && echo true || echo false)
+  sleep "$(python3 -c "print(($IDLE5_MS + 300) / 1000)")"
+  mock_ctl "$4" /admin/cut/1
+  run "$2-n" "$3" "{\"tls\": $t, \"steps\": [{\"rid\": \"$5n\"}]}"
+  n=$(status_of "$2-n" "$5n")
+  run "$2-w" "$3" "$(steps "$5w" 8 1 "$6")"
+  w=$(good "$2-w")
+  mock_ctl "$4" /admin/cut/1
+  run "$2-o" "$3" "{\"tls\": $t, \"steps\": [{\"rid\": \"$5o\"}]}"
+  o=$(status_of "$2-o" "$5o")
+  mock_ctl "$4" /admin/reset
+  read -r r f <<< "$(python3 -c '
+import json, sys
+rs = [json.loads(l) for l in open(sys.argv[1])]
+warm = {r["conn"] for r in rs if r["rid"].startswith(sys.argv[2] + "w")}
+i = next((k for k, r in enumerate(rs) if r["rid"] == sys.argv[2] + "n"), None)
+new = i is not None and all(r["conn"] != rs[i]["conn"] for r in rs[:i])
+print(1 if any(r["conn"] in warm for r in rs if r["rid"] == sys.argv[2] + "o") else 0, int(new))' "$RUN/$4/receipts.jsonl" "$5")"
+  verdict "$1" "$([ "$w" = 8/8 ] && [ "$r" = 1 ] && [ "$f" = 1 ] && [ "$n" != none ] && [ "$n" = "$o" ] && echo 1 || echo 0)" \
+    "backend closed with no answer: on a new connection (no earlier request on it: $f) the client got status $n; 8 clients then answered $w; on a connection that had answered one of them (seen: $r) the client got status $o (the same)"
+}
+# accepts <ep>: the connections that backend accepted from another host (its
+# control requests come from 127.0.0.1)
+accepts() {
+  python3 -c '
+import json, sys
+print(sum(1 for l in open(sys.argv[1]) if json.loads(l)["peer"] != "127.0.0.1"))' "$RUN/$1/receipts.jsonl.conns"
+}
+# wait_log <seconds> <fixed string>: 1 when the gateway's log has that line within the time
+wait_log() {
+  local i
+  for i in $(seq 1 "$1"); do gw_log | grep -qF "$2" && { echo 1; return; }; sleep 1; done
+  echo 0
+}
+keep_logs() { docker exec "${P}llb1" sh -c "cp /var/log/loxilbdp.log /opt/bepool-out/loxilbdp-$1.log 2>/dev/null; true"; }
+start_arm() { # start_arm <arm> <environment> [<extra arguments>]
+  say "=== arm $1"
+  docker rm -f -v "${P}llb1" >/dev/null 2>&1
+  start_gw_container || { say "FATAL: gateway container"; exit 2; }
+  start_gateway "$@" || exit 2
+}
+
+# ------------------------------------------------------------------- arm on
+start_arm on "LLB_BACKEND_POOL=1 LLB_PROXY_WORKERS=$WORKERS"
+add_rules || say "rules refused: $? (their legs fail below)"
+sleep 2
+host_check poststart-on
+n=$(gw_environ | grep -c '^LLB_BACKEND_POOL=1$')
+verdict ENV "$([ "$n" = 1 ] && echo 1 || echo 0)" "LLB_BACKEND_POOL=1 in the gateway process's environment: $n"
+
+# REUSE-B2B: 200 clients, one request each on a connection of its own, each at
+# once after the other. A backend connection is parked one event after its
+# client's end of stream (in the client's teardown): a client that follows at
+# once can come before it, and its worker then opens a second connection. So
+# the line carries its count and has no bound but "fewer than requests".
+# REUSE-SERIAL, in arm id5 below, is the bounded row. Eight at once: fewer
+# than requests.
+run reuse-b $PORT_PLAIN "$(steps bepool-rb- 200)"
+g=$(good reuse-b); c=$(conns ep1 bepool-rb-)
+if [ "$g" = 200/200 ] && [ "$c" -ge 1 ] && [ "$c" -lt 200 ]; then r=INFO; else r=FAIL; fi
+leg REUSE-B2B $r "200 one-request clients in turn, each at once after the other: answers with their own id $g, backend connections $c (fewer than 200; no bound per worker)"
+run reuse-c $PORT_PLAIN "$(steps bepool-rc- 200 8)"
+g=$(good reuse-c); c=$(conns ep1 bepool-rc-)
+verdict REUSE-CONC "$([ "$g" = 200/200 ] && [ "$c" -ge 1 ] && [ "$c" -lt 200 ] && echo 1 || echo 0)" \
+  "200 one-request clients, 8 at once: answers with their own id $g, backend connections $c (fewer than 200)"
+
+# MODEL: one kept client connection, 40 requests, the model changing at every
+# request. Two models, one endpoint each, and a kept connection stays on one
+# relay worker: 2 backend connections, one per endpoint, serve all 40.
+MP=$(python3 -c '
+import json
+print(json.dumps({"steps": [{"rid": "bepool-md-%d" % i, "conn": "k1", "model": "bepool-m%d" % (2 - i % 2)} for i in range(1, 41)]}))')
+run model $PORT_MODEL "$MP"
+g=$(good model); c1=$(conns ep1 bepool-md-); c2=$(conns ep2 bepool-md-)
+eps=$(python3 -c '
+import json, sys
+rs = [json.loads(l) for l in open(sys.argv[1])]
+print(sum(1 for i, r in enumerate(rs, 1) if r["ep"] == "ep%d" % (2 - i % 2)))' "$EVID/model.jsonl")
+verdict MODEL "$([ "$g" = 40/40 ] && [ "$eps" = 40 ] && [ "$c1" = 1 ] && [ "$c2" = 1 ] && echo 1 || echo 0)" \
+  "one kept connection, 40 requests, 39 model changes: answers with their own id $g, from their model's endpoint $eps, backend connections ep1 $c1 ep2 $c2 (bound 1 each: 2 models x 1 endpoint x 1 worker)"
+
+
+# ABORT: a client that leaves in the middle of a request body, and one that
+# leaves after its request and before the answer. The backend connection of
+# such a request carries no later request. Mid body is the second request of
+# a kept connection, so that a backend connection is there to be parked
+# wrongly: the one its first request was answered on. Each guard leg below
+# ends with a control: connections are shared on that port in that run.
+run abort-b $PORT_PLAIN '{"steps": [{"rid": "bepool-ab-w1", "conn": "k1"}, {"rid": "bepool-ab-b", "conn": "k1", "abort": "body"}, {"rid": "bepool-ab-b2"}]}'
+g=$(good abort-b); w=$(conn_of ep1 bepool-ab-w1); a=$(conn_of ep1 bepool-ab-b); b=$(conn_of ep1 bepool-ab-b2)
+set -- $(control abort-bc $PORT_PLAIN ep1 bepool-abc-)
+verdict ABORT-BODY "$([ "$g" = 2/2 ] && [ "$w" != none ] && [ "$w" != "$b" ] && [ "$a" != "$b" ] && [ "$(shared "$@")" = 1 ] && echo 1 || echo 0)" \
+  "client left mid body of its second request: the requests around it answered with their own id $g; backend connection of its first request $w, of the cut one $a, of the next client's $b; control: 4 more clients answered $1 over $2 connections (fewer than 4)"
+mock_admin ep1 /admin/delay/600/1
+run abort-a $PORT_PLAIN '{"steps": [{"rid": "bepool-ab-a", "abort": "answer"}, {"rid": "bepool-ab-a2", "gap_ms": 100}]}'
+g=$(good abort-a); a=$(conn_of ep1 bepool-ab-a); b=$(conn_of ep1 bepool-ab-a2)
+mock_admin ep1 /admin/reset
+set -- $(control abort-ac $PORT_PLAIN ep1 bepool-aac-)
+verdict ABORT-ANSWER "$([ "$g" = 1/1 ] && [ "$a" != none ] && [ "$a" != "$b" ] && [ "$(shared "$@")" = 1 ] && echo 1 || echo 0)" \
+  "client left before the answer: the next request answered with its own id $g; its backend connection $a, the next request's $b; control: 4 more clients answered $1 over $2 connections (fewer than 4)"
+
+# CLOSE: an answer with "Connection: close" ends its backend connection
+mock_admin ep1 /admin/close/1
+run close $PORT_PLAIN '{"steps": [{"rid": "bepool-cl-1"}, {"rid": "bepool-cl-2"}]}'
+g=$(good close); a=$(conn_of ep1 bepool-cl-1); b=$(conn_of ep1 bepool-cl-2)
+mock_admin ep1 /admin/reset
+set -- $(control close-c $PORT_PLAIN ep1 bepool-clc-)
+verdict CLOSE "$([ "$g" = 2/2 ] && [ "$a" != "$b" ] && [ "$(shared "$@")" = 1 ] && echo 1 || echo 0)" \
+  "answer with Connection: close: answers with their own id $g; its backend connection $a, the next request's $b; control: 4 more clients answered $1 over $2 connections (fewer than 4)"
+
+# STALE: the backend closes a connection that has been idle for 300 ms; a
+# request 700 ms later is answered over a new one. The 1.3 s first lets every
+# parked connection go, so the first request's connection is opened under
+# the backend's idle limit.
+sleep 1.3
+mock_admin ep1 /admin/idleclose/300
+run stale $PORT_PLAIN '{"steps": [{"rid": "bepool-st-1"}, {"rid": "bepool-st-2", "gap_ms": 700}]}'
+g=$(good stale); a=$(conn_of ep1 bepool-st-1); b=$(conn_of ep1 bepool-st-2)
+mock_admin ep1 /admin/reset
+set -- $(control stale-c $PORT_PLAIN ep1 bepool-stc-)
+verdict STALE "$([ "$g" = 2/2 ] && [ "$a" != "$b" ] && [ "$(shared "$@")" = 1 ] && echo 1 || echo 0)" \
+  "backend closed an idle connection: answers with their own id $g; first connection $a, the request after the close $b; control: 4 more clients answered $1 over $2 connections (fewer than 4)"
+
+# SESSION: on a rule with a session header, the backend connection of the
+# request that bound the session carries no later request
+SH='"headers": {"x-session-id": "bepool-sess-a"}'
+run session $PORT_SESS "{\"steps\": [{\"rid\": \"bepool-se-1\", $SH}, {\"rid\": \"bepool-se-2\", $SH}, {\"rid\": \"bepool-se-3\", $SH}]}"
+g=$(good session); a=$(conn_of ep1 bepool-se-1); b=$(conn_of ep1 bepool-se-2); c=$(conn_of ep1 bepool-se-3)
+set -- $(control session-c $PORT_SESS ep1 bepool-sec- "$SH")
+verdict SESSION "$([ "$g" = 3/3 ] && [ "$a" != "$b" ] && [ "$a" != "$c" ] && [ "$(shared "$@")" = 1 ] && echo 1 || echo 0)" \
+  "session-header rule: answers with their own id $g; backend connection of the binding request $a, of the next two $b and $c; control: 4 more clients of that session answered $1 over $2 connections (fewer than 4)"
+
+# PPV2: a backend connection that opened with a PROXY protocol header belongs
+# to one client: one connection per request, each with its header
+run ppv2 $PORT_PPV2 "$(steps bepool-pp- 20)"
+g=$(good ppv2); c=$(conns ep3 bepool-pp-)
+pp=$(python3 -c '
+import json, sys
+print(",".join(sorted({str(r.get("pp2")) for r in map(json.loads, open(sys.argv[1])) if r["rid"].startswith("bepool-pp-")})))' "$RUN/ep3/receipts.jsonl")
+verdict PPV2 "$([ "$g" = 20/20 ] && [ "$c" = 20 ] && [ "$pp" = "$CLIENT_IP" ] && echo 1 || echo 0)" \
+  "PROXY protocol rule, 20 one-request clients: answers with their own id $g, backend connections $c (20), source addresses in the headers: $pp"
+
+# IDLE: a parked connection is closed after the idle time (1 s by default)
+run idle $PORT_PLAIN '{"steps": [{"rid": "bepool-id-1"}, {"rid": "bepool-id-2", "gap_ms": 1500}, {"rid": "bepool-id-3", "gap_ms": 1500}]}'
+g=$(good idle); c=$(conns ep1 bepool-id-)
+verdict IDLE "$([ "$g" = 3/3 ] && [ "$c" = 3 ] && echo 1 || echo 0)" \
+  "3 requests 1.5 s apart: answers with their own id $g, backend connections $c (3)"
+
+log_on=$(gw_log | grep -cF "${POOL_LOG[@]}")
+keep_logs on
+
+# ------------------------------------------------------------------ arm id5
+# REUSE-SERIAL and TLS: clients in turn, one backend connection. The pool's
+# table is per relay worker, and the listener does not alternate the workers:
+# which worker gets a client is not these rows' subject, so the arm runs one
+# worker (WORKERS-SET shows it) and the rows count exactly. The clients come
+# 50 ms apart, because a connection is parked one event after its client's
+# end of stream. The idle time is 5 s (IDLE-SET shows it), so that no parked
+# connection goes in the middle of a row.
+start_arm id5 "LLB_BACKEND_POOL=1 LLB_BACKEND_POOL_IDLE_MS=$IDLE5_MS LLB_PROXY_WORKERS=$ID5_WORKERS"
+bad=0
+add_rule $PORT_PLAIN 1 || bad=1
+add_rule $PORT_TLS 4 ', "security": 2' || bad=1
+[ $bad = 0 ] || say "rules refused (their legs fail below)"
+sleep 2
+host_check poststart-id5
+n=$(gw_log | grep -cF "[BE_POOL] backend connection pool on, idle time $IDLE5_MS ms")
+verdict IDLE-SET "$([ "$n" -ge 1 ] && echo 1 || echo 0)" "LLB_BACKEND_POOL_IDLE_MS=$IDLE5_MS: start-up lines that state an idle time of $IDLE5_MS ms: $n"
+n=$(gw_log | grep -cF "sockproxy: $ID5_WORKERS relay workers")
+verdict WORKERS-SET "$([ "$n" -ge 1 ] && echo 1 || echo 0)" "LLB_PROXY_WORKERS=$ID5_WORKERS: start-up lines that state $ID5_WORKERS relay workers: $n"
+run reuse-s $PORT_PLAIN "$(steps bepool-rs- 200 1 0 $GAP_MS)"
+g=$(good reuse-s); c=$(conns ep1 bepool-rs-)
+verdict REUSE-SERIAL "$([ "$g" = 200/200 ] && [ "$c" = $ID5_WORKERS ] && echo 1 || echo 0)" \
+  "200 one-request clients in turn, $GAP_MS ms apart: answers with their own id $g, backend connections $c (exactly $ID5_WORKERS = the arm's relay workers, one endpoint)"
+
+# TLS: the same as REUSE-SERIAL with TLS on both sides
+run tls $PORT_TLS "$(steps bepool-tl- 50 1 1 $GAP_MS)"
+g=$(good tls); c=$(conns ep4 bepool-tl-)
+verdict TLS "$([ "$g" = 50/50 ] && [ "$c" = $ID5_WORKERS ] && echo 1 || echo 0)" \
+  "50 one-request TLS clients in turn, $GAP_MS ms apart, TLS backend: answers with their own id $g, backend connections $c (exactly $ID5_WORKERS)"
+
+# CUT: a backend that closes under a request, on a connection from the pool
+cut_leg CUT cut $PORT_PLAIN ep1 bepool-ctp- 0
+cut_leg CUT-TLS cut-tls $PORT_TLS ep4 bepool-ctt- 1
+
+# LOG: both arms that pool, one sum
+n=$((log_on + $(gw_log | grep -cF "${POOL_LOG[@]}")))
+verdict LOG "$([ "$n" = 0 ] && echo 1 || echo 0)" "parked connections freed by a thread that is not their worker, and stale entries dropped at take or at the sweep, arms on and id5: $n"
+keep_logs id5
+
+# ------------------------------------------------------------------- arm cb
+start_arm cb "LLB_BACKEND_POOL=1 LLB_BACKEND_POOL_IDLE_MS=$IDLECB_MS LLB_PROXY_WORKERS=$ID5_WORKERS"
+bad=0
+add_rule $PORT_PLAIN 1 || bad=1
+add_rule $PORT_CB 2 ', "cb_enable": true' || bad=1
+add_rule $PORT_REPL 1 '' 8 || bad=1
+[ $bad = 0 ] || say "rules refused (their legs fail below)"
+sleep 2
+host_check poststart-cb
+
+# NOT-HTTP: a client whose first bytes are no HTTP request is relayed as a
+# byte stream, on a backend connection of its own. Two clients in turn first:
+# the second is answered on the first one's connection, so one is parked when
+# the stream comes.
+run nothttp-w $PORT_PLAIN "$(steps bepool-nh-w 2 1 0 $GAP_MS)"
+g=$(good nothttp-w); a=$(conn_of ep1 bepool-nh-w1); b=$(conn_of ep1 bepool-nh-w2)
+a0=$(accepts ep1)
+run nothttp $PORT_PLAIN '{"steps": [{"rid": "bepool-nh-r", "raw": true, "gap_ms": 50}]}'
+sleep 0.5
+a1=$(accepts ep1); c=$(conn_of ep1 -)
+verdict NOT-HTTP "$([ "$g" = 2/2 ] && [ "$a" != none ] && [ "$a" = "$b" ] && [ $((a1 - a0)) = 1 ] && [ "$c" != none ] && [ "$c" != "$a" ] && echo 1 || echo 0)" \
+  "two clients in turn answered $g on backend connection $a and $b (the same: parked, then taken); then a client whose first bytes are no HTTP request: backend connections accepted for it $((a1 - a0)) (1), its bytes came in on connection $c (not $a)"
+
+# REPLACE: the rule's one endpoint is replaced 40 times, ep2 and ep1 in turn,
+# while 400 clients come one after the other; then 20 more. Every request is
+# answered once, with its own id, and the last 20 by the endpoint the rule
+# names at the end. The rule selects by consistent hash: the gateway refreshes
+# such a rule's endpoints in place, where a rule of another selector is
+# removed and created again (the log shows which).
+k0=$(gw_log | grep -F ":$PORT_REPL rule" | grep -cF 'takes over the kept listener')
+: > "$EVID/replace-refused.txt"
+( for i in $(seq 1 40); do add_rule $PORT_REPL $((1 + i % 2)) '' 8 > /dev/null || echo "$i" >> "$EVID/replace-refused.txt"; sleep 0.25; done ) &
+rp=$!
+run replace $PORT_REPL "$(steps bepool-rp- 400 1 0 30)"
+wait $rp
+sleep 1
+run replace-l $PORT_REPL "$(steps bepool-rl- 20 1 0 $GAP_MS)"
+g=$(good replace); l=$(good replace-l); n=$(wc -l < "$EVID/replace-refused.txt")
+k=$(($(gw_log | grep -F ":$PORT_REPL rule" | grep -cF 'takes over the kept listener') - k0))
+c=$(($(conns ep1 bepool-rp-) + $(conns ep2 bepool-rp-)))
+read -r miss twice last <<< "$(python3 -c '
+import json, sys
+seen = {}
+for f in sys.argv[1:3]:
+    for r in map(json.loads, open(f)):
+        if r.get("status") == 200 and r["rid"].startswith(("bepool-rp-", "bepool-rl-")):
+            seen[r["rid"]] = seen.get(r["rid"], 0) + 1
+want = ["bepool-rp-%d" % i for i in range(1, 401)] + ["bepool-rl-%d" % i for i in range(1, 21)]
+print(sum(1 for w in want if w not in seen), sum(1 for v in seen.values() if v > 1),
+      sum(1 for r in map(json.loads, open(sys.argv[3])) if r["ep"] == "ep1"))' "$RUN/ep1/receipts.jsonl" "$RUN/ep2/receipts.jsonl" "$EVID/replace-l.jsonl")"
+verdict REPLACE "$([ "$n" = 0 ] && [ "$k" = 0 ] && [ "$g" = 400/400 ] && [ "$l" = 20/20 ] && [ "$miss" = 0 ] && [ "$twice" = 0 ] && [ "$last" = 20 ] && echo 1 || echo 0)" \
+  "endpoint replaced 40 times (refused: $n; log lines of the rule created again: $k) under 400 one-request clients, then 20 more: answers with their own id $g and $l over $c backend connections; of the 420 ids the backends answered, missing $miss, answered twice $twice; the last 20 answered by the rule's endpoint: $last"
+
+# HALF-OPEN: a rule with the circuit breaker on and a parked connection to
+# its endpoint. The backend stops listening for 8 s; eight clients at once:
+# one is answered on the parked connection, the connects of the others are
+# refused and the breaker opens. When it lets requests through again, the
+# first is a probe on a new connection, whose success closes the breaker:
+# six clients in turn are all answered.
+run halfopen-w $PORT_CB "$(steps bepool-ho-w 2 1 0 $GAP_MS)"
+g=$(good halfopen-w); a=$(conn_of ep2 bepool-ho-w1); b=$(conn_of ep2 bepool-ho-w2)
+mock_admin ep2 /admin/delay/500/1
+mock_admin ep2 /admin/unlisten/8000
+sleep 0.3
+run halfopen-t $PORT_CB "$(steps bepool-ho-t 8 8)"
+t=$(good halfopen-t)
+op=$(wait_log 10 'Circuit breaker CLOSED → OPEN')
+ho=$(wait_log 35 '[CB heal] ep[0] OPEN->HALF_OPEN')
+run halfopen-p $PORT_CB "$(steps bepool-ho-p 6 1 0 $GAP_MS)"
+p=$(good halfopen-p); n=$(conn_of ep2 bepool-ho-p1)
+cl=$(gw_log | grep -cF '[CB heal] ep[0] HALF_OPEN->CLOSED')
+mock_admin ep2 /admin/reset
+verdict HALF-OPEN "$([ "$g" = 2/2 ] && [ "$a" != none ] && [ "$a" = "$b" ] && [ "$op" = 1 ] && [ "$p" = 6/6 ] && [ "$n" != none ] && [ "$n" != "$a" ] && [ "$cl" -ge 1 ] && echo 1 || echo 0)" \
+  "breaker rule: a connection parked (two clients answered $g on backend connection $a and $b); backend not listening, 8 clients at once answered $t, log line of the breaker opening seen: $op; log line of the health pass letting requests through seen: $ho; then 6 clients in turn answered $p, the first on backend connection $n (not $a); log lines of the breaker closing: $cl (1 or more)"
+keep_logs cb
+
+# ------------------------------------------------------------------- arm sm
+start_arm sm "LLB_BACKEND_POOL=1 LLB_PROXY_WORKERS=$WORKERS" --sockmapsupport
+if add_rule $PORT_SOCKMAP 1 ', "sockMapMode": "both"'; then
+  sleep 2
+  host_check poststart-sm
+  run sockmap $PORT_SOCKMAP "$(steps bepool-sm- 20)"
+  g=$(good sockmap); c=$(conns ep1 bepool-sm-)
+  verdict SOCKMAP "$([ "$g" = 20/20 ] && [ "$c" = 20 ] && echo 1 || echo 0)" \
+    "sockmap rule, 20 one-request clients: answers with their own id $g, backend connections $c (20)"
+else
+  leg SOCKMAP FAIL "the sockmap rule was refused"
+fi
+keep_logs sm
+
+# ------------------------------------------------------------------ arm off
+start_arm off "LLB_PROXY_WORKERS=$WORKERS"
+add_rule $PORT_PLAIN 1 || say "rule refused (its leg fails below)"
+sleep 2
+host_check poststart-off
+n=$(gw_environ | grep -c '^LLB_BACKEND_POOL=')
+run off $PORT_PLAIN "$(steps bepool-of- 50)"
+g=$(good off); c=$(conns ep1 bepool-of-)
+verdict OFF "$([ "$n" = 0 ] && [ "$g" = 50/50 ] && [ "$c" = 50 ] && echo 1 || echo 0)" \
+  "switch not set (LLB_BACKEND_POOL in the environment: $n), 50 one-request clients: answers with their own id $g, backend connections $c (50)"
+keep_logs off
+
+say "legs: $(grep -c ' PASS ' "$LEGS") PASS, $(grep -c ' FAIL ' "$LEGS") FAIL, $(grep -c ' INFO ' "$LEGS") INFO"
+# A failed leg fails the run (CI); the legs file keeps every result.
+! grep -q ' FAIL ' "$LEGS"

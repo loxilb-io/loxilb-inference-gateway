@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""client.py - HTTP/1.1 request driver for the backend-pool scenario.
+
+Usage: client.py <host> <port> <plan.json>
+
+Plan: {"tls": false, "conc": 1, "steps": [ ... ]}; a step is
+  {"rid": "...", "model": "m1", "conn": "k1", "headers": {...},
+   "abort": "body" | "answer", "gap_ms": 0}
+A step without "conn" opens a connection of its own and closes it after the
+answer; steps that name one share that kept connection, in order. With
+"conc" above 1 the steps (each on its own connection) run that many at once.
+"abort": "body" sends the head and part of the body, then closes; "answer"
+sends the whole request and closes without reading; on a kept connection
+either one closes that connection. "gap_ms" waits first. "raw": true sends
+bytes that are not an HTTP request (no method) in place of one.
+
+Prints one JSON line per step: request id, status (0: no answer), the
+endpoint, connection number and request id the backend put in its answer.
+It never prints a request body.
+"""
+import json
+import socket
+import ssl
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+HOST, PORT = sys.argv[1], int(sys.argv[2])
+PLAN = json.load(open(sys.argv[3]))
+TLS = PLAN.get("tls", False)
+
+
+def connect():
+    s = socket.create_connection((HOST, PORT), timeout=15)
+    s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    if TLS:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        s = ctx.wrap_socket(s)
+    return s
+
+
+def request_bytes(step):
+    if step.get("raw"):
+        return b"\x01\x02 bepool not http " + step["rid"].encode() + b"\r\n\r\n"
+    body = json.dumps({"model": step.get("model", "bepool-model"),
+                       "messages": [{"role": "user", "content": "hello"}]}).encode()
+    head = ["POST /v1/chat/completions HTTP/1.1", "Host: %s:%d" % (HOST, PORT),
+            "Content-Type: application/json", "X-Request-Id: %s" % step["rid"]]
+    for k, v in step.get("headers", {}).items():
+        head.append("%s: %s" % (k, v))
+    if step.get("abort") == "body":
+        head.append("Content-Length: %d" % (len(body) + 4096))
+    else:
+        head.append("Content-Length: %d" % len(body))
+    return ("\r\n".join(head) + "\r\n\r\n").encode() + body
+
+
+def read_answer(s):
+    buf = b""
+    while b"\r\n\r\n" not in buf:
+        d = s.recv(65536)
+        if not d:
+            return 0, {}
+        buf += d
+    head, _, body = buf.partition(b"\r\n\r\n")
+    lines = head.decode("latin-1").split("\r\n")
+    status = int(lines[0].split()[1])
+    n = 0
+    for line in lines[1:]:
+        k, _, v = line.partition(":")
+        if k.strip().lower() == "content-length":
+            n = int(v)
+    while len(body) < n:
+        d = s.recv(65536)
+        if not d:
+            break
+        body += d
+    try:
+        return status, json.loads(body[:n])
+    except ValueError:
+        return status, {}
+
+
+def one(step, s=None):
+    own = s is None
+    out = {"rid": step["rid"], "status": 0, "ep": None, "conn": None, "echo": None}
+    if step.get("gap_ms"):
+        time.sleep(step["gap_ms"] / 1000.0)
+    try:
+        if own:
+            s = connect()
+        s.sendall(request_bytes(step))
+        if step.get("abort"):
+            time.sleep(0.15)
+        else:
+            status, ans = read_answer(s)
+            out.update(status=status, ep=ans.get("ep"), conn=ans.get("conn"), echo=ans.get("rid"))
+    except (OSError, ValueError, IndexError) as e:
+        out["error"] = type(e).__name__
+    finally:
+        if (own or step.get("abort")) and s is not None:
+            s.close()
+    return out
+
+
+def main():
+    steps = PLAN["steps"]
+    conc = PLAN.get("conc", 1)
+    if conc > 1:
+        with ThreadPoolExecutor(conc) as ex:
+            results = list(ex.map(one, steps))
+    else:
+        kept, results = {}, []
+        for step in steps:
+            name = step.get("conn")
+            if name is None:
+                results.append(one(step))
+                continue
+            if name not in kept:
+                kept[name] = connect()
+            results.append(one(step, kept[name]))
+            if step.get("abort"):
+                del kept[name]
+        for s in kept.values():
+            s.close()
+    for r in results:
+        print(json.dumps(r))
+
+
+if __name__ == "__main__":
+    main()

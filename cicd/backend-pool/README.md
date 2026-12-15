@@ -1,0 +1,58 @@
+# backend-pool
+
+The shared backend connection pool of HTTP/1.1 full-proxy rules: an idle
+backend connection is parked when its answer is complete and taken by the
+next request to the same endpoint, on the same relay worker. The pool is
+off unless the gateway starts with `LLB_BACKEND_POOL=1`
+(`LLB_BACKEND_POOL_IDLE_MS`, default 1000; `LLB_BACKEND_POOL_MAX_IDLE`,
+default 64 per endpoint and worker).
+
+Topology: a client, the gateway and four mock backends, each in a container
+without a network of its own, wired with veth pairs (as `cicd/radix-h1`,
+whose host check it uses). The mocks number the connections they accept and
+write the number into every receipt, so a leg counts backend connections;
+every accepted connection is also listed with its peer's address.
+
+| Leg | Asserts |
+|---|---|
+| ENV | the switch is in the gateway process's environment |
+| IDLE-SET | with `LLB_BACKEND_POOL_IDLE_MS=5000` the start-up line states 5000 ms |
+| WORKERS-SET | with `LLB_PROXY_WORKERS=1` the start-up line states 1 relay worker |
+| REUSE-SERIAL | 200 one-request clients in turn, 50 ms apart, idle time 5 s, one relay worker: exactly 1 backend connection (one endpoint) |
+| REUSE-B2B | the same clients with no time between them: an INFO line with the count of backend connections; fails only on a missing answer or 200 connections |
+| REUSE-CONC | 200 one-request clients, 8 at once: fewer backend connections than requests |
+| MODEL | one kept client connection changing model at each of 40 requests: one backend connection per model's endpoint |
+| TLS | REUSE-SERIAL (50 clients) with TLS on both sides |
+| ABORT-BODY, ABORT-ANSWER | the backend connection of a request its client abandoned carries no later request |
+| CLOSE | an answer with `Connection: close` ends its backend connection |
+| STALE | a parked connection the backend closed is not used |
+| CUT, CUT-TLS | a backend that closes under a request on a connection from the pool: the client is told what it is told on a new connection |
+| SESSION | the backend connection of the request that bound a session carries no later request |
+| PPV2, SOCKMAP | rules that are never pooled: one backend connection per request |
+| IDLE | a parked connection is closed after the idle time |
+| NOT-HTTP | a client whose first bytes are no HTTP request gets a backend connection of its own, with one parked |
+| REPLACE | a rule's endpoint replaced 40 times under 400 clients (a rule that selects by consistent hash, whose endpoints the gateway refreshes in place): every request answered once with its own id, the last ones by the rule's endpoint |
+| HALF-OPEN | a rule with the circuit breaker on: after the breaker opened, its first request is a probe on a new connection, not on a parked one, and the breaker closes |
+| LOG | no parked connection was freed off its worker and no stale entry was dropped, in both arms that pool |
+| OFF | without the switch: one backend connection per request |
+
+Every leg also asserts that each answer carries its own request id.
+
+The pool's table is per relay worker, and the listener does not alternate
+the workers between clients. REUSE-SERIAL, TLS, CUT and CUT-TLS count
+connections of clients in turn, so they run in an arm with one relay worker:
+which worker gets a client is not their subject. NOT-HTTP, REPLACE and
+HALF-OPEN run in an arm of their own, one relay worker and an idle time of
+60 s: a circuit breaker stays open for 30 s. The other legs run on two.
+
+With the pool on, clients that follow each other at once can leave more than
+one idle connection per worker and endpoint, up to the bound
+(`LLB_BACKEND_POOL_MAX_IDLE`): a connection is parked when its client's
+connection is torn down, one event after the client's end of stream. That is
+the design until a connection is returned when its answer ends.
+
+Run (root, for the namespace work):
+
+    docker build -t bepool-mock:ci -f cicd/backend-pool/mock.Dockerfile cicd/backend-pool
+    sudo -E env BP_IMG_GW=<gateway image> BP_IMG_MOCK=bepool-mock:ci \
+      BP_RUN_DIR=<run folder> cicd/backend-pool/run.sh

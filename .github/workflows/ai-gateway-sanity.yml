@@ -557,6 +557,38 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # The shared backend connection pool, behind its switch: backend connections
+  # are counted at the mocks. Not a required check until it has passed on its PR.
+  ai-backend-pool:
+    name: ai-backend-pool
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    # Dependabot PRs have no submodule token; the private eBPF checkout fails.
+    if: github.actor != 'dependabot[bot]'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          token: ${{ secrets.CI_SUBMODULE_TOKEN || github.token }}
+      - uses: ./.github/actions/ai-sanity-setup
+        with:
+          ghcr-token: ${{ secrets.GHCR_TOKEN || github.token }}
+      - name: Mock backend and client image
+        run: |
+          docker build -t bepool-mock:ci -f cicd/backend-pool/mock.Dockerfile cicd/backend-pool
+      - name: Shared backend connection pool (backend-pool)
+        run: |
+          sudo -E env BP_IMG_GW=ghcr.io/loxilb-io/loxilb-inference-gateway:latest BP_IMG_MOCK=bepool-mock:ci \
+            BP_RUN_DIR=$RUNNER_TEMP/backend-pool cicd/backend-pool/run.sh
+      - name: Keep what a failed run left
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-backend-pool-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/backend-pool/
+          if-no-files-found: ignore
+          retention-days: 14
+
   ai-radix-h2:
     name: ai-radix-h2
     runs-on: ubuntu-22.04
