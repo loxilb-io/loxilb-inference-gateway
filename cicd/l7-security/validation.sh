@@ -24,6 +24,14 @@ rule() { # rule <port> <backend port> <inactiveTimeOut> [extra serviceArguments,
   $dexec llb1 curl -s -o /dev/null -w '%{http_code}' -X POST $API/loadbalancer -H 'Content-Type: application/json' \
     -d '{"serviceArguments":{"externalIP":"'$VIP'","port":'$1',"protocol":"tcp","sel":0,"mode":4,"host":"app.example","inactiveTimeOut":'$3''"$4"'},"endpoints":[{"endpointIP":"'$EP'","targetPort":'$2',"weight":1}]}'
 }
+# rule0: as rule, without the host. A listener whose one rule has no host, path
+# or model does not route each request, so a read that carries more than one
+# request is served in order there. On a listener whose rules route each
+# request (a host, as rule sets) such a read is refused 400.
+rule0() { # rule0 <port> <backend port> <inactiveTimeOut> [extra serviceArguments, leading comma]
+  $dexec llb1 curl -s -o /dev/null -w '%{http_code}' -X POST $API/loadbalancer -H 'Content-Type: application/json' \
+    -d '{"serviceArguments":{"externalIP":"'$VIP'","port":'$1',"protocol":"tcp","sel":0,"mode":4,"inactiveTimeOut":'$3''"$4"'},"endpoints":[{"endpointIP":"'$EP'","targetPort":'$2',"weight":1}]}'
+}
 lbid() { $dexec llb1 curl -s $API/loadbalancer/all | jq -r --argjson p "$1" '.lbAttr[] | select(.serviceArguments.port==$p) | .serviceArguments.id'; }
 policy() { # policy <port> [extra policy fields, leading comma]: REJECT /admin with 403, FORWARD the rest
   $dexec llb1 curl -s -o /dev/null -w '%{http_code}' -X POST $API/l7policy -H 'Content-Type: application/json' \
@@ -231,23 +239,33 @@ done
 echo "--- KR: a capacity refusal and the requests around it; a deadline per waiting head; the buffer bound"
 chk RULE "KR plain :2078" 200 "$(raw_rule "$(svc 2078 8110 "$HA")")"
 chk RULE "KR AI gateway, ceiling 1, no queue :2079" 200 "$(raw_rule "$(svc 2079 8110 "$HA,\"model_name\":\"rs-model\",\"sse_mode\":true,\"fc_mode\":\"enforce\",\"fc_max_outstanding\":1,\"fc_max_queue_depth\":0")")"
+# :2080 and :2081 have no host, path or model: a read that carries more than
+# one request is served there, and refused 400 on :2079 and :2055.
+chk RULE "KR AI gateway, no host or model, ceiling 1, no queue :2080" 200 "$(raw_rule "$(svc 2080 8110 ',"sse_mode":true,"fc_mode":"enforce","fc_max_outstanding":1,"fc_max_queue_depth":0')")"
+chk RULE "KR no host, header deadline 3 s :2081" 200 "$(raw_rule "$(svc 2081 8110 ',"timeoutTcpInspect":3000')")"
 sleep 2
 r=$(client 2079 "keptseq:sep:$EVS" plain); echo "    KR sep: $(echo "$r" | jq -c '{status_at,closed_at,reached}')"
 chk "KR-sep" "a lone refused request: 429 first, the connection kept, request 3 answered" "429 null 200" \
   "$(echo "$r" | jq -r '"\(.status_at[0][0]) \(.closed_at) \(.status_at[-1][0])"')"
 for f in same samepart sametail tail; do
-  r=$(client 2079 "keptseq:$f:$EVS" plain); echo "    KR $f: $(echo "$r" | jq -c '{status_at,closed_at,reached}')"
+  r=$(client 2080 "keptseq:$f:$EVS" plain); echo "    KR $f: $(echo "$r" | jq -c '{status_at,closed_at,reached}')"
   chk "KR-$f" "request 2 in the buffer behind the refusal: 429, then the close, request 2 never at a backend" "429 true false" \
     "$(echo "$r" | jq -r '"\(.status_at[0][0]) \(.closed_at != null and .closed_at < 6) \(any(.reached[]; . == "-r2"))"')"
   sleep 4
 done
+r=$(client 2079 "keptseq:same:$EVS" plain); echo "    KR same, a listener that routes each request: $(echo "$r" | jq -c '{status_at,closed_at,reached}')"
+chk "KR-same-route" "request 2 in request 1's read, on a listener that routes each request: 400, then the close, request 2 never at a backend" "400 true false" \
+  "$(echo "$r" | jq -r '"\(.status_at[0][0]) \(.closed_at != null and .closed_at < 6) \(any(.reached[]; . == "-r2"))"')"
+sleep 4
 r=$(client 2079 "capowed2:later:$EVS" plain); echo "    KR owed: $(echo "$r" | jq -c '{holder,status_at,closed_at,reached}')"
 chk "KR-owed" "refused while request 1's answer is owed: the 429, then request 1's answer, the connection not closed by the refusal" "[429,200] true" \
   "$(echo "$r" | jq -r '"\([.status_at[][0]] | tojson) \(.closed_at == null or .closed_at > 5)"')"
 for i in 1 2; do
-  r=$(client 2055 "hdclk:a:0.7:$EVS" plain); echo "    KR head B behind head A: $(echo "$r" | jq -c '{status_at,closed_at}')"
+  r=$(client 2081 "hdclk:a:0.7:$EVS" plain); echo "    KR head B behind head A: $(echo "$r" | jq -c '{status_at,closed_at}')"
   chk "KR-clock-$i" "head A over 2.5 s, head B 1 s after it began: both answered" "[200,200]" "$(echo "$r" | jq -c '[.status_at[][0]]')"
 done
+r=$(client 2055 "hdclk:a:0.7:$EVS" plain); echo "    KR head B behind head A, a listener that routes each request: $(echo "$r" | jq -c '{status_at,closed_at}')"
+chk "KR-clock-route" "the rest of head A and the first bytes of head B in one read, on a listener that routes each request: 400" "[400]" "$(echo "$r" | jq -c '[.status_at[][0]]')"
 r=$(client 2055 slowbody:16 plain); echo "    KR slow body: $r"
 chk "KR-slowbody" "a 40-byte body over 10 s: answered" "[200]" "$(echo "$r" | jq -c .statuses)"
 for tr in 0 1; do
@@ -479,6 +497,8 @@ chk RULE "FF forwarded_for, plain :2141 -> 8110" 200 "$(rule 2141 8110 120 "$FF"
 chk RULE "FF forwarded_for, plain :2142 -> 8110" 200 "$(rule 2142 8110 120 "$FF")"
 chk RULE "FF policy on :2142" 204 "$(policy 2142)"
 chk RULE "FF forwarded_for, HTTPS :2143 -> 8110" 200 "$(rule 2143 8110 120 "$FF,\"security\":1")"
+chk RULE "FF forwarded_for, plain, no host :2151 -> 8110 (pipelined reads)" 200 "$(rule0 2151 8110 120 "$FF")"
+chk RULE "FF forwarded_for, HTTPS, no host :2152 -> 8110 (pipelined reads)" 200 "$(rule0 2152 8110 120 "$FF,\"security\":1")"
 chk RULE "FF no forwarded_for, HTTPS :2144 -> 8110" 200 "$(rule 2144 8110 120 ',"security":1')"
 chk RULE "FF forwarded_for, plain :2146 -> 8110 (replaced on an open connection)" 200 "$(rule 2146 8110 120 "$FF")"
 chk RULE "FF forwarded_for, plain :2147 -> 8114 (HTTP/2 backend)" 200 "$(rule 2147 8114 120 "$FF")"
@@ -511,19 +531,20 @@ ff FF-opts        2141 opts       plain "[200]"         "OPTIONS /ff1 $R $E0"
 ff FF-split_name  2141 split_name plain "[200]"         "GET /ff1 $R $E0"
 ff FF-split_end   2141 split_end  plain "[200]"         "GET /ff1 $R $E0"
 ff FF-split_body  2141 split_body plain "[200]"         "POST /ff1 $R FB"
-ff FF-pipe        2141 pipe       plain "[200,200]"     "GET /ff1 $R $E0|GET /ff2 $R $E0"
-ff FF-pipebody    2141 pipebody   plain "[200,200,200]" "POST /ff1 $R FB|POST /ff2 $R FB|GET /ff3 $R $E0"
-ff FF-pipepart    2141 pipepart   plain "[200,200]"     "GET /ff1 $R $E0|POST /ff2 $R FB"
-ff FF-pipepart2   2141 pipepart2  plain "[200,200,200]" "GET /ff1 $R $E0|POST /ff2 $R FB|GET /ff3 $R $E0"
-ff FF-pipepart3   2141 pipepart3  plain "[200,200,200]" "GET /ff1 $R $E0|POST /ff2 $R FB|GET /ff3 $R $E0"
+ff FF-pipe        2151 pipe       plain "[200,200]"     "GET /ff1 $R $E0|GET /ff2 $R $E0"
+ff FF-pipebody    2151 pipebody   plain "[200,200,200]" "POST /ff1 $R FB|POST /ff2 $R FB|GET /ff3 $R $E0"
+ff FF-pipepart    2151 pipepart   plain "[200,200]"     "GET /ff1 $R $E0|POST /ff2 $R FB"
+ff FF-pipepart2   2151 pipepart2  plain "[200,200,200]" "GET /ff1 $R $E0|POST /ff2 $R FB|GET /ff3 $R $E0"
+ff FF-pipepart3   2151 pipepart3  plain "[200,200,200]" "GET /ff1 $R $E0|POST /ff2 $R FB|GET /ff3 $R $E0"
+ff FF-pipe-route  2141 pipe       plain "[400]"         ""
 ff FF-chunkwrites 2141 chunkwrites plain "[200]"        "POST /ff1 $R FB"
 ff FF-kachunk     2141 kachunk    plain "[200,200]"     "GET /ff1 $R $E0|POST /ff2 $R FB"
 ff FF-tls-first   2143 first      tls12 "[200]"         "GET /ff1 $RS $E0"
 ff FF-tls-kapost  2143 kapost     tls13 "[200,200]"     "GET /ff1 $RS $E0|POST /ff2 $RS FB"
 ff FF-tls-chunked 2143 chunked    tls13 "[200]"         "POST /ff1 $RS FB"
 ff FF-tls-split   2143 split_name tls13 "[200]"         "GET /ff1 $RS $E0"
-ff FF-tls-pipe    2143 pipebody   tls13 "[200,200,200]" "POST /ff1 $RS FB|POST /ff2 $RS FB|GET /ff3 $RS $E0"
-ff FF-tls-pipepart 2143 pipepart2 tls13 "[200,200,200]" "GET /ff1 $RS $E0|POST /ff2 $RS FB|GET /ff3 $RS $E0"
+ff FF-tls-pipe    2152 pipebody   tls13 "[200,200,200]" "POST /ff1 $RS FB|POST /ff2 $RS FB|GET /ff3 $RS $E0"
+ff FF-tls-pipepart 2152 pipepart2 tls13 "[200,200,200]" "GET /ff1 $RS $E0|POST /ff2 $RS FB|GET /ff3 $RS $E0"
 ff FF-pol-kapost  2142 kapost     plain "[200,200]"     "GET /ff1 $R $E0|POST /ff2 $R FB"
 ff FF-pol-admin   2142 admin      plain "[403]"         ""
 ff FF-off-first   2102 first      plain "[200]"         "GET /ff1 $U $E0"
@@ -545,7 +566,8 @@ for m in plain tls13; do
   chk "FF-sweep-$m" "offsets whose backend record differs from the whole send's" 0 "$(field "$r" backend_differs_n)"
   chk "FF-sweep-$m" "the whole send at the backend" "$([ $m = plain ] && echo http || echo https) 10.10.10.1 app.example 1 1 1" \
     "$(echo "$r" | jq -r '.whole_backend[0] | "\(.xfp) \(.xff) \(.xfh) \(.n_xff) \(.n_xfp) \(.n_xfh)"')"
-  r=$(client $p "plsweep:ff:$EVS" $m)
+  q=2152; [ $m = plain ] && q=2151   # pipelined: the listeners without a host
+  r=$(client $q "plsweep:ff:$EVS" $m)
   echo "    FF plsweep/$m: $(echo "$r" | jq -c '{whole,whole_backend,offsets,status_differs_n,backend_differs_n,status_differs}')"
   chk "FF-plsweep-$m" "offsets whose answers differ from the single write's" 0 "$(field "$r" status_differs_n)"
   chk "FF-plsweep-$m" "offsets whose backend records differ from the single write's" 0 "$(field "$r" backend_differs_n)"
