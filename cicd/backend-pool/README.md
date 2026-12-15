@@ -31,9 +31,9 @@ every accepted connection is also listed with its peer's address.
 | PPV2, SOCKMAP | rules that are never pooled: one backend connection per request |
 | IDLE | a parked connection is closed after the idle time |
 | NOT-HTTP | a client whose first bytes are no HTTP request gets a backend connection of its own, with one parked |
-| REPLACE | a rule's endpoint replaced 40 times under 400 clients (a rule that selects by consistent hash, whose endpoints the gateway refreshes in place): every request answered once with its own id, the last ones by the rule's endpoint |
+| REPLACE | a rule's endpoint replaced 41 times under 400 clients (a rule that selects by consistent hash, whose endpoints the gateway refreshes in place): every request answered once with its own id, both endpoints answering during the replaces, and the last ones by the endpoint the rule ends on (ep2), with a connection to ep1 still parked |
 | HALF-OPEN | a rule with the circuit breaker on: after the breaker opened, its first request is a probe on a new connection, not on a parked one, and the breaker closes |
-| LOG | no parked connection was freed off its worker and no stale entry was dropped, in both arms that pool |
+| LOG | no parked connection was freed off its worker and no stale entry was dropped, in the three arms that park and take (on, id5, cb) |
 | OFF | without the switch: one backend connection per request |
 
 Every leg also asserts that each answer carries its own request id.
@@ -50,6 +50,13 @@ one idle connection per worker and endpoint, up to the bound
 (`LLB_BACKEND_POOL_MAX_IDLE`): a connection is parked when its client's
 connection is torn down, one event after the client's end of stream. That is
 the design until a connection is returned when its answer ends.
+
+`run.sh` records the id of every container it starts in
+`<run folder>/containers.ids` and removes those ids, nothing else, on every
+exit path. If a container of one of its names exists already it stops with
+nothing started and nothing removed. It ends 0 only if the legs and the
+removal (every recorded container gone, the host as before the run) both
+passed.
 
 Run (root, for the namespace work):
 
