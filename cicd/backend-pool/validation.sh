@@ -142,7 +142,7 @@ wait_log() {
 keep_logs() { docker exec "${P}llb1" sh -c "cp /var/log/loxilbdp.log /opt/bepool-out/loxilbdp-$1.log 2>/dev/null; true"; }
 start_arm() { # start_arm <arm> <environment> [<extra arguments>]
   say "=== arm $1"
-  docker rm -f -v "${P}llb1" >/dev/null 2>&1
+  remove_containers "${P}llb1"   # the gateway container of the arm before, by its recorded id
   start_gw_container || { say "FATAL: gateway container"; exit 2; }
   start_gateway "$@" || exit 2
 }
@@ -290,9 +290,7 @@ verdict TLS "$([ "$g" = 50/50 ] && [ "$c" = $ID5_WORKERS ] && echo 1 || echo 0)"
 cut_leg CUT cut $PORT_PLAIN ep1 bepool-ctp- 0
 cut_leg CUT-TLS cut-tls $PORT_TLS ep4 bepool-ctt- 1
 
-# LOG: both arms that pool, one sum
-n=$((log_on + $(gw_log | grep -cF "${POOL_LOG[@]}")))
-verdict LOG "$([ "$n" = 0 ] && echo 1 || echo 0)" "parked connections freed by a thread that is not their worker, and stale entries dropped at take or at the sweep, arms on and id5: $n"
+log_id5=$(gw_log | grep -cF "${POOL_LOG[@]}")
 keep_logs id5
 
 # ------------------------------------------------------------------- arm cb
@@ -318,15 +316,18 @@ a1=$(accepts ep1); c=$(conn_of ep1 -)
 verdict NOT-HTTP "$([ "$g" = 2/2 ] && [ "$a" != none ] && [ "$a" = "$b" ] && [ $((a1 - a0)) = 1 ] && [ "$c" != none ] && [ "$c" != "$a" ] && echo 1 || echo 0)" \
   "two clients in turn answered $g on backend connection $a and $b (the same: parked, then taken); then a client whose first bytes are no HTTP request: backend connections accepted for it $((a1 - a0)) (1), its bytes came in on connection $c (not $a)"
 
-# REPLACE: the rule's one endpoint is replaced 40 times, ep2 and ep1 in turn,
-# while 400 clients come one after the other; then 20 more. Every request is
-# answered once, with its own id, and the last 20 by the endpoint the rule
-# names at the end. The rule selects by consistent hash: the gateway refreshes
-# such a rule's endpoints in place, where a rule of another selector is
-# removed and created again (the log shows which).
+# REPLACE: the rule's one endpoint is replaced 41 times, ep2 and ep1 in turn,
+# while 400 clients come one after the other; then 20 more. The rule starts on
+# ep1 and ends on ep2, so a run in which no replace took effect fails: both
+# endpoints must have answered during the replaces, and the last 20 must be
+# answered by ep2. Every request is answered once, with its own id. The arm's
+# idle time is 60 s, so a connection to ep1 is still parked when the last 20
+# come: they must not be sent on it. The rule selects by consistent hash: the
+# gateway refreshes such a rule's endpoints in place, where a rule of another
+# selector is removed and created again (the log shows which).
 k0=$(gw_log | grep -F ":$PORT_REPL rule" | grep -cF 'takes over the kept listener')
 : > "$EVID/replace-refused.txt"
-( for i in $(seq 1 40); do add_rule $PORT_REPL $((1 + i % 2)) '' 8 > /dev/null || echo "$i" >> "$EVID/replace-refused.txt"; sleep 0.25; done ) &
+( for i in $(seq 1 41); do add_rule $PORT_REPL $((1 + i % 2)) '' 8 > /dev/null || echo "$i" >> "$EVID/replace-refused.txt"; sleep 0.25; done ) &
 rp=$!
 run replace $PORT_REPL "$(steps bepool-rp- 400 1 0 30)"
 wait $rp
@@ -335,18 +336,21 @@ run replace-l $PORT_REPL "$(steps bepool-rl- 20 1 0 $GAP_MS)"
 g=$(good replace); l=$(good replace-l); n=$(wc -l < "$EVID/replace-refused.txt")
 k=$(($(gw_log | grep -F ":$PORT_REPL rule" | grep -cF 'takes over the kept listener') - k0))
 c=$(($(conns ep1 bepool-rp-) + $(conns ep2 bepool-rp-)))
-read -r miss twice last <<< "$(python3 -c '
+read -r miss twice last by1 by2 <<< "$(python3 -c '
 import json, sys
 seen = {}
+by = []
 for f in sys.argv[1:3]:
+    by.append(0)
     for r in map(json.loads, open(f)):
         if r.get("status") == 200 and r["rid"].startswith(("bepool-rp-", "bepool-rl-")):
             seen[r["rid"]] = seen.get(r["rid"], 0) + 1
+            by[-1] += r["rid"].startswith("bepool-rp-")
 want = ["bepool-rp-%d" % i for i in range(1, 401)] + ["bepool-rl-%d" % i for i in range(1, 21)]
 print(sum(1 for w in want if w not in seen), sum(1 for v in seen.values() if v > 1),
-      sum(1 for r in map(json.loads, open(sys.argv[3])) if r["ep"] == "ep1"))' "$RUN/ep1/receipts.jsonl" "$RUN/ep2/receipts.jsonl" "$EVID/replace-l.jsonl")"
-verdict REPLACE "$([ "$n" = 0 ] && [ "$k" = 0 ] && [ "$g" = 400/400 ] && [ "$l" = 20/20 ] && [ "$miss" = 0 ] && [ "$twice" = 0 ] && [ "$last" = 20 ] && echo 1 || echo 0)" \
-  "endpoint replaced 40 times (refused: $n; log lines of the rule created again: $k) under 400 one-request clients, then 20 more: answers with their own id $g and $l over $c backend connections; of the 420 ids the backends answered, missing $miss, answered twice $twice; the last 20 answered by the rule's endpoint: $last"
+      sum(1 for r in map(json.loads, open(sys.argv[3])) if r["ep"] == "ep2"), by[0], by[1])' "$RUN/ep1/receipts.jsonl" "$RUN/ep2/receipts.jsonl" "$EVID/replace-l.jsonl")"
+verdict REPLACE "$([ "$n" = 0 ] && [ "$k" = 0 ] && [ "$g" = 400/400 ] && [ "$l" = 20/20 ] && [ "$miss" = 0 ] && [ "$twice" = 0 ] && [ "$by1" -ge 1 ] && [ "$by2" -ge 1 ] && [ "$last" = 20 ] && echo 1 || echo 0)" \
+  "endpoint replaced 41 times, ending on ep2 (refused: $n; log lines of the rule created again: $k) under 400 one-request clients, then 20 more: answers with their own id $g and $l over $c backend connections; of the 400, answered by ep1 $by1 and by ep2 $by2 (each 1 or more); of the 420 ids the backends answered, missing $miss, answered twice $twice; the last 20 answered by ep2: $last (20)"
 
 # HALF-OPEN: a rule with the circuit breaker on and a parked connection to
 # its endpoint. The backend stops listening for 8 s; eight clients at once:
@@ -369,6 +373,10 @@ cl=$(gw_log | grep -cF '[CB heal] ep[0] HALF_OPEN->CLOSED')
 mock_admin ep2 /admin/reset
 verdict HALF-OPEN "$([ "$g" = 2/2 ] && [ "$a" != none ] && [ "$a" = "$b" ] && [ "$op" = 1 ] && [ "$p" = 6/6 ] && [ "$n" != none ] && [ "$n" != "$a" ] && [ "$cl" -ge 1 ] && echo 1 || echo 0)" \
   "breaker rule: a connection parked (two clients answered $g on backend connection $a and $b); backend not listening, 8 clients at once answered $t, log line of the breaker opening seen: $op; log line of the health pass letting requests through seen: $ho; then 6 clients in turn answered $p, the first on backend connection $n (not $a); log lines of the breaker closing: $cl (1 or more)"
+
+# LOG: the three arms that park and take, one sum, judged after the last of them
+n=$((log_on + log_id5 + $(gw_log | grep -cF "${POOL_LOG[@]}")))
+verdict LOG "$([ "$n" = 0 ] && echo 1 || echo 0)" "parked connections freed by a thread that is not their worker, and stale entries dropped at take or at the sweep, arms on, id5 and cb: $n"
 keep_logs cb
 
 # ------------------------------------------------------------------- arm sm
