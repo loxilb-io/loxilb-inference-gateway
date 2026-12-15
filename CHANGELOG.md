@@ -67,6 +67,27 @@ inference-gateway delta is enumerated in detail.
 
 ### Changed
 
+- HTTP/1.1, on a listener whose rules route each request (more than one
+  full-proxy rule on the VIP:PORT, or a rule with a `host`, `path_prefix`
+  or `model_name`): every request on a kept connection is routed by its own
+  host, path and model, as the first one is. It goes to the endpoints of
+  the rule it selects, or gets `503 no_route` when it selects none. A
+  connection keeps its backend connection while its requests stay on one
+  rule. A request for another rule that arrives while an earlier answer is
+  still owed is not relayed: the owed answer is delivered, then the
+  connection is closed. A read that carries more than one request (two
+  requests, or the end of one and the start of the next) is refused `400`,
+  as on a listener with an L7 policy. A listener with a single rule and no
+  host, path or model, HTTP/2, and a connection switched to another
+  protocol are unchanged. Requires the datapath at `b31cf1f`.
+
+- `sockMapMode` `both` and `request` are refused (`400`) on a listener
+  whose rules route each request, and so is a new rule on a listener where
+  another rule has one of them: the kernel relay does not route the
+  requests after the first. `response` stays
+  allowed. A snapshot or `lbconfig.txt` restore keeps such a rule and logs a
+  warning; its request direction stays on the userspace relay.
+
 - An HTTPS listener now adds `X-Forwarded-Proto` and `X-Forwarded-Host` to
   chunked requests, to requests of any method (`OPTIONS` included), and to
   later requests of a keep-alive connection whose body arrives with the
@@ -304,8 +325,10 @@ inference-gateway delta is enumerated in detail.
   64 KiB is. It was held until its last chunk, and one larger than the 1 MiB
   request buffer was cut at about 972 KB: the connection was reset with no
   answer, or answered `413 request_body_too_large` on an AI-gateway service.
-  The connection carries the next request after it, pipelined or not, and a
-  trailer reaches the backend. A chunk the client frames wrongly after the
+  The connection carries the next request after it, and a trailer reaches
+  the backend. A next request in the same write as the end of the body is
+  carried on a listener with a single rule and no host, path or model, and
+  refused `400` on one whose rules route each request (see Changed). A chunk the client frames wrongly after the
   body has started closes the connection. A chunked form and a chunked JSON
   body that is not an object are still buffered and keep that limit on a
   listener where a rule reads the body. HTTP/2 uploads are unchanged.
@@ -357,6 +380,16 @@ inference-gateway delta is enumerated in detail.
 
 ### Upgrade notes
 
+- **A pipelining HTTP/1.1 client gets `400` on a listener whose rules route
+  each request** (more than one full-proxy rule on the VIP:PORT, or a rule
+  with a `host`, `path_prefix` or `model_name`) when a read carries more
+  than one request. Send the next request after the previous answer, or
+  use HTTP/2. A client that sends a request for another rule before the
+  previous answer has arrived sees the connection closed after that answer,
+  and sends the request again on a new connection.
+- **`sockMapMode` `both` or `request` on such a listener is refused**, as
+  is adding a rule to a listener whose rule has one of them. Set
+  `response` or `off` first.
 - **A TLS handshake has the listener's `timeoutTcpInspect`** (default
   10 s, checked once a second, so a handshake is cut between the deadline
   and 2 s after it) instead of about 1 s. A listener that sets

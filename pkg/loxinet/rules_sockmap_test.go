@@ -372,3 +372,94 @@ func TestSockMapModeReduces(t *testing.T) {
 		}
 	}
 }
+
+func sockMapRoutingTestRule(port uint16, host, path, model string, mode uint8) *ruleEnt {
+	r := listenerTestRule(listenerTestTuples("20.20.20.1", port, host, path, model),
+		cmn.LBModeFullProxy, listenerTLS{})
+	r.sockMapMode = mode
+	return r
+}
+
+// A listener routes each request when the rule names a host, path or model,
+// or when another full-proxy rule shares its address, protocol and port; the
+// rule there that accelerates the request direction is named.
+func TestLbListenerSockMapRouting(t *testing.T) {
+	catchAll := sockMapRoutingTestRule(2061, "", "", "", 2)
+	R := listenerTestTable(
+		catchAll,
+		// Other listeners, and a rule that is not a proxy, do not count.
+		sockMapRoutingTestRule(2062, "", "", "", 1),
+		listenerTestRule(listenerTestTuples("20.20.20.2", 2061, "", "", ""), cmn.LBModeFullProxy, listenerTLS{}),
+		listenerTestRule(listenerTestTuples("20.20.20.1", 2061, "x.example", "", ""), cmn.LBModeDefault, listenerTLS{}),
+	)
+	incoming := func(port uint16, host, path, model string) *ruleTuples {
+		rt := listenerTestTuples("20.20.20.1", port, host, path, model)
+		return &rt
+	}
+	for _, c := range []struct {
+		name       string
+		self       *ruleEnt
+		rt         *ruleTuples
+		wantRoutes bool
+		wantPeer   *ruleEnt
+	}{
+		{"the catch-all rule alone, replaced", catchAll, &catchAll.tuples, false, nil},
+		{"a host beside it", nil, incoming(2061, "a.example", "", ""), true, catchAll},
+		{"a path beside it", nil, incoming(2061, "", "/", ""), true, catchAll},
+		{"a model beside it", nil, incoming(2061, "", "", "m"), true, catchAll},
+		{"a host alone", nil, incoming(2063, "a.example", "", ""), true, nil},
+		{"a path alone", nil, incoming(2063, "", "/v1", ""), true, nil},
+		{"a catch-all alone", nil, incoming(2063, "", "", ""), false, nil},
+	} {
+		routes, peer := R.lbListenerSockMapRouting(c.self, c.rt)
+		if routes != c.wantRoutes || peer != c.wantPeer {
+			t.Errorf("%s: routes %v peer %v, want %v %v", c.name, routes, peer, c.wantRoutes, c.wantPeer)
+		}
+	}
+
+	// A rule beside one that accelerates only responses has no peer.
+	R = listenerTestTable(sockMapRoutingTestRule(2061, "", "", "", 3))
+	if routes, peer := R.lbListenerSockMapRouting(nil, incoming(2061, "a.example", "", "")); !routes || peer != nil {
+		t.Errorf("beside a response-only rule: routes %v peer %v, want true nil", routes, peer)
+	}
+}
+
+// Both and request are refused on a listener whose rules route each request,
+// response and off are not, and a new rule is refused beside one that
+// accelerates the request direction. A replay keeps the rule.
+func TestLbSockMapRoutingErr(t *testing.T) {
+	peer := sockMapRoutingTestRule(2061, "", "", "", 1)
+	for _, c := range []struct {
+		mode    string
+		routes  bool
+		peer    *ruleEnt
+		refused bool
+	}{
+		{"both", true, nil, true},
+		{"request", true, nil, true},
+		{"response", true, nil, false},
+		{"off", true, nil, false},
+		{"both", false, nil, false},
+		{"request", false, nil, false},
+		{"off", true, peer, true},
+		{"response", true, peer, true},
+	} {
+		serv := sockMapServ(c.mode)
+		code, _ := cmn.SockMapModeToCode(c.mode)
+		err := lbSockMapRoutingErr(&serv, code, c.routes, c.peer)
+		if c.refused != (err != nil) || (err != nil && !errors.Is(err, errSockMapRoutesByRequest)) {
+			t.Errorf("mode %s routes %v peer %v: err %v, want refused %v", c.mode, c.routes, c.peer != nil, err, c.refused)
+		}
+		if err != nil && c.peer != nil && !strings.Contains(err.Error(), "sockMapMode both") {
+			t.Errorf("the refusal %q does not name the other rule's mode", err)
+		}
+		serv.RestoreReplay = true
+		if err := lbSockMapRoutingErr(&serv, code, c.routes, c.peer); err != nil {
+			t.Errorf("mode %s routes %v peer %v on restore: %v, want kept", c.mode, c.routes, c.peer != nil, err)
+		}
+		serv.RestoreReplay, serv.BootReplay = false, true
+		if err := lbSockMapRoutingErr(&serv, code, c.routes, c.peer); err != nil {
+			t.Errorf("mode %s routes %v peer %v on boot replay: %v, want kept", c.mode, c.routes, c.peer != nil, err)
+		}
+	}
+}

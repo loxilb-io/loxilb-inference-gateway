@@ -314,6 +314,19 @@ turn, so a `path_prefix` that ends in `/` is found only for a request path that 
 `/` alone is the root prefix and takes every path that no longer prefix takes. An `exact` rule takes its
 `path_prefix` literally, a trailing `/` included: `/api/` takes `/api/` only.
 
+**Every HTTP/1.1 request on a kept connection is routed.** On a listener whose rules route each
+request (more than one fullproxy rule on the VIP:port, or a rule with a `host`, `path_prefix` or
+`model_name`), each request on a keep-alive connection is matched against the rules as the first
+one is: it goes to the endpoints of the rule it selects, or gets `503 no_route`. The connection keeps
+its backend connection while its requests stay on one rule. A request for another rule that arrives
+while an earlier answer is still owed is not relayed: the owed answer is delivered, then the
+connection is closed, and the client sends that request again on a new connection. A read that
+carries more than one request (two requests, or the end of a request body and the next request) is
+refused `400` before any of it is relayed, as on a listener with an L7 policy. A listener with a
+single rule and no host, path or model takes every request on the connection, pipelined or not.
+HTTP/2 routes each stream. `sockMapMode` `both` and `request` are refused on such a listener
+([sockmap acceleration](../sockmap-acceleration.md#eligibility)).
+
 
 Guides: [KV/P·D tuning](11-hierarchical-kv-routing-config-tuning.md) ·
 [SGLang](17-sglang-config-tuning.md) · [MCP](18-mcp-gateway.md) ·

@@ -201,12 +201,19 @@ A service is rejected at configuration time unless all of these hold:
 | IPv4 external IP | current implementation limit |
 | daemon started with `--sockmapsupport` | the BPF assets must be loaded |
 | the data plane changes no byte in the direction being accelerated: no `sse_mode`, no `pd_disagg_mode`, no attached L7 policy, and — for the request direction — no declared `api_key_auth` and no `forwarded_for` | see below |
+| for the request direction: a listener whose rules do not route each request — the rule is the only full-proxy rule on its VIP:port and has no `host`, `path_prefix` or `model_name` | the data plane routes every HTTP/1.1 request of a kept connection by its host, path and model; the kernel relay routes none after the first |
 
 Setting `sockMapMode` on a service that does not qualify returns
 `sockmap-accel requires plaintext tcp fullproxy ipv4 service`, or
 `sockmap-accel requires loxilb started with --sockmapsupport` when only the
 daemon flag is missing, or
-`sockmap-accel is not allowed on a service whose data plane touches every request (sse_mode, pd_disagg_mode, a declared api_key_auth, forwarded_for, or an attached L7 policy): refused for the <direction> direction`.
+`sockmap-accel is not allowed on a service whose data plane touches every request (sse_mode, pd_disagg_mode, a declared api_key_auth, forwarded_for, or an attached L7 policy): refused for the <direction> direction`, or
+`sockmap-accel is not allowed in the request direction on a listener whose rules route each request by its host, path or model (...)`
+for `both` or `request` on a rule with a host, path or model, or beside another rule.
+A new rule on a listener where another rule has `both` or `request` is refused
+with the same error, naming that rule. A snapshot or `lbconfig.txt` restore
+keeps such rules and logs a warning; the request direction of their
+connections stays on the userspace relay.
 
 The last check is **per direction**. A service whose only disqualification is a
 declared `api_key_auth` or `forwarded_for` is refused for `both` and `request`, and accepted for
