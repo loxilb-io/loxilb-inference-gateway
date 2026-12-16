@@ -26,6 +26,7 @@ every accepted connection is also listed with its peer's address.
 | ROUTE-PATH, ROUTE-HOST | one kept client connection whose 20 requests alternate between two rules of its listener, by path and by host: one backend connection per rule |
 | ROUTE-NONE | a request no rule takes, after a served one: 503 and the connection ends; the served request's backend connection is parked and serves the next client of its rule |
 | ROUTE-OWED | a request for another rule sent while an answer is owed is not relayed: the owed answer comes and the connection ends |
+| EMPTY-OPEN, EMPTY-DOWN, EMPTY-REMOVE | a parked connection ends before its idle time when its endpoint's circuit breaker opens, when the endpoint is marked down, and when it is replaced in place |
 | ABORT-BODY, ABORT-ANSWER | the backend connection of a request its client abandoned carries no later request |
 | CLOSE | an answer with `Connection: close` ends its backend connection |
 | STALE | a parked connection the backend closed is not used |
@@ -35,7 +36,7 @@ every accepted connection is also listed with its peer's address.
 | IDLE | a parked connection is closed after the idle time |
 | NOT-HTTP | a client whose first bytes are no HTTP request gets a backend connection of its own, with one parked |
 | REPLACE | a rule's endpoint replaced 41 times under 400 clients (a rule that selects by consistent hash, whose endpoints the gateway refreshes in place): every request answered once with its own id, both endpoints answering during the replaces, and the last ones by the endpoint the rule ends on (ep2), with a connection to ep1 still parked |
-| HALF-OPEN | a rule with the circuit breaker on: after the breaker opened, its first request is a probe on a new connection, not on a parked one, and the breaker closes |
+| HALF-OPEN | a rule with the circuit breaker on: after the breaker opened, its first request is a probe on a new connection and the breaker closes. A parked connection of an endpoint whose breaker is not closed is ended at the sweep's next pass (the sweep runs every 100 ms) (EMPTY-OPEN), so this row does not show by behaviour that a probe takes no parked connection: the unit row of the take holds that |
 | LOG | no parked connection was freed off its worker and no stale entry was dropped, in the three arms that park and take (on, id5, cb) |
 | OFF | without the switch: one backend connection per request |
 

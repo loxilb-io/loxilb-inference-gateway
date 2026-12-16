@@ -9,7 +9,8 @@ body: a request that never completes still shows which connection it came in
 on. It records no other request text. Every accepted connection is also
 written, with its number and its peer's address, to <receipts-file>.conns: a
 connection that never carries a request shows there (a control request
-comes from 127.0.0.1).
+comes from 127.0.0.1). When a connection has ended, its number and the time
+(seconds since the epoch) are written to <receipts-file>.ends.
 
 Usage: mock_backend.py <name> <port> <receipts-file> [--ppv2] [--tls <crt> <key>]
   --ppv2   every connection opens with a PROXY protocol v2 header; its source
@@ -86,6 +87,12 @@ class Handler(BaseHTTPRequestHandler):
         self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         if idle:
             self.connection.settimeout(idle / 1000.0)
+
+    def finish(self):
+        with lock:
+            with open(RECEIPTS + ".ends", "a") as f:
+                f.write(json.dumps({"conn": self.conn_no, "end": time.time()}) + "\n")
+        super().finish()
 
     def log_message(self, fmt, *args):
         pass

@@ -11,8 +11,11 @@
 #        pool
 #   cb   LLB_BACKEND_POOL=1, LLB_BACKEND_POOL_IDLE_MS=60000 and one relay
 #        worker: a stream that is not HTTP, a rule whose endpoint is replaced
-#        under load, and a circuit breaker that reopens to an endpoint with a
-#        parked connection (its 30 s open time needs the long idle time)
+#        under load, a circuit breaker that reopens to an endpoint with a
+#        parked connection (its 30 s open time needs the long idle time), and
+#        the three rows whose parked connection must end before its idle time:
+#        its endpoint's breaker opens, its endpoint is marked down, its
+#        endpoint is replaced in place
 #   sm   as on, with --sockmapsupport: a sockmap rule is never pooled
 #   off  LLB_PROXY_WORKERS=2 only: one backend connection per request, as
 #        before the pool
@@ -139,6 +142,21 @@ wait_log() {
   local i
   for i in $(seq 1 "$1"); do gw_log | grep -qF "$2" && { echo 1; return; }; sleep 1; done
   echo 0
+}
+# ended <ep> <conn> <t0>: ms from <t0> (date +%s.%N) to the end of that backend
+# connection as the backend saw it, or "open"
+ended() {
+  python3 -c '
+import json, sys
+e = [r["end"] for r in map(json.loads, open(sys.argv[1])) if str(r["conn"]) == sys.argv[2]]
+print(int((e[0] - float(sys.argv[3])) * 1000) if e else "open")' "$RUN/$1/receipts.jsonl.ends" "$2" "$3" 2>/dev/null || echo open
+}
+# soon <ms or open>: 1 when the connection ended within a second after <t0>
+soon() { [ "$1" != open ] && [ "$1" -ge 0 ] && [ "$1" -le 1000 ] && echo 1 || echo 0; }
+# hoststate <endpoint number> <red|green>: mark that backend down or up through the API
+hoststate() {
+  docker exec "${P}llb1" curl -s -m 8 -X POST "$API/config/endpointhoststate" -H 'Content-Type: application/json' \
+    -d "{\"hostName\": \"31.31.3$1.1\", \"epPort\": 8000, \"epProto\": \"tcp\", \"state\": \"$2\"}"
 }
 keep_logs() { docker exec "${P}llb1" sh -c "cp /var/log/loxilbdp.log /opt/bepool-out/loxilbdp-$1.log 2>/dev/null; true"; }
 start_arm() { # start_arm <arm> <environment> [<extra arguments>]
@@ -406,22 +424,69 @@ verdict REPLACE "$([ "$n" = 0 ] && [ "$k" = 0 ] && [ "$g" = 400/400 ] && [ "$l" 
 # one is answered on the parked connection, the connects of the others are
 # refused and the breaker opens. When it lets requests through again, the
 # first is a probe on a new connection, whose success closes the breaker:
-# six clients in turn are all answered.
+# six clients in turn are all answered. The connection that was parked is
+# ended by the sweep while the breaker is not closed (EMPTY-OPEN below), so
+# this row does not show that a probe takes no parked connection: the unit
+# row of the take holds that.
 run halfopen-w $PORT_CB "$(steps bepool-ho-w 2 1 0 $GAP_MS)"
 g=$(good halfopen-w); a=$(conn_of ep2 bepool-ho-w1); b=$(conn_of ep2 bepool-ho-w2)
 mock_admin ep2 /admin/delay/500/1
 mock_admin ep2 /admin/unlisten/8000
 sleep 0.3
+t0=$(date +%s.%N)
 run halfopen-t $PORT_CB "$(steps bepool-ho-t 8 8)"
 t=$(good halfopen-t)
 op=$(wait_log 10 'Circuit breaker CLOSED → OPEN')
+sleep 1.5
+e=$(ended ep2 "$a" "$t0")
 ho=$(wait_log 35 '[CB heal] ep[0] OPEN->HALF_OPEN')
 run halfopen-p $PORT_CB "$(steps bepool-ho-p 6 1 0 $GAP_MS)"
 p=$(good halfopen-p); n=$(conn_of ep2 bepool-ho-p1)
 cl=$(gw_log | grep -cF '[CB heal] ep[0] HALF_OPEN->CLOSED')
 mock_admin ep2 /admin/reset
 verdict HALF-OPEN "$([ "$g" = 2/2 ] && [ "$a" != none ] && [ "$a" = "$b" ] && [ "$op" = 1 ] && [ "$p" = 6/6 ] && [ "$n" != none ] && [ "$n" != "$a" ] && [ "$cl" -ge 1 ] && echo 1 || echo 0)" \
-  "breaker rule: a connection parked (two clients answered $g on backend connection $a and $b); backend not listening, 8 clients at once answered $t, log line of the breaker opening seen: $op; log line of the health pass letting requests through seen: $ho; then 6 clients in turn answered $p, the first on backend connection $n (not $a); log lines of the breaker closing: $cl (1 or more)"
+  "breaker rule: a connection parked (two clients answered $g on backend connection $a and $b); backend not listening, 8 clients at once answered $t, log line of the breaker opening seen: $op; log line of the health pass letting requests through seen: $ho; then 6 clients in turn answered $p, the first on backend connection $n (not $a, which was ended while the breaker was not closed); log lines of the breaker closing: $cl (1 or more)"
+
+# EMPTY-OPEN: the connection that was parked when the breaker opened (above)
+# is not kept for its idle time: no request may take it while the breaker is
+# not closed. The backend saw it end before the breaker let a request through.
+verdict EMPTY-OPEN "$([ "$a" != none ] && [ "$a" = "$b" ] && [ "$op" = 1 ] && [ "$e" != open ] && echo 1 || echo 0)" \
+  "breaker rule, backend connection $a parked, the breaker opened (log line seen: $op): the backend saw that connection end $e ms after the eight clients started (not open: the arm's idle time is $IDLECB_MS ms)"
+
+# EMPTY-DOWN: a parked connection to an endpoint that is then marked down
+# through the API. The backend sees it end within a second. A request while
+# the endpoint is down reaches no backend; after it is marked up again a
+# request is answered on a new connection.
+run empty-dn-w $PORT_PLAIN "$(steps bepool-ed-w 2 1 0 $GAP_MS)"
+g=$(good empty-dn-w); a=$(conn_of ep1 bepool-ed-w1); b=$(conn_of ep1 bepool-ed-w2)
+t0=$(date +%s.%N)
+r1=$(hoststate 1 red | grep -c Success)
+sleep 1.5
+e=$(ended ep1 "$a" "$t0")
+run empty-dn-d $PORT_PLAIN '{"steps": [{"rid": "bepool-ed-d"}]}'
+d=$(status_of empty-dn-d bepool-ed-d); dc=$(conn_of ep1 bepool-ed-d)
+r2=$(hoststate 1 green | grep -c Success)
+sleep 1
+run empty-dn-u $PORT_PLAIN '{"steps": [{"rid": "bepool-ed-u"}]}'
+u=$(good empty-dn-u); n=$(conn_of ep1 bepool-ed-u)
+verdict EMPTY-DOWN "$([ "$g" = 2/2 ] && [ "$a" != none ] && [ "$a" = "$b" ] && [ "$r1" = 1 ] && [ "$(soon "$e")" = 1 ] && [ "$dc" = none ] && [ "$r2" = 1 ] && [ "$u" = 1/1 ] && [ "$n" != none ] && [ "$n" != "$a" ] && echo 1 || echo 0)" \
+  "two clients answered $g on backend connection $a and $b (the same: parked); endpoint marked down (accepted: $r1): the backend saw that connection end after $e ms (within 1000; the arm's idle time is $IDLECB_MS ms); a request while it is down got status $d and reached the backend on: $dc (none); marked up (accepted: $r2): a request answered $u on backend connection $n (not $a)"
+
+# EMPTY-REMOVE: a parked connection to the one endpoint of the consistent-hash
+# rule, which is then replaced in place by the other endpoint. The backend
+# sees the connection end within a second.
+run empty-rm-w $PORT_REPL "$(steps bepool-er-w 2 1 0 $GAP_MS)"
+g=$(good empty-rm-w); a=$(conn_of ep2 bepool-er-w1); b=$(conn_of ep2 bepool-er-w2)
+k0=$(gw_log | grep -F ":$PORT_REPL rule" | grep -cF 'takes over the kept listener')
+t0=$(date +%s.%N)
+add_rule $PORT_REPL 1 '' 8 > /dev/null; r1=$?
+sleep 1.5
+e=$(ended ep2 "$a" "$t0")
+k=$(($(gw_log | grep -F ":$PORT_REPL rule" | grep -cF 'takes over the kept listener') - k0))
+run empty-rm-n $PORT_REPL '{"steps": [{"rid": "bepool-er-n"}]}'
+u=$(good empty-rm-n); n=$(conn_of ep1 bepool-er-n)
+verdict EMPTY-REMOVE "$([ "$g" = 2/2 ] && [ "$a" != none ] && [ "$a" = "$b" ] && [ "$r1" = 0 ] && [ "$k" = 0 ] && [ "$(soon "$e")" = 1 ] && [ "$u" = 1/1 ] && [ "$n" != none ] && echo 1 || echo 0)" \
+  "two clients answered $g by ep2 on backend connection $a and $b (the same: parked); the rule's endpoint replaced by ep1 (refused: $r1; log lines of the rule created again: $k): ep2 saw that connection end after $e ms (within 1000; the arm's idle time is $IDLECB_MS ms); a request then answered $u by ep1 on its connection $n"
 
 # LOG: the three arms that park and take, one sum, judged after the last of them
 n=$((log_on + log_id5 + $(gw_log | grep -cF "${POOL_LOG[@]}")))
