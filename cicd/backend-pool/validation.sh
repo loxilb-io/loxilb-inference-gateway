@@ -6,8 +6,9 @@
 #        connections, and the legs whose connections must not be shared
 #   id5  LLB_BACKEND_POOL=1, LLB_BACKEND_POOL_IDLE_MS=5000 and one relay
 #        worker: the two rows that bound the connections of clients in turn,
-#        and the two whose backend closes under a request on a connection
-#        from the pool
+#        the four whose kept client connection moves between rules, and the
+#        two whose backend closes under a request on a connection from the
+#        pool
 #   cb   LLB_BACKEND_POOL=1, LLB_BACKEND_POOL_IDLE_MS=60000 and one relay
 #        worker: a stream that is not HTTP, a rule whose endpoint is replaced
 #        under load, and a circuit breaker that reopens to an endpoint with a
@@ -268,6 +269,10 @@ start_arm id5 "LLB_BACKEND_POOL=1 LLB_BACKEND_POOL_IDLE_MS=$IDLE5_MS LLB_PROXY_W
 bad=0
 add_rule $PORT_PLAIN 1 || bad=1
 add_rule $PORT_TLS 4 ', "security": 2' || bad=1
+add_rule $PORT_RPATH 1 '' 0 "$VIP" /a || bad=1
+add_rule $PORT_RPATH 2 '' 0 "$VIP" /b || bad=1
+add_rule $PORT_RHOST 1 '' 0 $HOST_A || bad=1
+add_rule $PORT_RHOST 2 '' 0 $HOST_B || bad=1
 [ $bad = 0 ] || say "rules refused (their legs fail below)"
 sleep 2
 host_check poststart-id5
@@ -285,6 +290,50 @@ run tls $PORT_TLS "$(steps bepool-tl- 50 1 1 $GAP_MS)"
 g=$(good tls); c=$(conns ep4 bepool-tl-)
 verdict TLS "$([ "$g" = 50/50 ] && [ "$c" = $ID5_WORKERS ] && echo 1 || echo 0)" \
   "50 one-request TLS clients in turn, $GAP_MS ms apart, TLS backend: answers with their own id $g, backend connections $c (exactly $ID5_WORKERS)"
+
+# ROUTE-PATH, ROUTE-HOST: one kept client connection, 20 requests, each for
+# the other rule of its listener than the one before it (by path, by host).
+# The backend connection of the rule left is parked and the rule entered
+# takes its own: 2 backend connections, one per rule, serve all 20.
+route_leg() { # route_leg <leg> <name> <port> <rid prefix> <step fields of rule 1> <of rule 2> <what>
+  local g c1 c2 eps
+  run "$2" "$3" "$(python3 -c '
+import json, sys
+f = [json.loads("{%s}" % a) for a in sys.argv[2:4]]
+print(json.dumps({"steps": [dict(f[1 - i % 2], rid="%s%d" % (sys.argv[1], i), conn="k1") for i in range(1, 21)]}))' "$4" "$5" "$6")"
+  g=$(good "$2"); c1=$(conns ep1 "$4"); c2=$(conns ep2 "$4")
+  eps=$(python3 -c '
+import json, sys
+rs = [json.loads(l) for l in open(sys.argv[1])]
+print(sum(1 for i, r in enumerate(rs, 1) if r["ep"] == "ep%d" % (2 - i % 2)))' "$EVID/$2.jsonl")
+  verdict "$1" "$([ "$g" = 20/20 ] && [ "$eps" = 20 ] && [ "$c1" = 1 ] && [ "$c2" = 1 ] && echo 1 || echo 0)" \
+    "one kept connection, 20 requests, 19 moves to the other rule ($7): answers with their own id $g, from their rule's endpoint $eps, backend connections ep1 $c1 ep2 $c2 (1 each)"
+}
+route_leg ROUTE-PATH route-path $PORT_RPATH bepool-rtp- '"path": "/a/r"' '"path": "/b/r"' 'by path'
+route_leg ROUTE-HOST route-host $PORT_RHOST bepool-rth- "\"host\": \"$HOST_A\"" "\"host\": \"$HOST_B\"" 'by host'
+
+# ROUTE-NONE: a served request, then one that no rule of the listener takes:
+# it is answered 503 and its connection ends. The backend connection of the
+# first request is parked: the next client of that rule is served on it.
+run route-none $PORT_RPATH '{"steps": [{"rid": "bepool-rtn-1", "conn": "k1", "path": "/a/r"}, {"rid": "bepool-rtn-2", "conn": "k1", "path": "/none"}, {"rid": "bepool-rtn-3", "conn": "k1", "path": "/a/r"}, {"rid": "bepool-rtn-4", "path": "/a/r", "gap_ms": 50}]}'
+g=$(status_of route-none bepool-rtn-1),$(status_of route-none bepool-rtn-2),$(status_of route-none bepool-rtn-3),$(status_of route-none bepool-rtn-4)
+a=$(conn_of ep1 bepool-rtn-1); b=$(conn_of ep1 bepool-rtn-4); c=$(conn_of ep1 bepool-rtn-3)
+verdict ROUTE-NONE "$([ "$g" = 200,503,0,200 ] && [ "$a" != none ] && [ "$a" = "$b" ] && [ "$c" = none ] && echo 1 || echo 0)" \
+  "a served request, a request no rule takes, one more on that connection, then a new client: statuses $g (200,503,0,200); backend connection of the first $a, of the new client's $b (the same); the request after the 503 reached a backend on: $c (none)"
+
+# ROUTE-OWED: a request for the other rule sent while the answer to the one
+# before it is still owed (the backend holds that answer for 600 ms). It is
+# not relayed: the owed answer comes, the connection ends, the other rule's
+# backend never sees the request.
+mock_admin ep1 /admin/delay/600/1
+run route-owed $PORT_RPATH '{"steps": [{"rid": "bepool-rto-1", "conn": "k1", "path": "/a/r", "then": {"rid": "bepool-rto-2", "path": "/b/r", "after_ms": 150}}]}'
+mock_admin ep1 /admin/reset
+g=$(good route-owed); b=$(conn_of ep2 bepool-rto-2)
+t=$(python3 -c '
+import json, sys
+print(",".join(str(json.loads(l).get("then", {}).get("status")) for l in open(sys.argv[1])))' "$EVID/route-owed.jsonl")
+verdict ROUTE-OWED "$([ "$g" = 1/1 ] && [ "$t" = 0 ] && [ "$b" = none ] && echo 1 || echo 0)" \
+  "a request for the other rule sent while an answer is owed: the owed answer with its own id $g; the second request's status $t (0: no answer, the connection ended); it reached the other rule's backend on: $b (none)"
 
 # CUT: a backend that closes under a request, on a connection from the pool
 cut_leg CUT cut $PORT_PLAIN ep1 bepool-ctp- 0

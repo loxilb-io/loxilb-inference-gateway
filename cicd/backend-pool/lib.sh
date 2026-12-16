@@ -38,6 +38,10 @@ PORT_PPV2=4105    # PROXY protocol v2 to the backend -> ep3
 PORT_SOCKMAP=4106 # sockmap acceleration, response direction -> ep1
 PORT_CB=4107      # host rule with the circuit breaker on -> ep2
 PORT_REPL=4108    # host rule that selects by consistent hash (sel 8) -> ep1, then replaced
+PORT_RPATH=4109   # two rules of one host: path /a -> ep1, path /b -> ep2
+PORT_RHOST=4110   # two rules by host: $HOST_A -> ep1, $HOST_B -> ep2
+HOST_A=a.bepool.example
+HOST_B=b.bepool.example
 
 say() { echo "[backend-pool] $*"; }
 pid_of() { docker inspect -f '{{.State.Pid}}' "$P$1"; }
@@ -136,14 +140,14 @@ gw_environ() {
     'for p in /proc/[0-9]*; do [ "$(readlink $p/exe 2>/dev/null)" = '"$GW_BIN"' ] && { tr "\0" "\n" < $p/environ; break; }; done'
 }
 
-# add_rule <port> <endpoint number> [<extra-json> [<sel>]]: one endpoint, fullproxy, host routing
+# add_rule <port> <endpoint number> [<extra-json> [<sel> [<host> [<path>]]]]: one endpoint, fullproxy, host routing
 add_rule() {
-  local port=$1 ep=$2 extra=${3:-} sel=${4:-0} resp
+  local port=$1 ep=$2 extra=${3:-} sel=${4:-0} host=${5:-$VIP} path=${6:-/} resp
   resp=$(docker exec "${P}llb1" curl -s -m 10 -X POST "$API/config/loadbalancer" \
     -H 'Content-Type: application/json' -d "{
       \"serviceArguments\": {
         \"externalIP\": \"$VIP\", \"port\": $port, \"protocol\": \"tcp\",
-        \"sel\": $sel, \"mode\": 4, \"host\": \"$VIP\", \"path_prefix\": \"/\",
+        \"sel\": $sel, \"mode\": 4, \"host\": \"$host\", \"path_prefix\": \"$path\",
         \"path_match_mode\": \"prefix\", \"inactiveTimeOut\": 60$extra
       },
       \"endpoints\": [{\"endpointIP\": \"31.31.3$ep.1\", \"targetPort\": 8000, \"weight\": 1}]}")
