@@ -23,6 +23,9 @@ every accepted connection is also listed with its peer's address.
 | REUSE-CONC | 200 one-request clients, 8 at once: fewer backend connections than requests |
 | MODEL | one kept client connection changing model at each of 40 requests: one backend connection per model's endpoint |
 | TLS | REUSE-SERIAL (50 clients) with TLS on both sides |
+| ROUTE-PATH, ROUTE-HOST | one kept client connection whose 20 requests alternate between two rules of its listener, by path and by host: one backend connection per rule |
+| ROUTE-NONE | a request no rule takes, after a served one: 503 and the connection ends; the served request's backend connection is parked and serves the next client of its rule |
+| ROUTE-OWED | a request for another rule sent while an answer is owed is not relayed: the owed answer comes and the connection ends |
 | ABORT-BODY, ABORT-ANSWER | the backend connection of a request its client abandoned carries no later request |
 | CLOSE | an answer with `Connection: close` ends its backend connection |
 | STALE | a parked connection the backend closed is not used |
@@ -39,8 +42,8 @@ every accepted connection is also listed with its peer's address.
 Every leg also asserts that each answer carries its own request id.
 
 The pool's table is per relay worker, and the listener does not alternate
-the workers between clients. REUSE-SERIAL, TLS, CUT and CUT-TLS count
-connections of clients in turn, so they run in an arm with one relay worker:
+the workers between clients. REUSE-SERIAL, TLS, the ROUTE legs, CUT and
+CUT-TLS count connections, so they run in an arm with one relay worker:
 which worker gets a client is not their subject. NOT-HTTP, REPLACE and
 HALF-OPEN run in an arm of their own, one relay worker and an idle time of
 60 s: a circuit breaker stays open for 30 s. The other legs run on two.

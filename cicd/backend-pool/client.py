@@ -5,14 +5,18 @@ Usage: client.py <host> <port> <plan.json>
 
 Plan: {"tls": false, "conc": 1, "steps": [ ... ]}; a step is
   {"rid": "...", "model": "m1", "conn": "k1", "headers": {...},
-   "abort": "body" | "answer", "gap_ms": 0}
+   "abort": "body" | "answer", "gap_ms": 0, "path": "/a/x", "host": "name",
+   "then": {"rid": "...", "after_ms": 150, ...}}
 A step without "conn" opens a connection of its own and closes it after the
 answer; steps that name one share that kept connection, in order. With
 "conc" above 1 the steps (each on its own connection) run that many at once.
 "abort": "body" sends the head and part of the body, then closes; "answer"
 sends the whole request and closes without reading; on a kept connection
 either one closes that connection. "gap_ms" waits first. "raw": true sends
-bytes that are not an HTTP request (no method) in place of one.
+bytes that are not an HTTP request (no method) in place of one. "path" and
+"host" replace the request's target and its Host header. "then" is a second
+request sent on the same connection "after_ms" after the first and before
+the first one's answer is read; its result is the "then" of the step's line.
 
 Prints one JSON line per step: request id, status (0: no answer), the
 endpoint, connection number and request id the backend put in its answer.
@@ -46,7 +50,8 @@ def request_bytes(step):
         return b"\x01\x02 bepool not http " + step["rid"].encode() + b"\r\n\r\n"
     body = json.dumps({"model": step.get("model", "bepool-model"),
                        "messages": [{"role": "user", "content": "hello"}]}).encode()
-    head = ["POST /v1/chat/completions HTTP/1.1", "Host: %s:%d" % (HOST, PORT),
+    head = ["POST %s HTTP/1.1" % step.get("path", "/v1/chat/completions"),
+            "Host: %s" % step.get("host", "%s:%d" % (HOST, PORT)),
             "Content-Type: application/json", "X-Request-Id: %s" % step["rid"]]
     for k, v in step.get("headers", {}).items():
         head.append("%s: %s" % (k, v))
@@ -92,11 +97,19 @@ def one(step, s=None):
         if own:
             s = connect()
         s.sendall(request_bytes(step))
+        nxt = step.get("then")
+        if nxt:
+            time.sleep(nxt.get("after_ms", 0) / 1000.0)
+            s.sendall(request_bytes(nxt))
         if step.get("abort"):
             time.sleep(0.15)
         else:
             status, ans = read_answer(s)
             out.update(status=status, ep=ans.get("ep"), conn=ans.get("conn"), echo=ans.get("rid"))
+            if nxt:
+                out["then"] = {"rid": nxt["rid"], "status": 0}
+                status, ans = read_answer(s)
+                out["then"].update(status=status, ep=ans.get("ep"), echo=ans.get("rid"))
     except (OSError, ValueError, IndexError) as e:
         out["error"] = type(e).__name__
     finally:
