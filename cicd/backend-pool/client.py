@@ -6,6 +6,7 @@ Usage: client.py <host> <port> <plan.json>
 Plan: {"tls": false, "conc": 1, "steps": [ ... ]}; a step is
   {"rid": "...", "model": "m1", "conn": "k1", "headers": {...},
    "abort": "body" | "answer", "gap_ms": 0, "path": "/a/x", "host": "name",
+   "method": "GET", "linger_ms": 0,
    "then": {"rid": "...", "after_ms": 150, ...}}
 A step without "conn" opens a connection of its own and closes it after the
 answer; steps that name one share that kept connection, in order. With
@@ -14,7 +15,12 @@ answer; steps that name one share that kept connection, in order. With
 sends the whole request and closes without reading; on a kept connection
 either one closes that connection. "gap_ms" waits first. "raw": true sends
 bytes that are not an HTTP request (no method) in place of one. "path" and
-"host" replace the request's target and its Host header. "then" is a second
+"host" replace the request's target and its Host header. "method": "GET"
+sends a GET with no body in place of the POST. "linger_ms": after the
+answer the client sends nothing and reads for that long; the step's line
+then says how many bytes came ("after_bytes"), their first 12
+("after_head") and whether the connection was closed ("after_closed").
+"then" is a second
 request sent on the same connection "after_ms" after the first and before
 the first one's answer is read; its result is the "then" of the step's line.
 
@@ -50,6 +56,10 @@ def request_bytes(step):
         return b"\x01\x02 bepool not http " + step["rid"].encode() + b"\r\n\r\n"
     body = json.dumps({"model": step.get("model", "bepool-model"),
                        "messages": [{"role": "user", "content": "hello"}]}).encode()
+    if step.get("method") == "GET":
+        return ("GET %s HTTP/1.1\r\nHost: %s\r\nX-Request-Id: %s\r\n\r\n" % (
+            step.get("path", "/v1/chat/completions"), step.get("host", "%s:%d" % (HOST, PORT)),
+            step["rid"])).encode()
     head = ["POST %s HTTP/1.1" % step.get("path", "/v1/chat/completions"),
             "Host: %s" % step.get("host", "%s:%d" % (HOST, PORT)),
             "Content-Type: application/json", "X-Request-Id: %s" % step["rid"]]
@@ -106,6 +116,15 @@ def one(step, s=None):
         else:
             status, ans = read_answer(s)
             out.update(status=status, ep=ans.get("ep"), conn=ans.get("conn"), echo=ans.get("rid"))
+            if step.get("linger_ms"):
+                out.update(after_bytes=0, after_closed=False)
+                s.settimeout(step["linger_ms"] / 1000.0)
+                try:
+                    d = s.recv(65536)
+                    out.update(after_bytes=len(d), after_closed=not d,
+                               after_head=d[:12].decode("latin-1"))
+                except socket.timeout:
+                    pass
             if nxt:
                 out["then"] = {"rid": nxt["rid"], "status": 0}
                 status, ans = read_answer(s)

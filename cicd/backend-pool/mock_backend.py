@@ -17,6 +17,9 @@ Usage: mock_backend.py <name> <port> <receipts-file> [--ppv2] [--tls <crt> <key>
            address is written into the receipts of that connection ("pp2")
   --tls    serve TLS with that certificate
 
+A GET of any other path than the control's is a request like a POST: it
+leaves receipts and is answered, delayed or cut as one.
+
 Control (GET, answered on the same port):
   /health                  200
   /admin/close/<n>         the next <n> answers carry "Connection: close" and
@@ -114,6 +117,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parts = self.path.strip("/").split("/")
+        if parts[0] not in ("health", "admin"):
+            return self.do_POST()
         with lock:
             if parts == ["health"]:
                 pass
