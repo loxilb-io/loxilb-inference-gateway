@@ -65,12 +65,42 @@ inference-gateway delta is enumerated in detail.
   `frontend_client_ca_cert_id`, and the MCP `lb_list` tool carries the new
   read-back. Requires the datapath at `f1e9c60`.
 
-- `loxilb_proxy_backend_pool_reuse_total`,
-  `loxilb_proxy_backend_pool_idle_connections`,
-  `loxilb_proxy_backend_pool_unanswered_total`. Parked backend connections
-  are counted inside `loxilb_proxy_active_connections` as well.
+- Three metric families for the backend connection pool:
+  `loxilb_proxy_backend_pool_reuse_total` (backend connections taken from
+  the pool), `loxilb_proxy_backend_pool_idle_connections` (backend
+  connections parked in the pool now) and
+  `loxilb_proxy_backend_pool_unanswered_total` (connections taken from the
+  pool that ended under a request before any byte of an answer; the client
+  was answered 502). They stay at 0 while the pool is off
+  (`LLB_BACKEND_POOL=0`). Parked backend connections are counted inside
+  `loxilb_proxy_active_connections` as well.
 
 ### Changed
+
+- The backend connection pool is on by default. On a plain or AI-gateway
+  full-proxy rule with HTTP/1.1 clients and a TCP backend, the gateway keeps
+  a backend connection after its answer and sends a later request to the
+  same endpoint on it. A parked connection is closed after
+  `LLB_BACKEND_POOL_IDLE_MS` (default 1000); at most
+  `LLB_BACKEND_POOL_MAX_IDLE` (default 64) are parked per endpoint address
+  and worker. A request on a connection from the pool that the backend ended
+  before any byte of an answer is answered 502 and is not sent again: keep
+  `LLB_BACKEND_POOL_IDLE_MS` below the backend's keep-alive timeout.
+  `LLB_BACKEND_POOL=0` turns the pool off. Not pooled: a P/D rule, a rule
+  with an L7 policy, a connection paired by sockmap or opened with the PROXY
+  protocol, an HTTP/2 backend connection, an HTTP/2 client; for endpoint
+  picker and MCP rules see Known issues. Requires the datapath at
+  `0d9f2b9`.
+
+  Under the routing of each request (the next entry), a client whose
+  requests alternate between two rules of one listener changes its backend
+  connection at every request. With the pool off each of those requests
+  opens a new backend connection: 4.5 % of the rate of the same client on
+  one rule, and `502` once the local ports to one backend address are used
+  up (10,245 of 66,773 requests in a 60 s run). With the pool the
+  alternating client gets 89 % of the rate of the same client on one rule
+  (median of five 20 s runs, 0.87 to 0.94) and no `502` (3,093,993 requests
+  in a 60 s run).
 
 - HTTP/1.1, on a listener whose rules route each request (more than one
   full-proxy rule on the VIP:PORT, or a rule with a `host`, `path_prefix`
@@ -381,6 +411,18 @@ inference-gateway delta is enumerated in detail.
   request's answer on the same connection is still owed is answered before
   that request. Only a client that sends a request before the previous
   answer has arrived sees it. A fix is planned for this release.
+
+- The backend connection pool does not cover rules that select their endpoint
+  through an endpoint picker (EPP) and rules that carry MCP: each request of
+  such a rule still gets a backend connection of its own. Pooling both kinds
+  is planned as a follow-up.
+- A request whose client says `Connection: close` is served on a backend
+  connection that is not kept in the pool afterwards.
+- On a rule the pool does not cover, or with the pool off, a request opens
+  a new backend connection unless its client connection already holds one
+  for the same rule. At a high rate of such requests the gateway can run
+  out of local ports to one backend address and answer `502`; the rate at
+  which that happens was not measured.
 
 - A rule without a model on a listener (VIP:PORT) that also has a rule with a
   model or an AI-gateway rule still has its request bodies checked for a

@@ -1,8 +1,8 @@
 {
  "schema_version": 1,
  "provenance": {
-  "generated_at": "2026-12-17T04:23:19+00:00",
-  "source_revision": "f7fc0dea78bd15845679ecc52351d31a4002fb6e"
+  "generated_at": "2026-12-17T22:48:47+00:00",
+  "source_revision": "7e5104c81f440c60cfadb208b5c211925fcee450"
  },
  "contract": {
   "total": 368,
@@ -13891,7 +13891,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1). Present at 0 from the first collection; nonzero only when the gateway runs with the backend connection pool on (LLB_BACKEND_POOL=1) and a backend connection is parked.",
+   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1). Present at 0 from the first collection; nonzero only when the gateway runs with the backend connection pool on (the default; LLB_BACKEND_POOL=0 turns it off) and a backend connection is parked.",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -13962,7 +13962,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1). Present at 0 from the first collection; nonzero only when the gateway runs with the backend connection pool on (LLB_BACKEND_POOL=1) and a request is sent on a connection taken from the pool.",
+   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1). Present at 0 from the first collection; nonzero only when the gateway runs with the backend connection pool on (the default; LLB_BACKEND_POOL=0 turns it off) and a request is sent on a connection taken from the pool.",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -14033,7 +14033,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "conditional-with-proven-writer",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1). Present at 0 from the first collection; nonzero only when the gateway runs with the backend connection pool on (LLB_BACKEND_POOL=1) and a connection taken from the pool ends under a request before any byte of an answer.",
+   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1). Present at 0 from the first collection; nonzero only when the gateway runs with the backend connection pool on (the default; LLB_BACKEND_POOL=0 turns it off) and a connection taken from the pool ends under a request before any byte of an answer.",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",

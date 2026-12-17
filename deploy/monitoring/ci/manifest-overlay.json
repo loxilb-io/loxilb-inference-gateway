@@ -3667,7 +3667,7 @@
    },
    "loxilb_proxy_backend_pool_idle_connections": {
     "status": "conditional-with-proven-writer",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1). Present at 0 from the first collection; nonzero only when the gateway runs with the backend connection pool on (LLB_BACKEND_POOL=1) and a backend connection is parked.",
+    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1). Present at 0 from the first collection; nonzero only when the gateway runs with the backend connection pool on (the default; LLB_BACKEND_POOL=0 turns it off) and a backend connection is parked.",
     "writer_sources": [
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyBackendPoolIdleConnections", "note": "set from the C snapshot's bepool_idle, the sum of each worker's count of parked connections" },
      { "tail": "prom-init-sockproxy-main" }
@@ -3676,7 +3676,7 @@
    },
    "loxilb_proxy_backend_pool_reuse_total": {
     "status": "conditional-with-proven-writer",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1). Present at 0 from the first collection; nonzero only when the gateway runs with the backend connection pool on (LLB_BACKEND_POOL=1) and a request is sent on a connection taken from the pool.",
+    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1). Present at 0 from the first collection; nonzero only when the gateway runs with the backend connection pool on (the default; LLB_BACKEND_POOL=0 turns it off) and a request is sent on a connection taken from the pool.",
     "writer_sources": [
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyBackendPoolReuseTotal", "note": "the delta of the C snapshot's bepool_reuse, counted where a take returns a parked connection" },
      { "tail": "prom-init-sockproxy-main" }
@@ -3685,7 +3685,7 @@
    },
    "loxilb_proxy_backend_pool_unanswered_total": {
     "status": "conditional-with-proven-writer",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1). Present at 0 from the first collection; nonzero only when the gateway runs with the backend connection pool on (LLB_BACKEND_POOL=1) and a connection taken from the pool ends under a request before any byte of an answer.",
+    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1). Present at 0 from the first collection; nonzero only when the gateway runs with the backend connection pool on (the default; LLB_BACKEND_POOL=0 turns it off) and a connection taken from the pool ends under a request before any byte of an answer.",
     "writer_sources": [
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyBackendPoolUnansweredTotal", "note": "the delta of the C snapshot's bepool_unanswered, counted where the 502 for such a connection is sent" },
      { "tail": "prom-init-sockproxy-main" }
