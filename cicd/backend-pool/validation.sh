@@ -101,34 +101,40 @@ status_of() {
 import json, sys
 print(",".join(str(r["status"]) for r in map(json.loads, open(sys.argv[1])) if r["rid"] == sys.argv[2]) or "none")' "$EVID/$1.jsonl" "$2"
 }
-# cut_leg <leg> <name> <port> <ep> <rid prefix> <tls 0|1>: the backend reads a
-# request and closes with no answer. Once on a connection opened for that
+# cut_leg <leg> <name> <port> <ep> <rid prefix> <tls 0|1> <status on a new
+# connection> <status on one from the pool> [<step fields>]: the backend reads
+# a request and closes with no answer. Once on a connection opened for that
 # request (after the arm's idle time and 0.3 s every parked one has gone, and
 # the receipts must show that it carried no earlier request), once on one that
 # answered an earlier client: 8 clients in turn first, so the arm's one relay
-# worker holds a parked one. The client is told the same both times.
+# worker holds a parked one. On a connection from the pool the client is told
+# 502 on every rule, because the backend may have closed it while it was
+# parked; the request reaches the backend once and is not sent again. On a new
+# connection a TLS backend's client gets 502 and a plain one's the close.
 cut_leg() {
-  local t n w o r f
+  local t n w o r f k x
   t=$([ "$6" = 1 ] && echo true || echo false)
+  x=${9:+, $9}
   sleep "$(python3 -c "print(($IDLE5_MS + 300) / 1000)")"
   mock_ctl "$4" /admin/cut/1
-  run "$2-n" "$3" "{\"tls\": $t, \"steps\": [{\"rid\": \"$5n\"}]}"
+  run "$2-n" "$3" "{\"tls\": $t, \"steps\": [{\"rid\": \"$5n\"$x}]}"
   n=$(status_of "$2-n" "$5n")
   run "$2-w" "$3" "$(steps "$5w" 8 1 "$6")"
   w=$(good "$2-w")
   mock_ctl "$4" /admin/cut/1
-  run "$2-o" "$3" "{\"tls\": $t, \"steps\": [{\"rid\": \"$5o\"}]}"
+  run "$2-o" "$3" "{\"tls\": $t, \"steps\": [{\"rid\": \"$5o\"$x}]}"
   o=$(status_of "$2-o" "$5o")
   mock_ctl "$4" /admin/reset
-  read -r r f <<< "$(python3 -c '
+  read -r r f k <<< "$(python3 -c '
 import json, sys
 rs = [json.loads(l) for l in open(sys.argv[1])]
 warm = {r["conn"] for r in rs if r["rid"].startswith(sys.argv[2] + "w")}
 i = next((k for k, r in enumerate(rs) if r["rid"] == sys.argv[2] + "n"), None)
 new = i is not None and all(r["conn"] != rs[i]["conn"] for r in rs[:i])
-print(1 if any(r["conn"] in warm for r in rs if r["rid"] == sys.argv[2] + "o") else 0, int(new))' "$RUN/$4/receipts.jsonl" "$5")"
-  verdict "$1" "$([ "$w" = 8/8 ] && [ "$r" = 1 ] && [ "$f" = 1 ] && [ "$n" != none ] && [ "$n" = "$o" ] && echo 1 || echo 0)" \
-    "backend closed with no answer: on a new connection (no earlier request on it: $f) the client got status $n; 8 clients then answered $w; on a connection that had answered one of them (seen: $r) the client got status $o (the same)"
+print(1 if any(r["conn"] in warm for r in rs if r["rid"] == sys.argv[2] + "o") else 0, int(new),
+      sum(1 for r in rs if r["rid"] == sys.argv[2] + "o" and r.get("event") == "head"))' "$RUN/$4/receipts.jsonl" "$5")"
+  verdict "$1" "$([ "$w" = 8/8 ] && [ "$r" = 1 ] && [ "$f" = 1 ] && [ "$n" = "$7" ] && [ "$o" = "$8" ] && [ "$k" = 1 ] && echo 1 || echo 0)" \
+    "backend closed with no answer: on a new connection (no earlier request on it: $f) the client got status $n ($7); 8 clients then answered $w; on a connection that had answered one of them (seen: $r) the client got status $o ($8); that request reached the backend $k time(s) (1: not sent again)"
 }
 # accepts <ep>: the connections that backend accepted from another host (its
 # control requests come from 127.0.0.1)
@@ -354,8 +360,30 @@ verdict ROUTE-OWED "$([ "$g" = 1/1 ] && [ "$t" = 0 ] && [ "$b" = none ] && echo 
   "a request for the other rule sent while an answer is owed: the owed answer with its own id $g; the second request's status $t (0: no answer, the connection ended); it reached the other rule's backend on: $b (none)"
 
 # CUT: a backend that closes under a request, on a connection from the pool
-cut_leg CUT cut $PORT_PLAIN ep1 bepool-ctp- 0
-cut_leg CUT-TLS cut-tls $PORT_TLS ep4 bepool-ctt- 1
+cut_leg CUT cut $PORT_PLAIN ep1 bepool-ctp- 0 0 502
+cut_leg CUT-GET cut-get $PORT_PLAIN ep1 bepool-ctg- 0 0 502 '"method": "GET"'
+cut_leg CUT-TLS cut-tls $PORT_TLS ep4 bepool-ctt- 1 502 502
+
+# IDLE-CUT: a client whose request was served on a connection from the pool
+# keeps its own connection and sends nothing; the backend then closes that
+# connection (idle for 800 ms). No request is owed, so the client is sent no
+# status line: it reads a close or nothing. A request on a new connection is
+# served. The first client's connection is opened under the backend's idle
+# limit and parked; the second takes it 100 ms later.
+sleep "$(python3 -c "print(($IDLE5_MS + 300) / 1000)")"
+mock_admin ep1 /admin/idleclose/800
+t0=$(date +%s.%N)
+run idle-cut $PORT_PLAIN '{"steps": [{"rid": "bepool-ic-1"}, {"rid": "bepool-ic-2", "conn": "k", "gap_ms": 100, "linger_ms": 2500}]}'
+mock_admin ep1 /admin/reset
+g=$(good idle-cut); a=$(conn_of ep1 bepool-ic-1); b=$(conn_of ep1 bepool-ic-2); e=$(ended ep1 "$b" "$t0")
+read -r n c h <<< "$(python3 -c '
+import json, sys
+r = [x for x in map(json.loads, open(sys.argv[1])) if x["rid"] == sys.argv[2]][0]
+print(r.get("after_bytes", "none"), int(bool(r.get("after_closed"))), json.dumps(r.get("after_head", "")))' "$EVID/idle-cut.jsonl" bepool-ic-2)"
+run idle-cut-n $PORT_PLAIN '{"steps": [{"rid": "bepool-ic-3"}]}'
+g2=$(good idle-cut-n)
+verdict IDLE-CUT "$([ "$g" = 2/2 ] && [ "$a" != none ] && [ "$a" = "$b" ] && [ "$e" != open ] && [ "$n" = 0 ] && [ "$g2" = 1/1 ] && echo 1 || echo 0)" \
+  "two clients answered $g on backend connection $a and $b (the same: taken from the pool); the second kept its connection and sent nothing; the backend closed that connection $e ms after the leg began (not open); the client then read $n bytes (0: no status line; first bytes $h; its connection closed: $c); a request on a new connection answered $g2"
 
 log_id5=$(gw_log | grep -cF "${POOL_LOG[@]}")
 keep_logs id5

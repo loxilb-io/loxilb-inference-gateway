@@ -30,7 +30,8 @@ every accepted connection is also listed with its peer's address.
 | ABORT-BODY, ABORT-ANSWER | the backend connection of a request its client abandoned carries no later request |
 | CLOSE | an answer with `Connection: close` ends its backend connection |
 | STALE | a parked connection the backend closed is not used |
-| CUT, CUT-TLS | a backend that closes under a request on a connection from the pool: the client is told what it is told on a new connection |
+| CUT, CUT-GET, CUT-TLS | a backend that closes under a request on a connection from the pool: the client gets 502 on every rule and the request is not sent again, a GET included; on a new connection a plain backend's client still gets the close |
+| IDLE-CUT | a backend that closes a connection from the pool after its request was answered, while the client keeps its own connection idle: the client is sent no status line |
 | SESSION | the backend connection of the request that bound a session carries no later request |
 | PPV2, SOCKMAP | rules that are never pooled: one backend connection per request |
 | IDLE | a parked connection is closed after the idle time |
@@ -43,8 +44,8 @@ every accepted connection is also listed with its peer's address.
 Every leg also asserts that each answer carries its own request id.
 
 The pool's table is per relay worker, and the listener does not alternate
-the workers between clients. REUSE-SERIAL, TLS, the ROUTE legs, CUT and
-CUT-TLS count connections, so they run in an arm with one relay worker:
+the workers between clients. REUSE-SERIAL, TLS, the ROUTE legs, CUT, CUT-GET
+and CUT-TLS count connections, so they run in an arm with one relay worker:
 which worker gets a client is not their subject. NOT-HTTP, REPLACE and
 HALF-OPEN run in an arm of their own, one relay worker and an idle time of
 60 s: a circuit breaker stays open for 30 s. The other legs run on two.
