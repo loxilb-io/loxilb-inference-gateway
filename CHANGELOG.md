@@ -65,6 +65,11 @@ inference-gateway delta is enumerated in detail.
   `frontend_client_ca_cert_id`, and the MCP `lb_list` tool carries the new
   read-back. Requires the datapath at `f1e9c60`.
 
+- `loxilb_proxy_backend_pool_reuse_total`,
+  `loxilb_proxy_backend_pool_idle_connections`,
+  `loxilb_proxy_backend_pool_unanswered_total`. Parked backend connections
+  are counted inside `loxilb_proxy_active_connections` as well.
+
 ### Changed
 
 - HTTP/1.1, on a listener whose rules route each request (more than one

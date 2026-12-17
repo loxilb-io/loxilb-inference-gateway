@@ -1,17 +1,17 @@
 {
  "schema_version": 1,
  "provenance": {
-  "generated_at": "2026-12-11T00:04:57+00:00",
-  "source_revision": "1d75a57924e4a9bff310c678a8fd970712eba7de",
+  "generated_at": "2026-12-17T04:23:30+00:00",
+  "source_revision": "f7fc0dea78bd15845679ecc52351d31a4002fb6e",
   "upstream_repository": "https://github.com/loxilb-io/loxilb",
   "upstream_revision": "4fa515f08017e845470218990a0a8961f5426e7e"
  },
  "contract": {
-  "gateway_families": 365,
+  "gateway_families": 368,
   "upstream_families": 60,
   "present_identical": 35,
   "present_divergent": 0,
-  "absent": 330,
+  "absent": 333,
   "upstream_only": 25
  },
  "upstream_only": [
@@ -3543,6 +3543,39 @@
    "present_upstream": false,
    "gateway": {
     "type": "gauge",
+    "labels": []
+   }
+  },
+  {
+   "name": "loxilb_proxy_backend_pool_idle_connections",
+   "owner": "loxilb",
+   "class": "default",
+   "parity": "absent",
+   "present_upstream": false,
+   "gateway": {
+    "type": "gauge",
+    "labels": []
+   }
+  },
+  {
+   "name": "loxilb_proxy_backend_pool_reuse_total",
+   "owner": "loxilb",
+   "class": "default",
+   "parity": "absent",
+   "present_upstream": false,
+   "gateway": {
+    "type": "counter",
+    "labels": []
+   }
+  },
+  {
+   "name": "loxilb_proxy_backend_pool_unanswered_total",
+   "owner": "loxilb",
+   "class": "default",
+   "parity": "absent",
+   "present_upstream": false,
+   "gateway": {
+    "type": "counter",
     "labels": []
    }
   },
