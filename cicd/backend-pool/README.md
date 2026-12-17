@@ -40,8 +40,17 @@ every accepted connection is also listed with its peer's address.
 | HALF-OPEN | a rule with the circuit breaker on: after the breaker opened, its first request is a probe on a new connection and the breaker closes. A parked connection of an endpoint whose breaker is not closed is ended at the sweep's next pass (the sweep runs every 100 ms) (EMPTY-OPEN), so this row does not show by behaviour that a probe takes no parked connection: the unit row of the take holds that |
 | LOG | no parked connection was freed off its worker and no stale entry was dropped, in the three arms that park and take (on, id5, cb) |
 | OFF | without the switch: one backend connection per request |
+| METRIC-REUSE | `loxilb_proxy_backend_pool_reuse_total` rises by exactly the requests of REUSE-SERIAL that were sent on a connection taken from the pool (199: 200 requests, one backend connection); 0 with the switch off |
+| METRIC-IDLE | `loxilb_proxy_backend_pool_idle_connections`: 0 in a gateway that has served nothing, exactly 1 while one connection is parked (idle time 60 s), exactly 0 after the backend closed it; 0 with the switch off |
+| METRIC-UNANSWERED | `loxilb_proxy_backend_pool_unanswered_total` rises by exactly 1 over each of CUT, CUT-GET and CUT-TLS (the 502 of CUT-TLS on a connection that was not taken from the pool is not counted) and by 0 over IDLE-CUT; 0 with the switch off |
 
 Every leg also asserts that each answer carries its own request id.
+
+The METRIC legs read the gateway's `/metrics`. The gateway copies its counts
+there every 10 s, so a read waits up to 30 s for the value it expects; a
+count is judged as its difference from a read taken after 30 s with no
+request, and a difference of 0 is read 30 s after the last request. They add
+about four minutes to a run.
 
 The pool's table is per relay worker, and the listener does not alternate
 the workers between clients. REUSE-SERIAL, TLS, the ROUTE legs, CUT, CUT-GET

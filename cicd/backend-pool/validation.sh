@@ -22,6 +22,13 @@
 # A backend connection is counted from the mock's receipts: each carries the
 # number of the accepted connection it came in on. One line per leg in
 # evidence/legs.txt:   LEG <id> PASS|FAIL|INFO <detail>
+#
+# The three METRIC legs read the pool's families in the gateway's /metrics
+# around legs of the arms id5, cb and off, and are judged after arm off. The
+# gateway's exporter copies its counts every 10 s: a read waits up to 30 s for
+# the value it expects, a count is judged as its difference from a read taken
+# after 30 s with no request, and a difference of 0 is read 30 s after the
+# last request.
 source "$(dirname "$0")/lib.sh"
 LEGS=$EVID/legs.txt
 : > "$LEGS"
@@ -32,6 +39,28 @@ IDLECB_MS=60000 # the idle time of arm cb
 ID5_WORKERS=1 # and its relay workers
 POOL_LOG=(-e '[BE_POOL] parked entry freed off its worker' -e '[BE_POOL] stale node dropped at take' -e '[BE_POOL] stale node dropped at the sweep')
 verdict() { if [ "$2" = 1 ]; then leg "$1" PASS "$3"; else leg "$1" FAIL "$3"; fi; }
+M_REUSE=loxilb_proxy_backend_pool_reuse_total
+M_IDLE=loxilb_proxy_backend_pool_idle_connections
+M_UNANS=loxilb_proxy_backend_pool_unanswered_total
+M_WAIT=30     # seconds: three periods of the exporter
+# metric <family>: the value of a family that has no labels, or "absent"
+metric() {
+  docker exec "${P}llb1" curl -s -m 8 "$API/metrics" 2>/dev/null |
+    awk -v f="$1" '$1 == f { printf "%d", $2; n = 1; exit } END { if (!n) printf "absent" }'
+}
+# plus <value> <n>: their sum, or "absent"
+plus() { [ "$1" = absent ] && echo absent || echo $(($1 + $2)); }
+# metric_wait <family> <value>: read once a second until the family has that
+# value, $M_WAIT s at most. Prints "<last value read> <seconds waited>".
+metric_wait() {
+  local v i
+  for i in $(seq 0 $M_WAIT); do
+    v=$(metric "$1")
+    [ "$v" = "$2" ] && break
+    [ "$i" = $M_WAIT ] || sleep 1
+  done
+  echo "$v $i"
+}
 
 host_check() { # host_check <tag>: mandatory before traffic; a STOP ends the run
   "$HOSTCHECK" "$1" "$EVID/host" $NAMES | tee "$EVID/hostcheck-$1.txt"
@@ -304,8 +333,12 @@ n=$(gw_log | grep -cF "[BE_POOL] backend connection pool on, idle time $IDLE5_MS
 verdict IDLE-SET "$([ "$n" -ge 1 ] && echo 1 || echo 0)" "LLB_BACKEND_POOL_IDLE_MS=$IDLE5_MS: start-up lines that state an idle time of $IDLE5_MS ms: $n"
 n=$(gw_log | grep -cF "sockproxy: $ID5_WORKERS relay workers")
 verdict WORKERS-SET "$([ "$n" -ge 1 ] && echo 1 || echo 0)" "LLB_PROXY_WORKERS=$ID5_WORKERS: start-up lines that state $ID5_WORKERS relay workers: $n"
+sleep $M_WAIT
+mr0=$(metric $M_REUSE)
 run reuse-s $PORT_PLAIN "$(steps bepool-rs- 200 1 0 $GAP_MS)"
 g=$(good reuse-s); c=$(conns ep1 bepool-rs-)
+mrc=$c
+read -r mr1 mrw <<< "$(metric_wait $M_REUSE "$(plus "$mr0" $((200 - c)))")"
 verdict REUSE-SERIAL "$([ "$g" = 200/200 ] && [ "$c" = $ID5_WORKERS ] && echo 1 || echo 0)" \
   "200 one-request clients in turn, $GAP_MS ms apart: answers with their own id $g, backend connections $c (exactly $ID5_WORKERS = the arm's relay workers, one endpoint)"
 
@@ -360,9 +393,14 @@ verdict ROUTE-OWED "$([ "$g" = 1/1 ] && [ "$t" = 0 ] && [ "$b" = none ] && echo 
   "a request for the other rule sent while an answer is owed: the owed answer with its own id $g; the second request's status $t (0: no answer, the connection ended); it reached the other rule's backend on: $b (none)"
 
 # CUT: a backend that closes under a request, on a connection from the pool
+sleep $M_WAIT
+mu0=$(metric $M_UNANS)
 cut_leg CUT cut $PORT_PLAIN ep1 bepool-ctp- 0 0 502
+read -r mu1 muw1 <<< "$(metric_wait $M_UNANS "$(plus "$mu0" 1)")"
 cut_leg CUT-GET cut-get $PORT_PLAIN ep1 bepool-ctg- 0 0 502 '"method": "GET"'
+read -r mu2 muw2 <<< "$(metric_wait $M_UNANS "$(plus "$mu0" 2)")"
 cut_leg CUT-TLS cut-tls $PORT_TLS ep4 bepool-ctt- 1 502 502
+read -r mu3 muw3 <<< "$(metric_wait $M_UNANS "$(plus "$mu0" 3)")"
 
 # IDLE-CUT: a client whose request was served on a connection from the pool
 # keeps its own connection and sends nothing; the backend then closes that
@@ -382,6 +420,8 @@ r = [x for x in map(json.loads, open(sys.argv[1])) if x["rid"] == sys.argv[2]][0
 print(r.get("after_bytes", "none"), int(bool(r.get("after_closed"))), json.dumps(r.get("after_head", "")))' "$EVID/idle-cut.jsonl" bepool-ic-2)"
 run idle-cut-n $PORT_PLAIN '{"steps": [{"rid": "bepool-ic-3"}]}'
 g2=$(good idle-cut-n)
+sleep $M_WAIT
+mu4=$(metric $M_UNANS)
 verdict IDLE-CUT "$([ "$g" = 2/2 ] && [ "$a" != none ] && [ "$a" = "$b" ] && [ "$e" != open ] && [ "$n" = 0 ] && [ "$g2" = 1/1 ] && echo 1 || echo 0)" \
   "two clients answered $g on backend connection $a and $b (the same: taken from the pool); the second kept its connection and sent nothing; the backend closed that connection $e ms after the leg began (not open); the client then read $n bytes (0: no status line; first bytes $h; its connection closed: $c); a request on a new connection answered $g2"
 
@@ -397,6 +437,20 @@ add_rule $PORT_REPL 1 '' 8 || bad=1
 [ $bad = 0 ] || say "rules refused (their legs fail below)"
 sleep 2
 host_check poststart-cb
+
+# The gauge of parked connections, for METRIC-IDLE: 0 in a gateway that has
+# served nothing; two clients in turn leave one connection parked (the arm's
+# idle time is 60 s, so it stays): 1; the backend closes it after 25 s idle
+# and the worker takes it out of the pool: 0.
+read -r mi0 miw0 <<< "$(metric_wait $M_IDLE 0)"
+mock_admin ep1 /admin/idleclose/25000
+t0=$(date +%s.%N)
+run metric-idle $PORT_PLAIN "$(steps bepool-mi- 2 1 0 $GAP_MS)"
+mig=$(good metric-idle); mia=$(conn_of ep1 bepool-mi-1); mib=$(conn_of ep1 bepool-mi-2)
+read -r mi1 miw1 <<< "$(metric_wait $M_IDLE 1)"
+for i in $(seq 1 40); do mie=$(ended ep1 "$mib" "$t0"); [ "$mie" != open ] && break; sleep 1; done
+read -r mi2 miw2 <<< "$(metric_wait $M_IDLE 0)"
+mock_admin ep1 /admin/reset
 
 # NOT-HTTP: a client whose first bytes are no HTTP request is relayed as a
 # byte stream, on a backend connection of its own. Two clients in turn first:
@@ -548,6 +602,16 @@ run off $PORT_PLAIN "$(steps bepool-of- 50)"
 g=$(good off); c=$(conns ep1 bepool-of-)
 verdict OFF "$([ "$n" = 0 ] && [ "$g" = 50/50 ] && [ "$c" = 50 ] && echo 1 || echo 0)" \
   "switch not set (LLB_BACKEND_POOL in the environment: $n), 50 one-request clients: answers with their own id $g, backend connections $c (50)"
+# The three families with the switch off, 30 s after the arm's last request,
+# and the METRIC legs' verdicts.
+sleep $M_WAIT
+mor=$(metric $M_REUSE); moi=$(metric $M_IDLE); mou=$(metric $M_UNANS); moa=$(metric loxilb_proxy_active_connections)
+verdict METRIC-REUSE "$([ "$mr0" != absent ] && [ "$mrc" = $ID5_WORKERS ] && [ "$mr1" = "$(plus "$mr0" $((200 - mrc)))" ] && [ "$mor" = 0 ] && echo 1 || echo 0)" \
+  "$M_REUSE: $mr0 before REUSE-SERIAL and $mr1 after it, read after $mrw s (exactly $((200 - mrc)) more: 200 requests on $mrc backend connection(s), each of the others on one taken from the pool); with the switch off: $mor (0; loxilb_proxy_active_connections in that read: $moa)"
+verdict METRIC-IDLE "$([ "$mi0" = 0 ] && [ "$mig" = 2/2 ] && [ "$mia" != none ] && [ "$mia" = "$mib" ] && [ "$mi1" = 1 ] && [ "$mie" != open ] && [ "$mi2" = 0 ] && [ "$moi" = 0 ] && echo 1 || echo 0)" \
+  "$M_IDLE: $mi0 in a gateway that has served nothing (0); two clients in turn answered $mig on backend connection $mia and $mib (the same: one parked, idle time $IDLECB_MS ms): $mi1 after $miw1 s (exactly 1); the backend closed that connection $mie ms after the clients began (not open): $mi2 after $miw2 s more (exactly 0); with the switch off: $moi (0)"
+verdict METRIC-UNANSWERED "$([ "$mu0" != absent ] && [ "$mu1" = "$(plus "$mu0" 1)" ] && [ "$mu2" = "$(plus "$mu0" 2)" ] && [ "$mu3" = "$(plus "$mu0" 3)" ] && [ "$mu4" = "$mu3" ] && [ "$mou" = 0 ] && echo 1 || echo 0)" \
+  "$M_UNANS: $mu0 before CUT; $mu1 after CUT ($muw1 s), $mu2 after CUT-GET ($muw2 s), $mu3 after CUT-TLS ($muw3 s): exactly 1 more each, CUT-TLS too, whose client was answered 502 twice, once on a connection that was not taken from the pool; $mu4 30 s after IDLE-CUT (exactly 0 more: no request was owed); with the switch off: $mou (0)"
 keep_logs off
 
 say "legs: $(grep -c ' PASS ' "$LEGS") PASS, $(grep -c ' FAIL ' "$LEGS") FAIL, $(grep -c ' INFO ' "$LEGS") INFO"

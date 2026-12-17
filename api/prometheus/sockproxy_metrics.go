@@ -205,8 +205,13 @@ typedef struct proxy_metrics_snapshot {
     // Frontend TLS handshakes waiting now, and the ones evicted at LLB_TLS_HS_MAX_PENDING. TAIL-APPEND ONLY — same three-way lockstep.
     uint64_t tls_hs_pending;
     uint64_t tls_hs_evicted;
+
+    // The backend pool: connections taken from it, parked in it now, and taken ones that ended before any answer byte. TAIL-APPEND ONLY — same three-way lockstep.
+    uint64_t bepool_reuse;
+    uint64_t bepool_idle;
+    uint64_t bepool_unanswered;
 } proxy_metrics_snapshot_t;
-_Static_assert(sizeof(proxy_metrics_snapshot_t) == 6136,
+_Static_assert(sizeof(proxy_metrics_snapshot_t) == 6160,
                "proxy_metrics_snapshot_t: keep the C, Go and stub mirrors aligned");
 
 // C function from sockproxy.c
@@ -746,6 +751,26 @@ var (
 		},
 	)
 
+	// The pool of idle backend connections (LLB_BACKEND_POOL)
+	proxyBackendPoolReuseTotal = datapathMetrics.NewCounter(
+		prometheus.CounterOpts{
+			Name: "loxilb_proxy_backend_pool_reuse_total",
+			Help: "Backend connections taken from the pool. A request sent on a connection taken from the pool counts once, at its take.",
+		},
+	)
+	proxyBackendPoolIdleConnections = datapathMetrics.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "loxilb_proxy_backend_pool_idle_connections",
+			Help: "Backend connections parked in the pool now, all workers. They are also counted in loxilb_proxy_active_connections.",
+		},
+	)
+	proxyBackendPoolUnansweredTotal = datapathMetrics.NewCounter(
+		prometheus.CounterOpts{
+			Name: "loxilb_proxy_backend_pool_unanswered_total",
+			Help: "Connections taken from the pool that ended under a request before any byte of an answer; the client was answered 502.",
+		},
+	)
+
 	// The process accept valve (LLB_PD_MAX_TOTAL_INFLIGHT): what it holds,
 	// what it held back, and its bound.
 	proxyContextInflight = datapathMetrics.NewGauge(
@@ -1261,6 +1286,7 @@ func RunSockproxyMetrics(ctx context.Context) {
 		proxyContextInflight.Set(float64(current.proxy_context_inflight))
 		proxyAcceptBound.Set(float64(current.proxy_accept_bound))
 		proxyTLSHandshakesPending.Set(float64(current.tls_hs_pending))
+		proxyBackendPoolIdleConnections.Set(float64(current.bepool_idle))
 
 		// 3. Update COUNTERS (delta from cumulative C atomics with overflow protection)
 		if current.conversation_hits >= prevSockproxyMetrics.conversation_hits {
@@ -1442,6 +1468,14 @@ func RunSockproxyMetrics(ctx context.Context) {
 		if current.tls_hs_evicted >= prevSockproxyMetrics.tls_hs_evicted {
 			delta := current.tls_hs_evicted - prevSockproxyMetrics.tls_hs_evicted
 			proxyTLSHandshakeDropsTotal.WithLabelValues(tlsHandshakeEvictedReason).Add(float64(delta))
+		}
+		if current.bepool_reuse >= prevSockproxyMetrics.bepool_reuse {
+			delta := current.bepool_reuse - prevSockproxyMetrics.bepool_reuse
+			proxyBackendPoolReuseTotal.Add(float64(delta))
+		}
+		if current.bepool_unanswered >= prevSockproxyMetrics.bepool_unanswered {
+			delta := current.bepool_unanswered - prevSockproxyMetrics.bepool_unanswered
+			proxyBackendPoolUnansweredTotal.Add(float64(delta))
 		}
 		if current.proxy_accept_blocked >= prevSockproxyMetrics.proxy_accept_blocked {
 			delta := current.proxy_accept_blocked - prevSockproxyMetrics.proxy_accept_blocked

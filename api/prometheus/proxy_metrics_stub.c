@@ -187,8 +187,13 @@ typedef struct proxy_metrics_snapshot {
     /* Frontend TLS handshakes waiting now, and the ones evicted at LLB_TLS_HS_MAX_PENDING. TAIL-APPEND ONLY — same three-way lockstep. */
     uint64_t tls_hs_pending;
     uint64_t tls_hs_evicted;
+
+    /* The backend pool: connections taken from it, parked in it now, and taken ones that ended before any answer byte. TAIL-APPEND ONLY — same three-way lockstep. */
+    uint64_t bepool_reuse;
+    uint64_t bepool_idle;
+    uint64_t bepool_unanswered;
 } proxy_metrics_snapshot_t;
-_Static_assert(sizeof(proxy_metrics_snapshot_t) == 6136,
+_Static_assert(sizeof(proxy_metrics_snapshot_t) == 6160,
                "proxy_metrics_snapshot_t: keep the C, Go and stub mirrors aligned");
 
 __attribute__((weak))
