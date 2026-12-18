@@ -27,6 +27,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -41,11 +42,33 @@ const karHost = "kar.route.test"
 
 // karBackend is a backend named `name` that answers {"served":"<name>"} over
 // HTTP/1.1 and over HTTP/2 with prior knowledge, after `delay`. It counts the
-// connections it accepts and the requests it answers.
+// connections it accepts and the requests it answers, and records the
+// connection each request came in on.
 type karBackend struct {
 	ep    cmn.LbEndPointArg
 	conns atomic.Int32
 	hits  atomic.Int32
+	mu    sync.Mutex
+	from  []string
+}
+
+// asked is the number of requests the backend has recorded.
+func (b *karBackend) asked() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return len(b.from)
+}
+
+// connsSince is the number of distinct connections the requests recorded
+// after the first n came in on.
+func (b *karBackend) connsSince(n int) int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	seen := map[string]bool{}
+	for _, a := range b.from[n:] {
+		seen[a] = true
+	}
+	return len(seen)
 }
 
 func newKarBackend(t *testing.T, name string, delay time.Duration) *karBackend {
@@ -54,6 +77,9 @@ func newKarBackend(t *testing.T, name string, delay time.Duration) *karBackend {
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		io.Copy(io.Discard, r.Body)
 		b.hits.Add(1)
+		b.mu.Lock()
+		b.from = append(b.from, r.RemoteAddr)
+		b.mu.Unlock()
 		time.Sleep(delay)
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"served":%q}`, name)
@@ -172,11 +198,12 @@ func TestH1KeepAliveRoutesEachRequest(t *testing.T) {
 		karSeq(t, "a,b,a", port, [][3]string{{karHost, "/a", "a"}, {karHost, "/b", "b"}, {karHost, "/a/x", "a"}}, dial)
 		karSeq(t, "b,a,b", port, [][3]string{{karHost, "/b", "b"}, {karHost, "/a", "a"}, {karHost, "/b/y", "b"}}, dial)
 
-		// One rule's requests keep one backend connection.
-		before := a.conns.Load()
+		// One rule's requests keep one backend connection: the three arrive
+		// on one, and it is a new one or one the gateway had kept.
+		before, asked := a.conns.Load(), a.asked()
 		karSeq(t, "a,a,a", port, [][3]string{{karHost, "/a/1", "a"}, {karHost, "/a/2", "a"}, {karHost, "/a/3", "a"}}, dial)
-		if n := a.conns.Load() - before; n != 1 {
-			t.Fatalf("three requests to one rule on one connection opened %d backend connections, want 1", n)
+		if on, n := a.connsSince(asked), a.conns.Load()-before; on != 1 || n > 1 {
+			t.Fatalf("three requests to one rule on one connection arrived on %d backend connections and opened %d, want 1 and at most 1", on, n)
 		}
 	})
 
