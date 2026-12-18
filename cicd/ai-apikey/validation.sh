@@ -1620,6 +1620,26 @@ fccheck_eq() {
   fi
 }
 
+# fccheck_one_conn <label> <accepts before> <nonce>... — an admitted request
+# (or a pair on one client connection) arrived on one backend connection, and
+# at most one new connection was accepted for it. With the backend connection
+# pool on, the request may ride a connection an earlier case left parked on
+# the same relay worker, so the count of new connections can be 0 or 1;
+# where it arrived is the claim.
+fccheck_one_conn() {
+  local label="$1" a0="$2" on new
+  shift 2
+  on=$(fc_nonce_conns "$@")
+  new=$(( $(fc_accepts) - a0 ))
+  fc_note "$label"
+  if [[ "$on" == "1" && "$new" -le 1 ]]; then
+    echo "  $label [OK] (on $on, new $new)"
+  else
+    echo "  $label [FAILED] — expected one backend connection and at most one new, got: on $on, new $new"
+    code=1
+  fi
+}
+
 FC_DIR=$(mktemp -d)
 FC_REC="$FC_DIR/bigsink.jsonl"
 : > "$FC_REC"
@@ -1645,6 +1665,23 @@ for line in open(path, "rb"):
 PY
 }
 fc_nonce() { printf 'nonce-%s' "$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')"; }
+# fc_nonce_conns <nonce>... — the number of backend connections the requests
+# carrying these nonces arrived on, from the record's own connection numbers
+fc_nonce_conns() {
+  python3 - "$FC_REC" "$@" <<'PY'
+import json, sys
+path, nonces = sys.argv[1], set(sys.argv[2:])
+conns = set()
+for line in open(path, "rb"):
+    try:
+        o = json.loads(line)
+    except Exception:
+        continue
+    if o.get("event") == "request" and o.get("nonce") in nonces:
+        conns.add(o.get("conn"))
+print(len(conns))
+PY
+}
 
 $hexec l3ep1 python3 ./bigsink.py 8081 "$FC_REC" &
 track_helper
@@ -1795,7 +1832,7 @@ a0=$(fc_accepts)
 rc=$(fc_post "$FC_DIR/mf_ok.json" application/json -H "X-Api-Key: $FC_OPEN_KEY"); fc_settle
 fccheck    "FC-T6 valid key → 200" "200" "$rc"
 fccheck    "FC-T6 response carries the nonce" "$N6" "$(cat "$FC_DIR/resp")"
-fccheck_eq "FC-T6 backend accepted exactly one connection" "1" "$(( $(fc_accepts) - a0 ))"
+fccheck_one_conn "FC-T6 the request arrived on one backend connection, at most one new" "$a0" "$N6"
 fccheck_eq "FC-T6 backend saw the nonce exactly once" "1" "$(fc_nonce_hits "$N6")"
 fccheck_eq "FC-T6 body arrived whole" "921600" "$(fc_req_field "$N6" body_bytes)"
 fccheck_eq "FC-T6 body marked complete" "True" "$(fc_req_field "$N6" complete)"
@@ -1815,7 +1852,7 @@ fccheck_eq "FC-T7 first request opens the connection → 200" "200/1" "$(echo "$
 fccheck_eq "FC-T7 streamed second request on the reused socket → 401" "401/0" "$(echo "$out" | sed -n 2p)"
 fccheck_eq "FC-T7 backend saw the first request" "1" "$(fc_nonce_hits "$N7")"
 fccheck_eq "FC-T7 backend never saw the refused second request" "0" "$(fc_nonce_hits "$N8")"
-fccheck_eq "FC-T7 one backend connection for the pair" "1" "$(( $(fc_accepts) - a0 ))"
+fccheck_one_conn "FC-T7 the admitted request arrived on one backend connection, at most one new" "$a0" "$N7"
 
 # ── FC-T8: kept backend leg, positive — both requests ride ONE backend conn
 echo ""
@@ -1832,7 +1869,7 @@ fccheck_eq "FC-T8 streamed second request → 200 on the reused socket" "200/0" 
 fccheck_eq "FC-T8 backend saw both nonces" "1/1" "$(fc_nonce_hits "$N9")/$(fc_nonce_hits "$N10")"
 fccheck_eq "FC-T8 both requests on one backend connection" "$(fc_req_field "$N9" conn)" "$(fc_req_field "$N10" conn)"
 fccheck_eq "FC-T8 second body arrived whole" "921600" "$(fc_req_field "$N10" body_bytes)"
-fccheck_eq "FC-T8 one backend connection for the pair" "1" "$(( $(fc_accepts) - a0 ))"
+fccheck_one_conn "FC-T8 the pair arrived on one backend connection, at most one new" "$a0" "$N9" "$N10"
 
 # ── FC-T9: model beyond the prefix, valid key → 413 (cannot bind the model)
 echo ""
@@ -1873,7 +1910,7 @@ echo "FC-T12: chunked 2 MiB JSON with a valid key streams to the backend whole"
 a0=$(fc_accepts)
 rc=$(fc_post "$FC_DIR/chunk.json" application/json -H "X-Api-Key: $FC_OPEN_KEY" -H 'Transfer-Encoding: chunked'); fc_settle
 fccheck    "FC-T12 valid key → 200" "200" "$rc"
-fccheck_eq "FC-T12 backend accepted exactly one connection" "1" "$(( $(fc_accepts) - a0 ))"
+fccheck_one_conn "FC-T12 the request arrived on one backend connection, at most one new" "$a0" "$N14"
 fccheck_eq "FC-T12 backend saw the nonce exactly once" "1" "$(fc_nonce_hits "$N14")"
 fccheck_eq "FC-T12 body arrived whole" "2097152" "$(fc_req_field "$N14" body_bytes)"
 
@@ -1883,7 +1920,7 @@ echo "FC-T13: streamed binary upload with a valid key reaches the backend whole"
 a0=$(fc_accepts)
 rc=$(fc_post "$FC_DIR/bin_ok.dat" application/octet-stream -H "X-Api-Key: $FC_OPEN_KEY" -H 'X-Model: llama-3'); fc_settle
 fccheck    "FC-T13 valid key → 200" "200" "$rc"
-fccheck_eq "FC-T13 backend accepted exactly one connection" "1" "$(( $(fc_accepts) - a0 ))"
+fccheck_one_conn "FC-T13 the request arrived on one backend connection, at most one new" "$a0" "$N15"
 fccheck_eq "FC-T13 backend saw the nonce exactly once" "1" "$(fc_nonce_hits "$N15")"
 fccheck_eq "FC-T13 body arrived whole" "1048576" "$(fc_req_field "$N15" body_bytes)"
 
