@@ -1,7 +1,7 @@
 #!/bin/bash
 # validation.sh - the legs of backend-pool (the shared backend connection pool).
 #
-# Five gateway arms on the same client and mocks:
+# Six gateway arms on the same client and mocks:
 #   on   LLB_BACKEND_POOL=1, LLB_PROXY_WORKERS=2: the legs that count backend
 #        connections, and the legs whose connections must not be shared
 #   id5  LLB_BACKEND_POOL=1, LLB_BACKEND_POOL_IDLE_MS=5000 and one relay
@@ -15,10 +15,12 @@
 #        parked connection (its 30 s open time needs the long idle time), and
 #        the three rows whose parked connection must end before its idle time:
 #        its endpoint's breaker opens, its endpoint is marked down, its
-#        endpoint is replaced in place
-#   sm   as on, with --sockmapsupport: a sockmap rule is never pooled
-#   off  LLB_PROXY_WORKERS=2 only: one backend connection per request, as
-#        before the pool
+#        endpoint is replaced in place; and a rule with radix prefix routing
+#   sm   as on, with --sockmapsupport: a sockmap rule is never pooled, in the
+#        response direction and in the request direction
+#   def  one relay worker and no LLB_BACKEND_POOL: the pool is on by default
+#   off  LLB_BACKEND_POOL=0, LLB_PROXY_WORKERS=2: one backend connection per
+#        request, as before the pool
 # A backend connection is counted from the mock's receipts: each carries the
 # number of the accepted connection it came in on. One line per leg in
 # evidence/legs.txt:   LEG <id> PASS|FAIL|INFO <detail>
@@ -573,6 +575,47 @@ verdict EMPTY-REMOVE "$([ "$g" = 2/2 ] && [ "$a" != none ] && [ "$a" = "$b" ] &&
 # LOG: the three arms that park and take, one sum, judged after the last of them
 n=$((log_on + log_id5 + $(gw_log | grep -cF "${POOL_LOG[@]}")))
 verdict LOG "$([ "$n" = 0 ] && echo 1 || echo 0)" "parked connections freed by a thread that is not their worker, and stale entries dropped at take or at the sweep, arms on, id5 and cb: $n"
+
+# RADIX-POOL: an AI-gateway rule with radix prefix routing over ep1 and ep2,
+# round robin, in this arm (one relay worker, idle time 60 s). Turn 1 of a
+# conversation is answered by one of them, X. Ten clients in turn then send
+# turn 2: the prefix names X, so all ten are answered by X (round robin alone
+# would alternate), and all eleven requests ride one backend connection. Then
+# the rule's endpoints become the other one, Y, alone, while that connection
+# to X is parked: ten clients send turn 3, all are answered by Y and none of
+# them reaches X. Judged after LOG, so that what the pool logs for this rule's
+# change is not in that leg's count.
+RX_RULE="$AI\"bepool-rx\", \"prefix_affinity_mode\": \"radix\""
+rx_plan() { # rx_plan <rid prefix> <n> <turns>: n one-request clients in turn, one conversation
+  python3 -c '
+import json, sys
+p, n, t = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+print(json.dumps({"steps": [{"rid": "%s%d" % (p, i), "model": "bepool-rx", "conv": [77, t], "gap_ms": 50} for i in range(1, n + 1)]}))' "$@"
+}
+rx_by() { # rx_by <name> <ep>: answers with status 200 that <ep> gave
+  python3 -c '
+import json, sys
+print(sum(1 for r in map(json.loads, open(sys.argv[1])) if r["status"] == 200 and r["ep"] == sys.argv[2]))' "$EVID/$1.jsonl" "$2"
+}
+if add_rule_eps $PORT_RADIX "$RX_RULE" "$HOSTED" 1 2; then
+  sleep 2
+  run radix-1 $PORT_RADIX "$(rx_plan bepool-rx-a 1 1)"
+  case "$(rx_by radix-1 ep1)$(rx_by radix-1 ep2)" in 10) x=1; y=2 ;; 01) x=2; y=1 ;; *) x=0; y=0 ;; esac
+  if [ $x != 0 ]; then
+    run radix-h $PORT_RADIX "$(rx_plan bepool-rx-h 10 2)"
+    g=$(good radix-h); hx=$(rx_by radix-h ep$x); c=$(conns ep$x bepool-rx-)
+    add_rule_eps $PORT_RADIX "$RX_RULE" "$HOSTED" $y > /dev/null; r1=$?
+    sleep 1.5
+    run radix-n $PORT_RADIX "$(rx_plan bepool-rx-n 10 3)"
+    u=$(good radix-n); ny=$(rx_by radix-n ep$y); ox=$(conns ep$x bepool-rx-n)
+    verdict RADIX-POOL "$([ "$g" = 10/10 ] && [ "$hx" = 10 ] && [ "$c" = 1 ] && [ "$r1" = 0 ] && [ "$u" = 10/10 ] && [ "$ny" = 10 ] && [ "$ox" = 0 ] && echo 1 || echo 0)" \
+      "radix rule over ep1 and ep2: turn 1 of a conversation answered by ep$x; ten clients in turn with turn 2 answered $g, by ep$x $hx (10: the endpoint the prefix names); backend connections of the eleven at ep$x: $c (exactly 1); the rule's endpoints then ep$y alone (refused: $r1): ten clients with turn 3 answered $u, by ep$y $ny (10); connections at ep$x that carried one of them: $ox (0)"
+  else
+    leg RADIX-POOL FAIL "turn 1 of the conversation was not answered by ep1 or ep2"
+  fi
+else
+  leg RADIX-POOL FAIL "the rule with radix prefix routing was refused"
+fi
 keep_logs cb
 
 # ------------------------------------------------------------------- arm sm
@@ -590,18 +633,46 @@ if add_rule $PORT_SOCKMAP 1 ', "sockMapMode": "response"'; then
 else
   leg SOCKMAP FAIL "the sockmap rule was refused"
 fi
+# SOCKMAP-REQ: a rule with no host, which the gateway accelerates in the
+# request direction. Its backend connection is paired with its client's and is
+# never pooled: one backend connection a client.
+if add_rule_eps $PORT_SMREQ ', "sockMapMode": "request"' '' 1; then
+  sleep 2
+  run sockmap-rq $PORT_SMREQ "$(steps bepool-sq- 20)"
+  g=$(good sockmap-rq); c=$(conns ep1 bepool-sq-)
+  verdict SOCKMAP-REQ "$([ "$g" = 20/20 ] && [ "$c" = 20 ] && echo 1 || echo 0)" \
+    "rule with no host and request-direction sockmap, 20 one-request clients: answers with their own id $g, backend connections $c (20: one a client)"
+else
+  leg SOCKMAP-REQ FAIL "the rule with request-direction sockmap was refused"
+fi
 keep_logs sm
 
+# ------------------------------------------------------------------ arm def
+# DEFAULT: no LLB_BACKEND_POOL in the gateway's environment. The start-up line
+# says the pool is on, and 50 clients in turn, 50 ms apart, ride one backend
+# connection (one relay worker, the default idle time of 1 s).
+start_arm def "LLB_PROXY_WORKERS=$ID5_WORKERS"
+add_rule $PORT_PLAIN 1 || say "rule refused (its leg fails below)"
+sleep 2
+host_check poststart-def
+n=$(gw_environ | grep -c '^LLB_BACKEND_POOL=')
+s=$(docker exec "${P}llb1" sh -c 'cat /var/log/loxilbdp.log /opt/bepool-out/loxilb-def.out 2>/dev/null' | grep -cF '[BE_POOL] backend connection pool on, idle time 1000 ms')
+run default $PORT_PLAIN "$(steps bepool-df- 50 1 0 $GAP_MS)"
+g=$(good default); c=$(conns ep1 bepool-df-)
+verdict DEFAULT "$([ "$n" = 0 ] && [ "$s" -ge 1 ] && [ "$g" = 50/50 ] && [ "$c" = 1 ] && echo 1 || echo 0)" \
+  "switch not set (LLB_BACKEND_POOL in the environment: $n): start-up lines that say the pool is on with an idle time of 1000 ms: $s; 50 one-request clients in turn, 50 ms apart: answers with their own id $g, backend connections $c (exactly 1)"
+keep_logs def
+
 # ------------------------------------------------------------------ arm off
-start_arm off "LLB_PROXY_WORKERS=$WORKERS"
+start_arm off "LLB_BACKEND_POOL=0 LLB_PROXY_WORKERS=$WORKERS"
 add_rule $PORT_PLAIN 1 || say "rule refused (its leg fails below)"
 sleep 2
 host_check poststart-off
-n=$(gw_environ | grep -c '^LLB_BACKEND_POOL=')
+n=$(gw_environ | grep -c '^LLB_BACKEND_POOL=0$')
 run off $PORT_PLAIN "$(steps bepool-of- 50)"
 g=$(good off); c=$(conns ep1 bepool-of-)
-verdict OFF "$([ "$n" = 0 ] && [ "$g" = 50/50 ] && [ "$c" = 50 ] && echo 1 || echo 0)" \
-  "switch not set (LLB_BACKEND_POOL in the environment: $n), 50 one-request clients: answers with their own id $g, backend connections $c (50)"
+verdict OFF "$([ "$n" = 1 ] && [ "$g" = 50/50 ] && [ "$c" = 50 ] && echo 1 || echo 0)" \
+  "switch off (LLB_BACKEND_POOL=0 in the gateway process's environment: $n), 50 one-request clients: answers with their own id $g, backend connections $c (50)"
 # The three families with the switch off, 30 s after the arm's last request,
 # and the METRIC legs' verdicts.
 sleep $M_WAIT

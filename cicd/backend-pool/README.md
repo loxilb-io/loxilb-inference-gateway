@@ -3,7 +3,7 @@
 The shared backend connection pool of HTTP/1.1 full-proxy rules: an idle
 backend connection is parked when its answer is complete and taken by the
 next request to the same endpoint, on the same relay worker. The pool is
-off unless the gateway starts with `LLB_BACKEND_POOL=1`
+on by default; `LLB_BACKEND_POOL=0` turns it off
 (`LLB_BACKEND_POOL_IDLE_MS`, default 1000; `LLB_BACKEND_POOL_MAX_IDLE`,
 default 64 per endpoint and worker).
 
@@ -33,13 +33,15 @@ every accepted connection is also listed with its peer's address.
 | CUT, CUT-GET, CUT-TLS | a backend that closes under a request on a connection from the pool: the client gets 502 on every rule and the request is not sent again, a GET included; on a new connection a plain backend's client still gets the close |
 | IDLE-CUT | a backend that closes a connection from the pool after its request was answered, while the client keeps its own connection idle: the client is sent no status line |
 | SESSION | the backend connection of the request that bound a session carries no later request |
-| PPV2, SOCKMAP | rules that are never pooled: one backend connection per request |
+| PPV2, SOCKMAP, SOCKMAP-REQ | rules that are never pooled: one backend connection per request. SOCKMAP is a rule accelerated in the response direction, SOCKMAP-REQ a rule with no host accelerated in the request direction |
+| RADIX-POOL | a rule with radix prefix routing over two endpoints, round robin: ten clients in turn with the next turn of a conversation are answered by the endpoint that answered its first turn (the prefix names it), and the eleven requests ride one backend connection; after the rule's pool is created again with the other endpoint alone, no request rides the parked connection |
 | IDLE | a parked connection is closed after the idle time |
 | NOT-HTTP | a client whose first bytes are no HTTP request gets a backend connection of its own, with one parked |
 | REPLACE | a rule's endpoint replaced 41 times under 400 clients (a rule that selects by consistent hash, whose endpoints the gateway refreshes in place): every request answered once with its own id, both endpoints answering during the replaces, and the last ones by the endpoint the rule ends on (ep2), with a connection to ep1 still parked |
 | HALF-OPEN | a rule with the circuit breaker on: after the breaker opened, its first request is a probe on a new connection and the breaker closes. A parked connection of an endpoint whose breaker is not closed is ended at the sweep's next pass (the sweep runs every 100 ms) (EMPTY-OPEN), so this row does not show by behaviour that a probe takes no parked connection: the unit row of the take holds that |
 | LOG | no parked connection was freed off its worker and no stale entry was dropped, in the three arms that park and take (on, id5, cb) |
-| OFF | without the switch: one backend connection per request |
+| DEFAULT | with no `LLB_BACKEND_POOL` in the environment the start-up line says the pool is on, and 50 clients in turn ride one backend connection |
+| OFF | with `LLB_BACKEND_POOL=0`: one backend connection per request |
 | METRIC-REUSE | `loxilb_proxy_backend_pool_reuse_total` rises by exactly the requests of REUSE-SERIAL that were sent on a connection taken from the pool (199: 200 requests, one backend connection); 0 with the switch off |
 | METRIC-IDLE | `loxilb_proxy_backend_pool_idle_connections`: 0 in a gateway that has served nothing, exactly 1 while one connection is parked (idle time 60 s), exactly 0 after the backend closed it; 0 with the switch off |
 | METRIC-UNANSWERED | `loxilb_proxy_backend_pool_unanswered_total` rises by exactly 1 over each of CUT, CUT-GET and CUT-TLS (the 502 of CUT-TLS on a connection that was not taken from the pool is not counted) and by 0 over IDLE-CUT; 0 with the switch off |

@@ -1,8 +1,8 @@
 {
  "schema_version": 1,
  "provenance": {
-  "generated_at": "2026-12-17T04:23:30+00:00",
-  "source_revision": "f7fc0dea78bd15845679ecc52351d31a4002fb6e",
+  "generated_at": "2026-12-17T22:48:57+00:00",
+  "source_revision": "7e5104c81f440c60cfadb208b5c211925fcee450",
   "upstream_repository": "https://github.com/loxilb-io/loxilb",
   "upstream_revision": "4fa515f08017e845470218990a0a8961f5426e7e"
  },

@@ -6,7 +6,7 @@ Usage: client.py <host> <port> <plan.json>
 Plan: {"tls": false, "conc": 1, "steps": [ ... ]}; a step is
   {"rid": "...", "model": "m1", "conn": "k1", "headers": {...},
    "abort": "body" | "answer", "gap_ms": 0, "path": "/a/x", "host": "name",
-   "method": "GET", "linger_ms": 0,
+   "method": "GET", "linger_ms": 0, "conv": [7, 2],
    "then": {"rid": "...", "after_ms": 150, ...}}
 A step without "conn" opens a connection of its own and closes it after the
 answer; steps that name one share that kept connection, in order. With
@@ -20,6 +20,10 @@ sends a GET with no body in place of the POST. "linger_ms": after the
 answer the client sends nothing and reads for that long; the step's line
 then says how many bytes came ("after_bytes"), their first 12
 ("after_head") and whether the connection was closed ("after_closed").
+"conv": [c, t] sends turn t of conversation c: a system prompt of
+1,500 bytes that names the conversation, then t user messages with the
+answers between them, so that two turns of one conversation share a long
+prefix and two conversations share none.
 "then" is a second
 request sent on the same connection "after_ms" after the first and before
 the first one's answer is read; its result is the "then" of the step's line.
@@ -51,11 +55,36 @@ def connect():
     return s
 
 
+def filler(seed, n):
+    words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf",
+             "hotel", "india", "juliet", "kilo", "lima"]
+    out, i, length = [], seed, 0
+    while length < n:
+        w = words[i % len(words)]
+        out.append(w)
+        length += len(w) + 1
+        i = (i * 7 + 3) % len(words)
+    return " ".join(out)[:n]
+
+
+def messages(step):
+    if "conv" not in step:
+        return [{"role": "user", "content": "hello"}]
+    c, turns = step["conv"]
+    msgs = [{"role": "system",
+             "content": "System prompt of conversation %d. %s" % (c, filler(c, 1500))}]
+    for t in range(turns):
+        msgs.append({"role": "user", "content": "Question %d of %d. %s" % (t, c, filler(c * 31 + t, 600))})
+        if t < turns - 1:
+            msgs.append({"role": "assistant", "content": "Answer %d of %d. %s" % (t, c, filler(c * 17 + t, 600))})
+    return msgs
+
+
 def request_bytes(step):
     if step.get("raw"):
         return b"\x01\x02 bepool not http " + step["rid"].encode() + b"\r\n\r\n"
     body = json.dumps({"model": step.get("model", "bepool-model"),
-                       "messages": [{"role": "user", "content": "hello"}]}).encode()
+                       "messages": messages(step)}).encode()
     if step.get("method") == "GET":
         return ("GET %s HTTP/1.1\r\nHost: %s\r\nX-Request-Id: %s\r\n\r\n" % (
             step.get("path", "/v1/chat/completions"), step.get("host", "%s:%d" % (HOST, PORT)),

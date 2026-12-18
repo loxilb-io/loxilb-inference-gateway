@@ -40,6 +40,8 @@ PORT_CB=4107      # host rule with the circuit breaker on -> ep2
 PORT_REPL=4108    # host rule that selects by consistent hash (sel 8) -> ep1, then replaced
 PORT_RPATH=4109   # two rules of one host: path /a -> ep1, path /b -> ep2
 PORT_RHOST=4110   # two rules by host: $HOST_A -> ep1, $HOST_B -> ep2
+PORT_RADIX=4111   # AI-gateway rule with radix prefix routing -> ep1 and ep2, then one of them
+PORT_SMREQ=4112   # rule with no host, sockmap acceleration, request direction -> ep1
 HOST_A=a.bepool.example
 HOST_B=b.bepool.example
 
@@ -155,6 +157,25 @@ add_rule() {
   case "$resp" in *Success*) return 0 ;; *) return 1 ;; esac
 }
 AI=', "sse_mode": true, "fc_mode": "observe", "model_name": '
+# add_rule_eps <port> <extra> <host fields> <ep>...: a round-robin rule with
+# those endpoints; the host fields are HOSTED, or empty for a rule with no host
+HOSTED=", \"host\": \"$VIP\", \"path_prefix\": \"/\", \"path_match_mode\": \"prefix\""
+add_rule_eps() {
+  local port=$1 extra=$2 hosted=$3 eps="" e resp
+  shift 3
+  for e in "$@"; do
+    eps="$eps${eps:+, }{\"endpointIP\": \"31.31.3$e.1\", \"targetPort\": 8000, \"weight\": 1}"
+  done
+  resp=$(docker exec "${P}llb1" curl -s -m 10 -X POST "$API/config/loadbalancer" \
+    -H 'Content-Type: application/json' -d "{
+      \"serviceArguments\": {
+        \"externalIP\": \"$VIP\", \"port\": $port, \"protocol\": \"tcp\",
+        \"sel\": 0, \"mode\": 4$hosted, \"inactiveTimeOut\": 60$extra
+      },
+      \"endpoints\": [$eps]}")
+  say "rule :$port -> ep $* -> $(printf '%s' "$resp" | cut -c1-100)"
+  case "$resp" in *Success*) return 0 ;; *) return 1 ;; esac
+}
 # add_rules: every rule of arm on; returns how many were refused (the legs of
 # a refused rule fail on their own, with no answer)
 add_rules() {
