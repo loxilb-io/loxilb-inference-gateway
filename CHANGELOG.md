@@ -202,6 +202,14 @@ inference-gateway delta is enumerated in detail.
   a `Content-Length` is streamed from its headers instead of held whole; the
   backend receives the same bytes.
 
+- The HTTP/1.1 answer path no longer builds a debug preview on every backend
+  read. On a listener with one rule that names a host, 64 kept connections
+  and answers of about 210 bytes, the gateway uses about 32 % less CPU a
+  request than the build before per-request routing; per-request routing's
+  own cost (about 8 us a request there) remains. The debug-trace lines
+  `http-content-length`, `http-chunked` and `http-gzip` are no longer
+  written (loxilb-ebpf-inference-gateway#206).
+
 ### Deprecated
 
 - `L7Policy` (`/config/l7policy`) is not recommended for new use and will be

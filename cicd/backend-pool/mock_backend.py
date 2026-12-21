@@ -105,10 +105,12 @@ class Handler(BaseHTTPRequestHandler):
         record({"rid": "-", "ep": NAME, "conn": self.conn_no, "event": "bad"})
         super().send_error(*args, **kwargs)
 
-    def _send(self, code, body, close=False):
+    def _send(self, code, body, close=False, session=None):
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        if session:
+            self.send_header("X-Session-Id", session)
         if close:
             self.send_header("Connection", "close")
             self.close_connection = True
@@ -165,7 +167,9 @@ class Handler(BaseHTTPRequestHandler):
         if delay:
             time.sleep(delay / 1000.0)
         try:
-            self._send(200, json.dumps(rec).encode(), close=close)
+            # X-Issue-Session: the answer names that session (X-Session-Id)
+            self._send(200, json.dumps(rec).encode(), close=close,
+                       session=self.headers.get("X-Issue-Session"))
             record(dict(rec, status=200))
         except OSError:
             record(dict(rec, status=0))
