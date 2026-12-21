@@ -42,6 +42,8 @@ PORT_RPATH=4109   # two rules of one host: path /a -> ep1, path /b -> ep2
 PORT_RHOST=4110   # two rules by host: $HOST_A -> ep1, $HOST_B -> ep2
 PORT_RADIX=4111   # AI-gateway rule with radix prefix routing -> ep1 and ep2, then one of them
 PORT_SMREQ=4112   # rule with no host, sockmap acceleration, request direction -> ep1
+PORT_LEARN=4113   # host rule with a session header, sel 0 -> ep1 and ep2
+PORT_LEARN_C=4114 # the same rule on another port (LEARN's control)
 HOST_A=a.bepool.example
 HOST_B=b.bepool.example
 
