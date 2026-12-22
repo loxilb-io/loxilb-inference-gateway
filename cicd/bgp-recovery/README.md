@@ -57,3 +57,4 @@ hosted Ubuntu Docker/privileged pattern and records elapsed seconds in its job
 summary. Failure artifacts exclude the generated gateway config directory
 (which can contain node keys). Fork and Dependabot refs do not receive the
 repository-only build credentials or run this job.
+A pull request that changes only this file runs the workflow on its base code.
