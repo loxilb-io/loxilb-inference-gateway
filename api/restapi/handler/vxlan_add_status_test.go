@@ -4,11 +4,15 @@
 package handler
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"syscall"
 	"testing"
 
 	"github.com/go-openapi/runtime"
+	"github.com/loxilb-io/loxilb/api/loxinlp"
 	"github.com/loxilb-io/loxilb/api/models"
 	"github.com/loxilb-io/loxilb/api/restapi/operations"
 )
@@ -20,17 +24,18 @@ func TestVxLANAddStatus(t *testing.T) {
 	old := vxlanBridgeAddNoHook
 	t.Cleanup(func() { vxlanBridgeAddNoHook = old })
 	for _, tc := range []struct {
-		name      string
-		ret, code int
+		name string
+		err  error
+		code int
 	}{
-		{"created", 0, http.StatusOK},
-		{"bridge exists", 409, http.StatusConflict},
-		{"endpoint interface missing", 404, http.StatusNotFound},
-		{"no local IPv4 address", 403, http.StatusForbidden},
-		{"other failure", -1, http.StatusInternalServerError},
+		{"created", nil, http.StatusOK},
+		{"bridge exists", fmt.Errorf("vxlan100: %w", syscall.EEXIST), http.StatusConflict},
+		{"endpoint interface missing", fmt.Errorf("eth0: %w", syscall.ENODEV), http.StatusNotFound},
+		{"no local IPv4 address", fmt.Errorf("eth0: %w", loxinlp.ErrVxLANNoLocalIPv4), http.StatusForbidden},
+		{"other failure", errors.New("create vxlan100: operation failed"), http.StatusInternalServerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			vxlanBridgeAddNoHook = func(int, string) int { return tc.ret }
+			vxlanBridgeAddNoHook = func(int, string) error { return tc.err }
 			id, ep := int64(100), "eth0"
 			req := httptest.NewRequest(http.MethodPost, "/netlox/v1/config/tunnel/vxlan", nil)
 			rec := httptest.NewRecorder()

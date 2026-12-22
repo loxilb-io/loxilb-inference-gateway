@@ -8,11 +8,13 @@ package models
 import (
 	"context"
 
+	"github.com/go-openapi/errors"
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/swag"
+	"github.com/go-openapi/validate"
 )
 
-// BfdEntry BFD session input for an existing cluster instance. New sessions require interval >= 100000 microseconds and retryCount > 0. Interval narrows from uint64 to uint32 without an upper-bound check. On an existing session, zero interval/retryCount preserves the current value, source-IP changes are not applied, and an unchanged request conflicts. Initial setup can return success before asynchronous creation fails.
+// BfdEntry BFD session input for an existing cluster instance. New sessions require interval >= 100000 microseconds and retryCount > 0. An interval above 4294967295 is refused with 400. On an existing session, zero interval/retryCount preserves the current value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and an unchanged request conflicts. Initial setup can return success before asynchronous creation fails.
 //
 // swagger:model BfdEntry
 type BfdEntry struct {
@@ -20,21 +22,43 @@ type BfdEntry struct {
 	// Existing cluster instance name; omission does not select an implicit default instance.
 	Instance string `json:"instance,omitempty"`
 
-	// Transmit interval in microseconds. New sessions require at least 100000; existing-session zero preserves the current interval. Conversion to uint32 lacks an upper-bound check.
+	// Transmit interval in microseconds. New sessions require at least 100000; existing-session zero preserves the current interval. At most 4294967295.
+	// Maximum: 4.294967295e+09
 	Interval uint64 `json:"interval,omitempty"`
 
-	// Remote IP
+	// Remote IPv4 address. BFD sessions run over IPv4 only; any other value is refused with 400.
 	RemoteIP string `json:"remoteIp,omitempty"`
 
 	// Detection multiplier. New sessions require a positive value; existing-session zero preserves the current multiplier.
 	RetryCount uint8 `json:"retryCount,omitempty"`
 
-	// Literal local source IP, validated during first setup. Existing-session updates do not apply a changed source IP.
+	// Local IPv4 source address; any other value is refused with 400. The first session of an instance requires it. On an existing session, omission keeps the stored source and a different source is refused with 400.
 	SourceIP string `json:"sourceIp,omitempty"`
 }
 
 // Validate validates this bfd entry
 func (m *BfdEntry) Validate(formats strfmt.Registry) error {
+	var res []error
+
+	if err := m.validateInterval(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (m *BfdEntry) validateInterval(formats strfmt.Registry) error {
+	if swag.IsZero(m.Interval) { // not required
+		return nil
+	}
+
+	if err := validate.MaximumUint("interval", "body", m.Interval, 4.294967295e+09, false); err != nil {
+		return err
+	}
+
 	return nil
 }
 

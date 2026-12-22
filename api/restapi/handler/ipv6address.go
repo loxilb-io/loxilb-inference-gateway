@@ -32,10 +32,7 @@ import (
 // branching and no data-plane change.
 func ConfigPostIPv6Address(params operations.PostConfigIpv6addressParams, principal interface{}) middleware.Responder {
 	tk.LogIt(tk.LogTrace, "api: IPv6 address %s API called. url : %s\n", params.HTTPRequest.Method, params.HTTPRequest.URL)
-	if err := addrAddNoHook(*params.Attr.IPAddress, *params.Attr.Dev); err != nil {
-		return &ResultResponse{Result: "fail"}
-	}
-	return &ResultResponse{Result: "Success"}
+	return addressAddResponse(addrAddNoHook(*params.Attr.IPAddress, *params.Attr.Dev))
 }
 
 // ConfigDeleteIPv6Address removes an IPv6 address from an interface. 1:1 mirror of

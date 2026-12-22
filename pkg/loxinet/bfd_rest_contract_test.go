@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -24,7 +25,7 @@ import (
 // initial-sync gate, and is removed when the test ends.
 func bfdRESTFixture(t *testing.T) *CIStateH {
 	t.Helper()
-	ch := &CIStateH{SpawnKa: true, Bs: bfd.StructNew(0), ClusterMap: map[string]*ClusterInstance{cmn.CIDefault: {}}, initSync: make(chan struct{})}
+	ch := &CIStateH{SpawnKa: true, Bs: newBFDTable(), ClusterMap: map[string]*ClusterInstance{cmn.CIDefault: {}}, initSync: make(chan struct{})}
 	prevHas, prevHooks := mh.has, handler.ApiHooks
 	mh.has, handler.ApiHooks = ch, &NetAPIStruct{}
 	t.Cleanup(func() {
@@ -37,6 +38,16 @@ func bfdRESTFixture(t *testing.T) *CIStateH {
 		mh.has, handler.ApiHooks = prevHas, prevHooks
 	})
 	return ch
+}
+
+// newBFDTable returns an empty session table without the UDP listener that
+// bfd.StructNew starts and never stops. The map's element type is not
+// exported, so the map is made through reflect.
+func newBFDTable() *bfd.Struct {
+	bs := new(bfd.Struct)
+	m := reflect.ValueOf(bs).Elem().FieldByName("BFDSessMap")
+	m.Set(reflect.MakeMap(m.Type()))
+	return bs
 }
 
 func postBFDSession(e models.BfdEntry) *httptest.ResponseRecorder {

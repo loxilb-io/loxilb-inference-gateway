@@ -83,8 +83,10 @@ func ConfigDeleteBGPNeigh(params operations.DeleteConfigBgpNeighIPAddressParams,
 	// IP address
 	bgpNeighMod.Addr = net.ParseIP(params.IPAddress)
 
-	// Remote AS
-	bgpNeighMod.RemoteAS = uint32(*params.RemoteAs)
+	// Remote AS: optional on a delete
+	if params.RemoteAs != nil {
+		bgpNeighMod.RemoteAS = uint32(*params.RemoteAs)
+	}
 
 	tk.LogIt(tk.LogDebug, "api: GoBGP neighDel : %v\n", bgpNeighMod)
 	_, err := snapshot.ChangeBGPIntent(ApiHooks, &bgpNeighMod, false, func() (int, error) { return ApiHooks.NetGoBGPNeighDel(&bgpNeighMod) })
