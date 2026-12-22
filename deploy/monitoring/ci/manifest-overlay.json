@@ -888,8 +888,8 @@
                                                                                                                                                                    "line": 175
                                                                                                                                                                   }
                                                                                                                                                                  },
-    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 859, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus, so every family behind this tail needs the Prometheus subsystem enabled" },
-    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 862, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus, so every family behind this tail needs the Prometheus subsystem enabled" },
+    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
    ],
    "opa-watcher-rest": [
     { "symbol": "run", "kind": "method", "receiver": "Watcher", "file": "pkg/opa/watcher.go", "def_line": 158, "call_line": 167, "calls": "syncOnce", "note": "ticker loop at config.PollInterval; the first sync is the direct call at :167" },
@@ -898,15 +898,15 @@
    ],
    "loxinet-nlp-boot": [
     { "symbol": "NlpInit", "kind": "func", "file": "api/loxinlp/nlp.go", "def_line": 2237, "call_line": 2307, "calls": "LbSessionGet", "note": "launched as a goroutine; LbSessionGet(done) runs the boot config replay" },
-    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 849, "calls": "NlpInit", "note": "guarded by !opts.Opts.NoNlp" },
-    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 852, "calls": "NlpInit", "note": "guarded by !opts.Opts.NoNlp" },
+    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
    ],
    "restapi-configure-main": [
     { "symbol": "ConfigureAPI", "kind": "method", "receiver": "Server", "file": "api/restapi/server.go", "def_line": 57, "call_line": 59, "calls": "configureAPI", "entry_point": "main" }
    ],
    "loxinet-sockproxy-sync-main": [
-    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 726, "calls": "Start", "note": "the coordinator is constructed unconditionally by NewSockproxySync in loxiNetInit; peersFn returns nil on a single-node Gateway, so drainLoop runs but no per-peer consumer ever spawns" },
-    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 729, "calls": "Start", "note": "the coordinator is constructed unconditionally by NewSockproxySync in loxiNetInit; peersFn returns nil on a single-node Gateway, so drainLoop runs but no per-peer consumer ever spawns" },
+    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
    ],
    "sockproxy-xsync-server": [
     { "symbol": "SockproxySessionMod", "kind": "method", "receiver": "XSync", "file": "pkg/loxinet/xsync_server.go", "def_line": 224, "call_line": 234, "calls": "ApplyOne", "entry_point": "http-handler", "note": "XSync gRPC service method -- an inbound request path from a peer Gateway, not a REST route; SockproxySync.PullSnapshot reaches the same writer on rejoin" }
@@ -920,8 +920,8 @@
    "ai-jwks-collector": [
    { "symbol": "RegisterJWKSSource", "kind": "func", "file": "api/prometheus/jwt_metrics.go", "def_line": 171, "call_line": 173, "calls": "jwksCollector", "note": "sync.Once; the collector reads the manager at scrape time rather than being set on the refresh path -- a gauge set on refresh would freeze at the last successful value exactly when the endpoint stops answering" },
    { "symbol": "JWTAuthProfileInit", "kind": "func", "file": "pkg/loxinet/jwtauthprofile.go", "def_line": 64, "call_line": 70, "calls": "RegisterJWKSSource" },
-   { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 813, "calls": "JWTAuthProfileInit" },
-   { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+   { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 816, "calls": "JWTAuthProfileInit" },
+   { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
   ],
   "ai-token-quota-collector": [
     { "symbol": "RegisterTokenQuotaSource", "kind": "func", "file": "api/prometheus/ai_metrics.go", "def_line": 1236, "call_line": 1238, "calls": "tokenQuotaCollector", "note": "sync.Once; the collector reads the live rate-limiter store at scrape time rather than being set on the charge path -- a gauge set on charge would freeze while a tenant is denied" },
@@ -937,8 +937,8 @@
                                                                                                                                                                    "line": 175
                                                                                                                                                                   }
                                                                                                                                                                  },
-    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 859, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
-    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 862, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
+    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
    ],
    "prom-init-conntrack-main": [
     { "symbol": "Init", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 795, "call_line": 841, "calls": "RunActiveConntrackCount",
@@ -951,8 +951,8 @@
                                                                                                                                                                    "line": 175
                                                                                                                                                                   }
                                                                                                                                                                  },
-    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 859, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
-    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 862, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
+    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
    ],
    "prom-init-security-main": [
     { "symbol": "Init", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 795, "call_line": 842, "calls": "RunSecurityRateStats",
@@ -965,8 +965,8 @@
                                                                                                                                                                    "line": 175
                                                                                                                                                                   }
                                                                                                                                                                  },
-    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 859, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
-    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 862, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
+    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
    ],
    "prom-init-ipfilter-main": [
     { "symbol": "Init", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 795, "call_line": 842, "calls": "RunIPFilterStats",
@@ -979,8 +979,8 @@
                                                                                                                                                                    "line": 175
                                                                                                                                                                   }
                                                                                                                                                                  },
-    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 859, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
-    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 862, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
+    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
    ],
    "prom-init-sysutil-main": [
     { "symbol": "Init", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 795, "call_line": 838, "calls": "RunSystemUtilization",
@@ -993,8 +993,8 @@
                                                                                                                                                                    "line": 175
                                                                                                                                                                   }
                                                                                                                                                                  },
-    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 859, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
-    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 862, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
+    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
    ],
    "prom-init-fwrule-main": [
     { "symbol": "Init", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 795, "call_line": 840, "calls": "RunGetFwRule",
@@ -1007,8 +1007,8 @@
                                                                                                                                                                    "line": 175
                                                                                                                                                                   }
                                                                                                                                                                  },
-    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 859, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
-    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 862, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
+    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
    ],
    "prom-init-endpoint-main": [
     { "symbol": "Init", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 795, "call_line": 840, "calls": "RunGetEndpoint",
@@ -1021,8 +1021,8 @@
                                                                                                                                                                    "line": 175
                                                                                                                                                                   }
                                                                                                                                                                  },
-    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 859, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
-    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 862, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
+    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
    ],
    "prom-init-sockproxy-main": [
     { "symbol": "Init", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 795, "call_line": 841, "calls": "RunSockproxyMetrics",
@@ -1035,8 +1035,8 @@
                                                                                                                                                                    "line": 175
                                                                                                                                                                   }
                                                                                                                                                                  },
-    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 859, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
-    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 862, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
+    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
    ],
    "prom-init-listen-backlog-main": [
     { "symbol": "Init", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 795, "call_line": 838, "calls": "RunListenBacklogMetrics",
@@ -1049,8 +1049,8 @@
                                                                                                                                                                    "line": 175
                                                                                                                                                                   }
                                                                                                                                                                  },
-    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 859, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
-    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 862, "calls": "PrometheusInit", "note": "guarded by opts.Opts.Prometheus" },
+    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
    ],
    "ai-vllm-scraper-rule-config": [
     { "symbol": "scrapeOne", "kind": "method", "receiver": "Poller", "file": "pkg/aimetrics/poll.go", "def_line": 277, "call_line": 286, "calls": "OnScrapeResult", "note": "reports through the ResultSink on EVERY exit -- six return paths plus the two success ones -- so the outcome set is exhaustive by construction and a future early return that forgets to report shows up as a total that stops matching the scrape count" },
@@ -1171,16 +1171,16 @@
       "symbol": "loxiNetInit",
       "kind": "func",
       "file": "pkg/loxinet/loxinet.go",
-      "def_line": 381,
-      "call_line": 752,
+      "def_line": 384,
+      "call_line": 755,
       "calls": "GoBgpInit"
      },
      {
       "symbol": "Main",
       "kind": "func",
       "file": "pkg/loxinet/loxinet.go",
-      "def_line": 1426,
-      "call_line": 1427,
+      "def_line": 1429,
+      "call_line": 1430,
       "calls": "loxiNetInit",
       "entry_point": "main"
      }
@@ -1361,9 +1361,9 @@
      { "symbol": "publishAttachment", "kind": "method", "receiver": "PolH", "file": "pkg/loxinet/qospol.go", "def_line": 171, "call_line": 179, "calls": "PublishPolicerAttachment" },
      { "symbol": "PolTicker", "kind": "method", "receiver": "PolH", "file": "pkg/loxinet/qospol.go", "def_line": 392, "call_line": 429, "calls": "publishAttachment", "note": "also republished synchronously from PolAdd (qospol.go:273), PolAssociateLbRule (:334) and PolDelete (:363), so a config change is visible without waiting for the tick" },
      { "symbol": "ZoneTicker", "kind": "method", "receiver": "ZoneH", "file": "pkg/loxinet/zones.go", "def_line": 227, "call_line": 239, "calls": "PolTicker" },
-     { "symbol": "loxiNetTicker", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 227, "call_line": 355, "calls": "ZoneTicker" },
-     { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 958, "calls": "loxiNetTicker", "note": "go statement; the ticker goroutine runs for the life of the process" },
-     { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+     { "symbol": "loxiNetTicker", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 227, "call_line": 358, "calls": "ZoneTicker" },
+     { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 961, "calls": "loxiNetTicker", "note": "go statement; the ticker goroutine runs for the life of the process" },
+     { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
     ],
     "evidence": "api/prometheus/policer_metrics_test.go asserts the published store is emitted verbatim on gather (0 for pending, 1 for attached, series vanish after republish without the policer); pkg/loxinet attachment tests pin the attached() truth table. Not yet observed on a bed; the ghost-policer red twin owns the runtime proof."
    },
@@ -1544,7 +1544,7 @@
     "writer_sources": [
      { "symbol": "observeRestore", "kind": "func", "file": "pkg/snapshot/metrics.go", "def_line": 210, "writes": "restoreTotal", "note": "result label comes from restoreResultLabel, which folds a nil result to \"rejected\" and an error to \"error\"; the mode/result children are pre-created in init at :139 so the series exist at 0 from the first scrape" },
      { "symbol": "Restore", "kind": "method", "receiver": "Engine", "file": "pkg/snapshot/restore.go", "def_line": 224, "call_line": 229, "calls": "observeRestore", "note": "deferred, so every Restore outcome is counted once" },
-     { "symbol": "ConfigPostRestore", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 293, "call_line": 347, "calls": "Restore", "entry_point": "http-handler", "note": "boot replay reaches the same writer through applySnapshotBoot (api/loxinlp/nlp.go:1821)" }
+     { "symbol": "ConfigPostRestore", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 294, "call_line": 348, "calls": "Restore", "entry_point": "http-handler", "note": "boot replay reaches the same writer through applySnapshotBoot (api/loxinlp/nlp.go:1821)" }
     ],
     "evidence": "pkg/snapshot/metrics_test.go TestMetricsCommitOKIncrementsRestoreAndSnapshotSeries and TestMetricsParseFailureCountsAsRejected assert exact per-label deltas of 1. Not yet observed on a bed; scenario M15 owns the runtime proof."
    },
@@ -1553,7 +1553,7 @@
     "writer_sources": [
      { "symbol": "observeRestore", "kind": "func", "file": "pkg/snapshot/metrics.go", "def_line": 210, "writes": "restoreDuration" },
      { "symbol": "Restore", "kind": "method", "receiver": "Engine", "file": "pkg/snapshot/restore.go", "def_line": 224, "call_line": 229, "calls": "observeRestore" },
-     { "symbol": "ConfigPostRestore", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 293, "call_line": 347, "calls": "Restore", "entry_point": "http-handler" }
+     { "symbol": "ConfigPostRestore", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 294, "call_line": 348, "calls": "Restore", "entry_point": "http-handler" }
     ],
     "evidence": "pkg/snapshot/metrics_test.go restoreDurationCount at :42 reads the histogram's sample count and TestMetricsCommitOKIncrementsRestoreAndSnapshotSeries asserts a delta of exactly 1. Scenario M15 owns the runtime proof."
    },
@@ -1562,7 +1562,7 @@
     "writer_sources": [
      { "symbol": "observeRestore", "kind": "func", "file": "pkg/snapshot/metrics.go", "def_line": 210, "writes": "lastRestoreTimestamp", "note": "advanced only when committed is true, so dry-runs deliberately leave it unchanged" },
      { "symbol": "Restore", "kind": "method", "receiver": "Engine", "file": "pkg/snapshot/restore.go", "def_line": 224, "call_line": 229, "calls": "observeRestore" },
-     { "symbol": "ConfigPostRestore", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 293, "call_line": 347, "calls": "Restore", "entry_point": "http-handler" }
+     { "symbol": "ConfigPostRestore", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 294, "call_line": 348, "calls": "Restore", "entry_point": "http-handler" }
     ],
     "evidence": "pkg/snapshot/metrics_test.go TestMetricsLastRestoreTimestampAdvancesOnCommitNotDryRun asserts 0 after a dry-run and the exact fixed Unix time after a commit -- the dry-run arm is the red twin. Scenario M15 owns the runtime proof."
    },
@@ -1570,7 +1570,7 @@
     "status": "verified-static",
     "writer_sources": [
      { "symbol": "Capture", "kind": "func", "file": "pkg/snapshot/capture.go", "def_line": 36, "writes": "snapshotTotal", "note": "one increment per capture, labelled by trigger; the pre-restore capture is counted separately at pkg/snapshot/restore.go:745 and the five trigger children are pre-created in init at :139" },
-     { "symbol": "ConfigGetSnapshot", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 228, "call_line": 244, "calls": "Capture", "entry_point": "http-handler", "note": "also reached from ConfigGetExport (api/restapi/handler/backup.go:100) and from WriteThrough (pkg/snapshot/persist.go:189) on the persist path" }
+     { "symbol": "ConfigGetSnapshot", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 229, "call_line": 245, "calls": "Capture", "entry_point": "http-handler", "note": "also reached from ConfigGetExport (api/restapi/handler/backup.go:100) and from WriteThrough (pkg/snapshot/persist.go:189) on the persist path" }
     ],
     "evidence": "pkg/snapshot/metrics_test.go TestMetricsCaptureCountsTrigger and TestMetricsCommitOKIncrementsRestoreAndSnapshotSeries assert per-trigger deltas of exactly 1. Scenario M15 owns the runtime proof."
    },
@@ -1578,7 +1578,7 @@
     "status": "writer-mapped",
     "writer_sources": [
      { "symbol": "MarkConfigMutated", "kind": "func", "file": "pkg/snapshot/metrics.go", "def_line": 117, "writes": "configDirty", "note": "cleared again by completePersistSeq at :127, and only when no mutation landed while the persist was running -- so the gauge over-reports for one debounce period rather than under-reporting" },
-     { "symbol": "AutoPersistMiddleware", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 866, "call_line": 880, "calls": "MarkConfigMutated", "entry_point": "http-handler", "note": "called on every 2xx eligible mutation, including when auto-persist is off -- there the gauge staying at 1 is the operational signal" }
+     { "symbol": "AutoPersistMiddleware", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 873, "call_line": 887, "calls": "MarkConfigMutated", "entry_point": "http-handler", "note": "called on every 2xx eligible mutation, including when auto-persist is off -- there the gauge staying at 1 is the operational signal" }
     ],
     "evidence": "pkg/snapshot/config_dirty_test.go: four tests (mutate-then-persist clears, mutation-during-persist stays dirty, out-of-order completions, concurrent mutations) assert the exact gauge value on both sides -- but they call MarkConfigMutated and completePersistSeq directly, which section B.7 tier V1 does not accept as acceptance evidence: nothing drives AutoPersistMiddleware. Scenario M15 owns the runtime proof."
    },
@@ -1587,9 +1587,9 @@
     "writer_sources": [
      { "symbol": "recordPersistSuccess", "kind": "func", "file": "pkg/snapshot/opstate.go", "def_line": 62, "writes": "persistTotal", "note": "result=\"ok\" here; the error child is incremented by RecordAutoPersistFailure at :81, and both children are pre-created in init (pkg/snapshot/metrics.go:139)" },
      { "symbol": "Persist", "kind": "func", "file": "pkg/snapshot/persist.go", "def_line": 175, "call_line": 189, "calls": "recordPersistSuccess" },
-     { "symbol": "WriteThrough", "kind": "func", "file": "pkg/snapshot/persist.go", "def_line": 204, "call_line": 212, "calls": "Persist" },
-     { "symbol": "writeThroughWithConfigWritesHeld", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 108, "call_line": 111, "calls": "WriteThrough", "note": "holds configWrites exclusively around the write-through so mutating calls wait for the capture instead of racing it" },
-     { "symbol": "ConfigPostPersist", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 477, "call_line": 483, "calls": "writeThroughWithConfigWritesHeld", "entry_point": "http-handler", "note": "also reached from the boot write-through (api/loxinlp/nlp.go:1941), from restore/import commits, and from the auto-persist debouncer (:615)" }
+     { "symbol": "WriteThrough", "kind": "func", "file": "pkg/snapshot/persist.go", "def_line": 204, "call_line": 220, "calls": "Persist" },
+     { "symbol": "writeThroughWithConfigWritesHeld", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 109, "call_line": 112, "calls": "WriteThrough", "note": "holds configWrites exclusively around the write-through so mutating calls wait for the capture instead of racing it" },
+     { "symbol": "ConfigPostPersist", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 478, "call_line": 484, "calls": "writeThroughWithConfigWritesHeld", "entry_point": "http-handler", "note": "also reached from the boot write-through (api/loxinlp/nlp.go:1941), from restore/import commits, and from the auto-persist debouncer (:615)" }
     ],
     "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): pkg/snapshot/opstate.go:62-89. The snapshot tests drive Persist but assert opstate records rather than this counter, so it is mapped, not verified; scenario M15 owns its proof."
    },
@@ -1597,8 +1597,8 @@
     "status": "writer-mapped",
     "writer_sources": [
      { "symbol": "RecordAutoPersistFailure", "kind": "func", "file": "pkg/snapshot/opstate.go", "def_line": 74, "writes": "autoPersistFailStreak", "note": "set to the running streak; any successful persist resets it to 0 at recordPersistSuccess:67, whichever path wrote the document" },
-     { "symbol": "autoPersistFire", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 680, "call_line": 698, "calls": "RecordAutoPersistFailure" },
-     { "symbol": "InitAutoPersist", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 659, "call_line": 664, "calls": "autoPersistFire", "note": "registration, not a call: autoPersistFire is handed to NewAutoPersister as the debouncer callback. Returns early when --config-auto-persist=off, which is the one configuration that stops this writer entirely" },
+     { "symbol": "autoPersistFire", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 681, "call_line": 705, "calls": "RecordAutoPersistFailure" },
+     { "symbol": "InitAutoPersist", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 660, "call_line": 665, "calls": "autoPersistFire", "note": "registration, not a call: autoPersistFire is handed to NewAutoPersister as the debouncer callback. Returns early when --config-auto-persist=off, which is the one configuration that stops this writer entirely" },
      { "symbol": "configureAPI", "kind": "func", "file": "api/restapi/configure_loxilb_rest_api.go", "def_line": 71, "call_line": 491, "calls": "InitAutoPersist" },
      { "tail": "restapi-configure-main" }
     ],
@@ -1625,7 +1625,7 @@
    "loxilb_snapshot_quarantine_total": {
     "status": "writer-mapped",
     "writer_sources": [
-     { "symbol": "QuarantinePersisted", "kind": "func", "file": "pkg/snapshot/persist.go", "def_line": 232, "writes": "snapshotQuarantineTotal" },
+     { "symbol": "QuarantinePersisted", "kind": "func", "file": "pkg/snapshot/persist.go", "def_line": 240, "writes": "snapshotQuarantineTotal" },
      { "symbol": "quarantineBootSnapshot", "kind": "func", "file": "api/loxinlp/nlp.go", "def_line": 1976, "call_line": 1977, "calls": "QuarantinePersisted" },
      { "symbol": "applySnapshotBoot", "kind": "func", "file": "api/loxinlp/nlp.go", "def_line": 1847, "call_line": 1855, "calls": "quarantineBootSnapshot", "note": "one of three quarantine sites: unreadable snapshot (:1805), restore-engine construction failure (:1826), and a restore that reported errors (:1854)" },
      { "symbol": "LbSessionGet", "kind": "func", "file": "api/loxinlp/nlp.go", "def_line": 2067, "call_line": 2124, "calls": "applySnapshotBoot" },
@@ -2602,8 +2602,8 @@
    "writer_sources": [
     { "symbol": "RecordJWKSRefresh", "kind": "func", "file": "api/prometheus/jwt_metrics.go", "def_line": 194, "writes": "aiJWKSRefreshTotal" },
     { "symbol": "JWTAuthProfileInit", "kind": "func", "file": "pkg/loxinet/jwtauthprofile.go", "def_line": 64, "call_line": 67, "calls": "RecordJWKSRefresh", "note": "the wiring site, not the calling site: this installs the recorder as jwtauth's refresh observer, and the invocation happens later on each profile's JWKS lifecycle goroutine (pkg/jwtauth/manager.go fetchOnce). The seam exists so the credential-verification core needs no metrics dependency" },
-    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 813, "calls": "JWTAuthProfileInit" },
-    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+    { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 816, "calls": "JWTAuthProfileInit" },
+    { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
    ],
    "evidence": "pkg/jwtauth/manager_test.go TestRefreshObserverCountsEveryAttempt proves the observer fires once per attempt with the outcome reached, including a failure against a dead endpoint while the keyset stays usable. Runtime proof is owed."
   },
@@ -3303,8 +3303,8 @@
     "writer_sources": [
      { "symbol": "SetConntrackMaxEntries", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 2309, "writes": "conntrackMaxGauge", "note": "registers the gauge inside a sync.Once and then sets it; values <= 0 return before either step" },
      { "symbol": "DpEbpfInit", "kind": "func", "file": "pkg/loxinet/dpebpf_linux.go", "def_line": 642, "call_line": 745, "calls": "SetConntrackMaxEntries", "note": "Linux build only; pkg/loxinet/dpebpf_windows.go has its own DpEbpfInit that never calls this" },
-     { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 381, "call_line": 605, "calls": "DpEbpfInit" },
-     { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1426, "call_line": 1427, "calls": "loxiNetInit", "entry_point": "main" }
+     { "symbol": "loxiNetInit", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 384, "call_line": 608, "calls": "DpEbpfInit" },
+     { "symbol": "Main", "kind": "func", "file": "pkg/loxinet/loxinet.go", "def_line": 1429, "call_line": 1430, "calls": "loxiNetInit", "entry_point": "main" }
     ],
     "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): pkg/loxinet/dpebpf_linux.go:701 passes the compiled-in map size. Scenario M00 owns the runtime proof, where the gauge must be present on an eBPF bed and absent without one."
    },
@@ -4803,16 +4803,16 @@
       "symbol": "loxiNetInit",
       "kind": "func",
       "file": "pkg/loxinet/loxinet.go",
-      "def_line": 381,
-      "call_line": 834,
+      "def_line": 384,
+      "call_line": 837,
       "calls": "PrometheusRegister"
      },
      {
       "symbol": "Main",
       "kind": "func",
       "file": "pkg/loxinet/loxinet.go",
-      "def_line": 1426,
-      "call_line": 1427,
+      "def_line": 1429,
+      "call_line": 1430,
       "calls": "loxiNetInit",
       "entry_point": "main"
      }

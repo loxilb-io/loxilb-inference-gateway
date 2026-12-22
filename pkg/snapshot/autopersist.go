@@ -51,7 +51,7 @@ func NewAutoPersister(quiet time.Duration, fn func()) *AutoPersister {
 func (a *AutoPersister) Kick() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.stopped {
+	if a.stopped || ShutdownBegun() {
 		return
 	}
 	if a.timer == nil {
@@ -63,7 +63,7 @@ func (a *AutoPersister) Kick() {
 
 func (a *AutoPersister) fire() {
 	a.mu.Lock()
-	if a.stopped {
+	if a.stopped || ShutdownBegun() {
 		a.mu.Unlock()
 		return
 	}

@@ -122,6 +122,32 @@ def checkpoint(name, fn):
     print(name + ': PASS', flush=True)
 
 
+def persists_after_shutdown(log):
+    """Lines persisting snapshot.json after "Shutdown on sig", before the next
+    start. The shutdown deletes the rules first, so such a write saves the
+    torn-down config for the next boot. The two log streams are merged by
+    their timestamps (docker trims trailing zeros from the fraction)."""
+    def key(line):
+        sec, _, frac = line.split(' ', 1)[0].rstrip('Z').partition('.')
+        return sec + '.' + frac.ljust(9, '0')
+    found, stopping = [], None
+    for line in sorted((l for l in log.splitlines() if ' ' in l), key=key):
+        text = line.split(' ', 1)[1]
+        if 'Shutdown on sig' in text:
+            stopping = line
+        elif text.startswith('loxilb start'):
+            stopping = None
+        elif stopping and 'persisted' in text:
+            found.append((stopping, line))
+    return found
+
+
+def no_persist_after_shutdown():
+    r = run(['docker', 'logs', '--timestamps', gw], False)
+    found = persists_after_shutdown(r.stdout + r.stderr)
+    assert not found, ('snapshot persisted after the shutdown began', found)
+
+
 def crash():
     before = run(['docker', 'exec', gw, 'pidof', 'gobgpd']).stdout.strip()
     run(['docker', 'exec', gw, 'pkill', '-KILL', '-x', 'gobgpd'])
@@ -235,7 +261,7 @@ try:
         assert extra_yaml_peer not in json.dumps(disk['domains']['bgp']), 'test snapshot already contains YAML edit'
         yaml_extra_added = True
         run(['docker', 'restart', '-t', '15', gw], timeout=55)
-        checkpoint('yaml-edits-and-timer-survive-unmarked-snapshot-boot', lambda: yaml_healthy('yaml-container', True))
+        checkpoint('yaml-edits-and-timer-survive-unmarked-snapshot-boot', lambda: (no_persist_after_shutdown(), yaml_healthy('yaml-container', True)))
         assert saved_marker(False), 'boot or persist silently adopted YAML'
         success(api('/config/bgp/global', dict(localAs=65122, routerId='192.0.2.22', listenPort=1179)))
         wait(lambda: saved_marker(True))
@@ -251,7 +277,7 @@ try:
         checkpoint('explicit-bgp-api-adopts-supported-projection', lambda: yaml_healthy('yaml-adopted', False))
         assert saved_marker(True)
         run(['docker', 'restart', '-t', '15', gw], timeout=55)
-        checkpoint('yaml-adoption-marker-survives-container-restart', lambda: yaml_healthy('yaml-adopted-container', False))
+        checkpoint('yaml-adoption-marker-survives-container-restart', lambda: (no_persist_after_shutdown(), yaml_healthy('yaml-adopted-container', False)))
         assert saved_marker(True)
     else:
         success(api('/config/bgp/global', dict(localAs=65122, routerId='192.0.2.22', listenPort=1179)))
@@ -347,7 +373,7 @@ try:
             recovered('replacement-readded')
             assert api('/config/persist', {}, 'POST')[0] == 200
             run(['docker', 'restart', '-t', '15', gw], timeout=55)
-            checkpoint('durable-container-restart', lambda: recovered('container'))
+            checkpoint('durable-container-restart', lambda: (no_persist_after_shutdown(), recovered('container')))
             assert 'delete-canary' not in json.dumps(actual(gw, 'policy'))
             # Freeze the initial daemon before saved BGP boot replay completes,
             # observe the real pending group, then kill only that stopped daemon.
@@ -357,7 +383,7 @@ try:
             pending = wait(lambda: (r := api('/status/ready'))[0] == 503 and 'bgp_domain_pending' in json.dumps(r), seconds=35)
             assert pending
             run(['docker', 'exec', gw, 'pkill', '-KILL', '-x', 'gobgpd'])
-            checkpoint('pending-state-daemon-crash', lambda: recovered('pending'))
+            checkpoint('pending-state-daemon-crash', lambda: (no_persist_after_shutdown(), recovered('pending')))
 except BaseException as e:
     results.append(dict(case='failure', result='FAIL', error=repr(e)))
     if gw and peer:
