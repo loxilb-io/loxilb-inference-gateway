@@ -46,6 +46,10 @@ every accepted connection is also listed with its peer's address.
 | METRIC-REUSE | `loxilb_proxy_backend_pool_reuse_total` rises by exactly the requests of REUSE-SERIAL that were sent on a connection taken from the pool (199: 200 requests, one backend connection); 0 with the switch off |
 | METRIC-IDLE | `loxilb_proxy_backend_pool_idle_connections`: 0 in a gateway that has served nothing, exactly 1 while one connection is parked (idle time 60 s), exactly 0 after the backend closed it; 0 with the switch off |
 | METRIC-UNANSWERED | `loxilb_proxy_backend_pool_unanswered_total` rises by exactly 1 over each of CUT, CUT-GET and CUT-TLS (the 502 of CUT-TLS on a connection that was not taken from the pool is not counted) and by 0 over IDLE-CUT; 0 with the switch off |
+| REFUSED-NOROUTE, REFUSED-TLS | a request no rule takes (503), after a served one on the connection, and the bytes the client sends after it: none of them is in any stream a backend received; the served request of every client is in one. REFUSED-TLS is the same on a TLS listener |
+| REFUSED-MODEL | the same for a request that names a model no rule takes (503) |
+| REFUSED-UNFRAMED, REFUSED-MULTI | the same for a request with `Content-Length` and chunked, and for two requests in one read on a routed listener (400) |
+| REFUSED-FWD-PARSE, REFUSED-FWD-HEADS | on a rule with `forwarded_for`: bytes that are no HTTP (400), and 65 request heads in one read (closed with nothing written), with the bytes sent after them: none is in any stream a backend received |
 
 Every leg also asserts that each answer carries its own request id.
 
@@ -61,6 +65,14 @@ and CUT-TLS count connections, so they run in an arm with one relay worker:
 which worker gets a client is not their subject. NOT-HTTP, REPLACE and
 HALF-OPEN run in an arm of their own, one relay worker and an idle time of
 60 s: a circuit breaker stays open for 30 s. The other legs run on two.
+
+The REFUSED legs run in an arm of their own with one relay worker, so the
+refusal and the read after it are handled in turn by one thread. Their
+backends (`stream_mock.py`, port 8002) keep every byte they receive, and a
+leg reads those streams, not a count of connections. Each leg drives 200
+clients: a served request where the listener has one, the request to be
+refused, then further bytes at once or 0.2 ms later. A leg in which no
+client read the refusal before the further bytes fails: it met nothing.
 
 With the pool on, clients that follow each other at once can leave more than
 one idle connection per worker and endpoint, up to the bound
