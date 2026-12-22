@@ -14,8 +14,9 @@ import (
 )
 
 // The tenant's user rate-limit list carries each user's model limits, the
-// same ones the per-user read returns. A user without model limits lists
-// none, and another tenant's rows stay out of the list.
+// same ones the per-user read returns: each limit once, none missing. A user
+// without model limits lists none. The same user name in another tenant has
+// its own limits, and they stay out of this tenant's list.
 func TestUserRateLimitListCarriesModelLimits(t *testing.T) {
 	svc := storeFixture(t)
 	ctx := context.Background()
@@ -23,7 +24,7 @@ func TestUserRateLimitListCarriesModelLimits(t *testing.T) {
 		{TenantID: "t1", UserID: "alice", RPS: 5, ModelLimits: []cmn.UserModelRateLimit{
 			{Model: "mistral-7b", TokensPerMin: 300}, {Model: "llama-70b", TokensPerMin: 400}}},
 		{TenantID: "t1", UserID: "bob", RPS: 3},
-		{TenantID: "t2", UserID: "carol", RPS: 2, ModelLimits: []cmn.UserModelRateLimit{
+		{TenantID: "t2", UserID: "alice", RPS: 2, ModelLimits: []cmn.UserModelRateLimit{
 			{Model: "llama-70b", TokensPerMin: 100}}},
 	} {
 		if err := svc.SetUserRateLimit(ctx, e); err != nil {
@@ -47,6 +48,14 @@ func TestUserRateLimitListCarriesModelLimits(t *testing.T) {
 		if got != read || got != want[row.UserID] {
 			t.Errorf("user %s: list carries model limits [%s], per-user read [%s], want [%s]", row.UserID, got, read, want[row.UserID])
 		}
+		delete(want, row.UserID)
+	}
+	if len(want) != 0 {
+		t.Errorf("users missing from the list: %v", want)
+	}
+	other, err := svc.ListUserRateLimits(ctx, "t2")
+	if err != nil || len(other) != 1 || other[0].UserID != "alice" || modelLimitSet(other[0].ModelLimits) != "llama-70b=100" {
+		t.Errorf("tenant t2 list: %+v, %v; want alice with llama-70b=100 only", other, err)
 	}
 }
 

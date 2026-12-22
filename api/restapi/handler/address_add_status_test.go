@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -19,8 +18,8 @@ import (
 )
 
 // Adding an address that is already on the interface succeeds. A missing
-// interface answers 404; any other failure answers an error status. Either
-// carries its reason, not 200 with "fail".
+// interface answers 404 with its reason. A failure nothing classifies answers
+// 500 with a reference to the log line, and not the internal error text.
 func TestAddressAddStatus(t *testing.T) {
 	old := addrAddNoHook
 	t.Cleanup(func() { addrAddNoHook = old })
@@ -38,30 +37,32 @@ func TestAddressAddStatus(t *testing.T) {
 	}
 	for family, call := range post {
 		for _, tc := range []struct {
-			name string
-			err  error
-			code int
+			name   string
+			err    error
+			code   int
+			has    []string
+			hasNot []string
 		}{
-			{"already present", syscall.EEXIST, http.StatusOK},
-			{"no such device", syscall.ENODEV, http.StatusNotFound},
-			{"other failure", errors.New("netlink: operation failed"), 0}, // any error status
+			{"already present", syscall.EEXIST, http.StatusOK, []string{"Success"}, nil},
+			{"no such device", syscall.ENODEV, http.StatusNotFound, []string{syscall.ENODEV.Error()}, nil},
+			{"other failure", errors.New("netlink: operation failed"), http.StatusInternalServerError, []string{"ref"}, []string{"netlink: operation failed"}},
 		} {
 			t.Run(family+"/"+tc.name, func(t *testing.T) {
 				addrAddNoHook = func(string, string) error { return tc.err }
 				rec := httptest.NewRecorder()
 				call().WriteResponse(rec, runtime.JSONProducer())
-				if (tc.code != 0 && rec.Code != tc.code) || (tc.code == 0 && rec.Code < http.StatusBadRequest) {
-					t.Fatalf("status %d, want %d (0: any error status): %s", rec.Code, tc.code, rec.Body.String())
+				if rec.Code != tc.code {
+					t.Fatalf("status %d, want %d: %s", rec.Code, tc.code, rec.Body.String())
 				}
-				if tc.code == http.StatusOK {
-					var body struct {
-						Result string `json:"result"`
+				for _, s := range tc.has {
+					if !strings.Contains(rec.Body.String(), s) {
+						t.Errorf("body %s does not carry %q", rec.Body.String(), s)
 					}
-					if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Result != "Success" {
-						t.Fatalf("body %s, want result Success", rec.Body.String())
+				}
+				for _, s := range tc.hasNot {
+					if strings.Contains(rec.Body.String(), s) {
+						t.Errorf("body %s carries %q", rec.Body.String(), s)
 					}
-				} else if !strings.Contains(rec.Body.String(), tc.err.Error()) {
-					t.Fatalf("body %s does not carry the reason %q", rec.Body.String(), tc.err.Error())
 				}
 			})
 		}
