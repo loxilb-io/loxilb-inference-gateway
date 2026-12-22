@@ -287,6 +287,9 @@ func loxiNetTicker(bgpPeerMode bool) {
 				}
 
 				tk.LogIt(tk.LogCritical, "Shutdown on sig %v\n", sig)
+				// Nothing persists the config from here on: the teardown below must not reach snapshot.json.
+				snapshot.BeginShutdown()
+				runShutdownStage("snapshot", 2*time.Second, snapshot.WaitWriteThroughs)
 				if mh.has != nil && mh.has.protectsL2VIP(cmn.CIDefault) {
 					mh.has.withdrawPair("shutdown_withdrawal")
 				}

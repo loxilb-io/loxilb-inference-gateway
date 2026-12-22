@@ -17,6 +17,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -678,6 +679,9 @@ func InitAutoPersist() {
 // the mutating calls that kick the debouncer during boot, so this is a
 // second, independent layer.
 func autoPersistFire() {
+	if snapshot.ShutdownBegun() {
+		return
+	}
 	if !snapshot.BootConfigSettled() {
 		autoPersist.Kick()
 		return
@@ -688,6 +692,9 @@ func autoPersistFire() {
 	}
 	defer snapshotGate.Store(false)
 	if path, _, err := writeThroughWithConfigWritesHeld(); err != nil {
+		if errors.Is(err, snapshot.ErrShutdownInProgress) {
+			return
+		}
 		// Loud, bounded, surfaced: the failure streak feeds the metrics
 		// and the readiness surface (config changes not reaching disk
 		// must never be a log-line-only signal), and the debouncer

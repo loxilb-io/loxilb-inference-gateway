@@ -218,6 +218,15 @@ inference-gateway delta is enumerated in detail.
 
 ### Fixed
 
+- Load-balancer rules could be missing after a gateway restart. A config
+  change arms the 3 s auto-persist timer; when the gateway was stopped
+  within those 3 s, the timer could fire after the shutdown had deleted
+  the rules and save that state as the next `snapshot.json` generation,
+  which the next boot restored. An explicit `POST /config/persist` before
+  the stop did not prevent it. Nothing is persisted once a shutdown has
+  begun: the debouncer fires nothing, a write-through writes nothing, and
+  the shutdown waits up to 2 s for a write already writing. A change made
+  less than 3 s before the stop and not persisted explicitly is not saved.
 - A frontend mTLS listener (`client_cert_mode` `required` or `optional`)
   refused a connection whose client certificate verified, with alert
   `internal_error`, once 100 such connections had come from the same IPv4
