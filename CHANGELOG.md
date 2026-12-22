@@ -218,6 +218,20 @@ inference-gateway delta is enumerated in detail.
 
 ### Fixed
 
+- A request the gateway refused could still reach a backend, together
+  with the bytes the client sent after it on the same connection. This
+  happened after the client read a 503 for no route or no model, and on
+  a rule with `forwarded_for` after it sent more than 64 pipelined
+  requests at once (the connection is closed and no status is written).
+  After the client read a 400 for a request that could not be framed,
+  for two requests in one read or, on a rule with `forwarded_for`, for
+  bytes that are not HTTP, the request it sent next reached a backend
+  alone. The refusal shut the socket but kept the refused bytes buffered
+  and went on reading until the connection was torn down, so bytes that
+  arrived in between were parsed and relayed. A refusal that ends the
+  client's connection now drops what is buffered and reads nothing more
+  from that client. Requires the datapath at `a94051d`
+  (loxilb-ebpf-inference-gateway#207).
 - Load-balancer rules could be missing after a gateway restart. A config
   change arms the 3 s auto-persist timer; when the gateway was stopped
   within those 3 s, the timer could fire after the shutdown had deleted
