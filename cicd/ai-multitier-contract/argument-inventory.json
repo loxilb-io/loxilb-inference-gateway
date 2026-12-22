@@ -3,7 +3,7 @@
   "scope": "LoadbalanceEntry fields and AI KV inventory query parameters; not a test-coverage claim",
   "sourceSha256": {
     "swagger-extras.yml": "ce71c78472c97eafcacacc097f1cd99f62ece70f78ec09a514a029dd53abac1c",
-    "swagger.yml": "a7ba59f2d0b3d34b1336c17efd3de016efd1b827b8878878bd6bcf27e70a6e80"
+    "swagger.yml": "5038ec2751f26c190cf7cd90ce66b99d5e7526f0cd6646d8d43081523bd68277"
   },
   "fields": [
     {
@@ -2251,6 +2251,7 @@
       "contract": {
         "description": "Inactivity timeout in seconds. The domain rejects values above 86400; zero resolves to 240 for TCP/SCTP and 20 for other protocols. On an attached L7 policy, a nonzero timeoutMemberData overrides the relay idle deadline.",
         "format": "int32",
+        "maximum": 86400,
         "type": "integer"
       }
     },
@@ -2723,7 +2724,7 @@
       "id": "swagger.yml#/definitions/LoadbalanceEntry/serviceArguments/port",
       "required": false,
       "contract": {
-        "description": "Service port, or inclusive range start when portMax is nonzero. ICMP requires zero. Implementation gap - the handler narrows to uint16 without validating the original integer range; clients should supply 0 through 65535 and not rely on narrowing.",
+        "description": "Service port, or inclusive range start when portMax is nonzero. ICMP requires zero. A value outside 0 through 65535 is refused with 400.",
         "type": "integer",
         "x-nullable": true
       }
@@ -2732,7 +2733,7 @@
       "id": "swagger.yml#/definitions/LoadbalanceEntry/serviceArguments/portMax",
       "required": false,
       "contract": {
-        "description": "Inclusive range end. Zero uses a single service port; a nonzero end below port is rejected after uint16 conversion. Original input range validation is missing, and a port range does not establish FullProxy/L7 attachment support.",
+        "description": "Inclusive range end. Zero uses a single service port; a nonzero end below port is rejected. A value outside 0 through 65535 is refused with 400, and a port range does not establish FullProxy/L7 attachment support.",
         "type": "integer"
       }
     },

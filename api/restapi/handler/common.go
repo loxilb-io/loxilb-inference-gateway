@@ -286,6 +286,12 @@ func ResultErrorResponseErrorMessage(msg string) *models.Error {
 	// remove it. The detail goes to the log, and the caller gets a reference
 	// that lets an operator find that log line — which is the part of
 	// debuggability worth keeping.
+	return internalError(msg)
+}
+
+// internalError is the 500 answer for an error nothing classified: the text
+// goes to the log, and the caller gets a reference to that log line.
+func internalError(msg string) *models.Error {
 	ref := errorRef()
 	tk.LogIt(tk.LogError, "api: internal error ref=%s: %s\n", ref, msg)
 	return &models.Error{

@@ -87,7 +87,7 @@ func TestBFDMutationUnavailableStatus(t *testing.T) {
 		ApiHooks = &bfdContractHook{err: tc.err}
 		req := httptest.NewRequest(http.MethodPost, "/netlox/v1/config/bfd", nil)
 		calls := []middleware.Responder{
-			ConfigPostBFDSession(operations.PostConfigBfdParams{HTTPRequest: req, Attr: &models.BfdEntry{}}, nil),
+			ConfigPostBFDSession(operations.PostConfigBfdParams{HTTPRequest: req, Attr: &models.BfdEntry{RemoteIP: "127.0.0.2"}}, nil),
 			ConfigDeleteBFDSession(operations.DeleteConfigBfdRemoteIPRemoteIPParams{HTTPRequest: req, RemoteIP: "127.0.0.2"}, nil),
 		}
 		for _, resp := range calls {
@@ -95,5 +95,14 @@ func TestBFDMutationUnavailableStatus(t *testing.T) {
 				t.Fatalf("got%d want%d", code, tc.code)
 			}
 		}
+	}
+	// The request is validated before the session layer: an empty remote
+	// answers 400 and the hook is not called.
+	h := &bfdAddRecorder{}
+	ApiHooks = h
+	req := httptest.NewRequest(http.MethodPost, "/netlox/v1/config/bfd", nil)
+	resp := ConfigPostBFDSession(operations.PostConfigBfdParams{HTTPRequest: req, Attr: &models.BfdEntry{}}, nil)
+	if code := renderStatus(t, resp); code != 400 || h.calls != 0 {
+		t.Fatalf("empty remote: got%d with %d session-layer calls, want 400 and 0", code, h.calls)
 	}
 }

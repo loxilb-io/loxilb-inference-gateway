@@ -112,7 +112,7 @@ type bfdSession struct {
 	DesMinTxInt    uint32
 	RemDesMinTxInt uint32
 	ReqMinRxInt    uint32
-	TimeOut        uint32
+	TimeOut        uint64 // detection time, microseconds
 	ReqMinEchoInt  uint32
 	LastRxTS       time.Time
 	TxTicker       *time.Ticker
@@ -154,8 +154,11 @@ func (bs *Struct) BFDAddRemote(args ConfigArgs, cbs Notifer) error {
 		return sess.update(args)
 	}
 	defer bs.BFDMtx.Unlock()
-	if args.Interval < BFDMinSysTXIntervalUs || args.Multi == 0 {
-		return errors.New("bfd malformed args")
+	if args.Interval < BFDMinSysTXIntervalUs {
+		return cmn.NewValidationError("interval", "bfd interval %d is below the minimum %d", args.Interval, BFDMinSysTXIntervalUs)
+	}
+	if args.Multi == 0 {
+		return cmn.NewValidationError("retryCount", "bfd retryCount must be at least 1")
 	}
 	sess := &bfdSession{Instance: args.Instance, Notify: cbs, StartGate: args.StartGate,
 		pairElection: args.PairElection, startExpired: args.StartExpired, pairState: args.PairState}
@@ -204,13 +207,25 @@ func (b *bfdSession) update(args ConfigArgs) error {
 		return errors.New("bfd session is stopping")
 	}
 	defer b.work.Done()
+	// An omitted or unspecified source keeps the session's own; a source
+	// that is given must be the session's, which cannot change.
+	var source net.IP
+	if args.SourceIP != "" {
+		if source = net.ParseIP(args.SourceIP); source == nil {
+			return cmn.NewValidationError("sourceIp", "bfd sourceIp %q is not an address", args.SourceIP)
+		}
+	}
 	b.Mutex.RLock()
-	source := net.ParseIP(args.SourceIP)
-	valid := source != nil && (source.IsUnspecified() || b.MyIP.Equal(source)) && b.RemoteName == fmt.Sprintf("%s:%d", args.RemoteIP, args.Port) && b.Instance == args.Instance
+	myIP := b.MyIP
+	sameSource := source == nil || source.IsUnspecified() || myIP.Equal(source)
+	samePeer := b.RemoteName == fmt.Sprintf("%s:%d", args.RemoteIP, args.Port) && b.Instance == args.Instance
 	unchanged := (args.Interval == 0 || b.DesMinTxInt == args.Interval) && (args.Multi == 0 || b.MyMulti == args.Multi)
 	b.Mutex.RUnlock()
-	if !valid {
-		return errors.New("bfd existing session source, port or instance differs")
+	if !sameSource {
+		return cmn.NewValidationError("sourceIp", "bfd session %s has sourceIp %s; the source of an existing session cannot change to %s", args.RemoteIP, myIP, source)
+	}
+	if !samePeer {
+		return errors.New("bfd existing session port or instance differs")
 	}
 	if unchanged {
 		return nil
@@ -401,9 +416,9 @@ func (b *bfdSession) RunSessionSM(raw *WireRaw) {
 	b.peerAck = raw.RDisc
 	b.RemDesMinTxInt = raw.DesMinTxInt
 	if b.RemDesMinTxInt > b.ReqMinRxInt {
-		b.TimeOut = uint32(b.RemMulti) * b.RemDesMinTxInt
+		b.TimeOut = uint64(b.RemMulti) * uint64(b.RemDesMinTxInt)
 	} else {
-		b.TimeOut = uint32(b.RemMulti) * b.ReqMinRxInt
+		b.TimeOut = uint64(b.RemMulti) * uint64(b.ReqMinRxInt)
 	}
 	b.LastRxTS = time.Now()
 	b.peerLost = false

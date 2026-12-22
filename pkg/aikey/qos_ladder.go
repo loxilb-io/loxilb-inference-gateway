@@ -90,6 +90,9 @@ var (
 	sqlSelectUserModelRateLimits = fmt.Sprintf(
 		`SELECT model, tokens_per_min FROM %s.user_model_rate_limits WHERE tenant_id = $1 AND user_id = $2 ORDER BY model`, Schema)
 
+	sqlSelectUserModelRateLimitsByTenant = fmt.Sprintf(
+		`SELECT user_id, model, tokens_per_min FROM %s.user_model_rate_limits WHERE tenant_id = $1 ORDER BY user_id, model`, Schema)
+
 	sqlUpsertRateLimitDefaults = fmt.Sprintf(`INSERT INTO %s.rate_limit_defaults`+
 		` (scope, rule_ident, default_user_rps, default_user_tpm, default_tenant_rps, default_tenant_tpm,`+
 		` vip_shared_rps, vip_shared_tpm, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`+
@@ -411,8 +414,8 @@ func (s *Service) GetUserRateLimitEntry(ctx context.Context, tenantID, userID st
 	return e, readErr(rows.Err())
 }
 
-// ListUserRateLimits returns every explicit user row for a tenant, without
-// model limits (the per-user GET carries those).
+// ListUserRateLimits returns every explicit user row for a tenant, each with
+// its model limits, as the per-user GET returns them.
 func (s *Service) ListUserRateLimits(ctx context.Context, tenantID string) ([]cmn.UserRateLimitEntry, error) {
 	db, err := s.store()
 	if err != nil {
@@ -426,14 +429,35 @@ func (s *Service) ListUserRateLimits(ctx context.Context, tenantID string) ([]cm
 	}
 	defer rows.Close()
 	out := []cmn.UserRateLimitEntry{}
+	index := map[string]int{}
 	for rows.Next() {
 		e := cmn.UserRateLimitEntry{TenantID: tenantID}
 		if err := rows.Scan(&e.UserID, &e.RPS, &e.BurstSize, &e.TokensPerMin, &e.UpdatedAt); err != nil {
 			return nil, readErr(err)
 		}
+		index[e.UserID] = len(out)
 		out = append(out, e)
 	}
-	return out, readErr(rows.Err())
+	if err := rows.Err(); err != nil {
+		return nil, readErr(err)
+	}
+	rows.Close()
+	limits, err := db.QueryContext(ctx, sqlSelectUserModelRateLimitsByTenant, tenantID)
+	if err != nil {
+		return nil, readErr(err)
+	}
+	defer limits.Close()
+	for limits.Next() {
+		var user string
+		var ml cmn.UserModelRateLimit
+		if err := limits.Scan(&user, &ml.Model, &ml.TokensPerMin); err != nil {
+			return nil, readErr(err)
+		}
+		if i, ok := index[user]; ok {
+			out[i].ModelLimits = append(out[i].ModelLimits, ml)
+		}
+	}
+	return out, readErr(limits.Err())
 }
 
 // DeleteUserRateLimit removes a user's explicit row and its model rows. The

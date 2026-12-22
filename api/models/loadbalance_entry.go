@@ -891,6 +891,7 @@ type LoadbalanceEntryServiceArguments struct {
 	ID string `json:"id,omitempty"`
 
 	// Inactivity timeout in seconds. The domain rejects values above 86400; zero resolves to 240 for TCP/SCTP and 20 for other protocols. On an attached L7 policy, a nonzero timeoutMemberData overrides the relay idle deadline.
+	// Maximum: 86400
 	InactiveTimeOut int32 `json:"inactiveTimeOut,omitempty"`
 
 	// Name of the JWT auth profile (config/ai/jwtauthprofile) that decides this service's Bearer arm. Required by, and only valid with, api_key_auth "jwt" and "apikey-or-jwt"; a create or replace naming a profile that is not configured is rejected. On a replace, omitting this field preserves the existing reference, in lockstep with api_key_auth's replace semantics. While a service references a profile, deleting that profile is refused. Rules that share a listener must name the same profile; a disagreement is refused like a differing api_key_auth.
@@ -1012,10 +1013,10 @@ type LoadbalanceEntryServiceArguments struct {
 	// Minimum: 0
 	PdSessionTTLSec int32 `json:"pd_session_ttl_sec,omitempty"`
 
-	// Service port, or inclusive range start when portMax is nonzero. ICMP requires zero. Implementation gap - the handler narrows to uint16 without validating the original integer range; clients should supply 0 through 65535 and not rely on narrowing.
+	// Service port, or inclusive range start when portMax is nonzero. ICMP requires zero. A value outside 0 through 65535 is refused with 400.
 	Port *int64 `json:"port,omitempty"`
 
-	// Inclusive range end. Zero uses a single service port; a nonzero end below port is rejected after uint16 conversion. Original input range validation is missing, and a port range does not establish FullProxy/L7 attachment support.
+	// Inclusive range end. Zero uses a single service port; a nonzero end below port is rejected. A value outside 0 through 65535 is refused with 400, and a port range does not establish FullProxy/L7 attachment support.
 	PortMax int64 `json:"portMax,omitempty"`
 
 	// Prefix affinity balance bound: radix keeps the selector's choice when the matched endpoint has more requests in flight than the least-loaded eligible endpoint by more than this value. On create, omission or 0 stores zero and resolves to 3. On a replace POST, omission keeps the stored value, explicit 0 resets it to 3 and a positive value replaces it. Explicit JSON null is rejected before rule or data-plane mutation. Applied in place to the next request; what was learned is kept. Read back only when nonzero.
@@ -1248,6 +1249,10 @@ func (m *LoadbalanceEntryServiceArguments) Validate(formats strfmt.Registry) err
 	}
 
 	if err := m.validateHalfCloseMode(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := m.validateInactiveTimeOut(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -2306,6 +2311,18 @@ func (m *LoadbalanceEntryServiceArguments) validateHalfCloseMode(formats strfmt.
 
 	// value enum
 	if err := m.validateHalfCloseModeEnum("serviceArguments"+"."+"half_close_mode", "body", m.HalfCloseMode); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (m *LoadbalanceEntryServiceArguments) validateInactiveTimeOut(formats strfmt.Registry) error {
+	if swag.IsZero(m.InactiveTimeOut) { // not required
+		return nil
+	}
+
+	if err := validate.MaximumInt("serviceArguments"+"."+"inactiveTimeOut", "body", int64(m.InactiveTimeOut), 86400, false); err != nil {
 		return err
 	}
 
