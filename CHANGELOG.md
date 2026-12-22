@@ -221,6 +221,14 @@ inference-gateway delta is enumerated in detail.
   a `Content-Length` is streamed from its headers instead of held whole; the
   backend receives the same bytes.
 
+- The HTTP/1.1 answer path no longer builds a debug preview on every backend
+  read. On a listener with one rule that names a host, 64 kept connections
+  and answers of about 210 bytes, the gateway uses about 32 % less CPU a
+  request than the build before per-request routing; per-request routing's
+  own cost (about 8 us a request there) remains. The debug-trace lines
+  `http-content-length`, `http-chunked` and `http-gzip` are no longer
+  written (loxilb-ebpf-inference-gateway#206).
+
 ### Deprecated
 
 - `L7Policy` (`/config/l7policy`) is not recommended for new use and will be
@@ -229,6 +237,15 @@ inference-gateway delta is enumerated in detail.
 
 ### Fixed
 
+- Load-balancer rules could be missing after a gateway restart. A config
+  change arms the 3 s auto-persist timer; when the gateway was stopped
+  within those 3 s, the timer could fire after the shutdown had deleted
+  the rules and save that state as the next `snapshot.json` generation,
+  which the next boot restored. An explicit `POST /config/persist` before
+  the stop did not prevent it. Nothing is persisted once a shutdown has
+  begun: the debouncer fires nothing, a write-through writes nothing, and
+  the shutdown waits up to 2 s for a write already writing. A change made
+  less than 3 s before the stop and not persisted explicitly is not saved.
 - A BFD session update that omitted `sourceIp` was refused with 409: the
   omitted source reached the session as the text `<nil>`. It now keeps the
   session's source and applies the other fields.

@@ -1,8 +1,8 @@
 {
  "schema_version": 1,
  "provenance": {
-  "generated_at": "2026-12-22T05:37:33+00:00",
-  "source_revision": "d3516667aca4a91cfe959a42fe3fe8530a574a3b"
+  "generated_at": "2026-12-22T10:15:34+00:00",
+  "source_revision": "a7f26cabeeb9fe0a8e29ac103be3c33fbf3a01cf"
  },
  "contract": {
   "total": 368,
@@ -578,8 +578,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -587,8 +587,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -674,8 +674,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -683,8 +683,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -770,8 +770,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -779,8 +779,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -866,8 +866,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -875,8 +875,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -1929,16 +1929,16 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 813,
+     "def_line": 384,
+     "call_line": 816,
      "calls": "JWTAuthProfileInit"
     },
     {
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -1995,16 +1995,16 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 813,
+     "def_line": 384,
+     "call_line": 816,
      "calls": "JWTAuthProfileInit"
     },
     {
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -2053,16 +2053,16 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 813,
+     "def_line": 384,
+     "call_line": 816,
      "calls": "JWTAuthProfileInit"
     },
     {
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -2120,16 +2120,16 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 813,
+     "def_line": 384,
+     "call_line": 816,
      "calls": "JWTAuthProfileInit"
     },
     {
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -2479,8 +2479,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -2488,8 +2488,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -3889,8 +3889,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -3898,8 +3898,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -4225,8 +4225,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -4234,8 +4234,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -4439,8 +4439,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -4448,8 +4448,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -6647,16 +6647,16 @@
      "symbol": "autoPersistFire",
      "kind": "func",
      "file": "api/restapi/handler/snapshot.go",
-     "def_line": 680,
-     "call_line": 698,
+     "def_line": 681,
+     "call_line": 705,
      "calls": "RecordAutoPersistFailure"
     },
     {
      "symbol": "InitAutoPersist",
      "kind": "func",
      "file": "api/restapi/handler/snapshot.go",
-     "def_line": 659,
-     "call_line": 664,
+     "def_line": 660,
+     "call_line": 665,
      "calls": "autoPersistFire",
      "note": "registration, not a call: autoPersistFire is handed to NewAutoPersister as the debouncer callback. Returns early when --config-auto-persist=off, which is the one configuration that stops this writer entirely"
     },
@@ -6748,8 +6748,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -6757,8 +6757,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -6848,8 +6848,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -6857,8 +6857,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -6931,8 +6931,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -6940,8 +6940,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -7051,16 +7051,16 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 752,
+     "def_line": 384,
+     "call_line": 755,
      "calls": "GoBgpInit"
     },
     {
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -7123,8 +7123,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 849,
+     "def_line": 384,
+     "call_line": 852,
      "calls": "NlpInit",
      "note": "guarded by !opts.Opts.NoNlp"
     },
@@ -7132,8 +7132,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -7190,8 +7190,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 849,
+     "def_line": 384,
+     "call_line": 852,
      "calls": "NlpInit",
      "note": "guarded by !opts.Opts.NoNlp"
     },
@@ -7199,8 +7199,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -7255,8 +7255,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 849,
+     "def_line": 384,
+     "call_line": 852,
      "calls": "NlpInit",
      "note": "guarded by !opts.Opts.NoNlp"
     },
@@ -7264,8 +7264,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -7346,8 +7346,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -7355,8 +7355,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -7433,8 +7433,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -7442,8 +7442,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -7483,8 +7483,8 @@
      "symbol": "AutoPersistMiddleware",
      "kind": "func",
      "file": "api/restapi/handler/snapshot.go",
-     "def_line": 866,
-     "call_line": 880,
+     "def_line": 873,
+     "call_line": 887,
      "calls": "MarkConfigMutated",
      "entry_point": "http-handler",
      "note": "called on every 2xx eligible mutation, including when auto-persist is off -- there the gauge staying at 1 is the operational signal"
@@ -7535,16 +7535,16 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 605,
+     "def_line": 384,
+     "call_line": 608,
      "calls": "DpEbpfInit"
     },
     {
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -7624,8 +7624,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -7633,8 +7633,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -7672,16 +7672,16 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 834,
+     "def_line": 384,
+     "call_line": 837,
      "calls": "PrometheusRegister"
     },
     {
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -7807,8 +7807,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -7816,8 +7816,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -7902,8 +7902,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -7911,8 +7911,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -7975,8 +7975,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -7984,8 +7984,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -8050,8 +8050,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -8059,8 +8059,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -8126,8 +8126,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -8135,8 +8135,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -8242,8 +8242,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -8251,8 +8251,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -8313,8 +8313,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -8322,8 +8322,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -8387,8 +8387,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -8396,8 +8396,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -8464,8 +8464,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -8473,8 +8473,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -8538,8 +8538,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -8547,8 +8547,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -8612,8 +8612,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -8621,8 +8621,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -8688,8 +8688,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -8697,8 +8697,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -9503,8 +9503,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus, so every family behind this tail needs the Prometheus subsystem enabled"
     },
@@ -9512,8 +9512,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -9562,8 +9562,8 @@
      "symbol": "ConfigPostRestore",
      "kind": "func",
      "file": "api/restapi/handler/snapshot.go",
-     "def_line": 293,
-     "call_line": 347,
+     "def_line": 294,
+     "call_line": 348,
      "calls": "Restore",
      "entry_point": "http-handler"
     }
@@ -9685,8 +9685,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -9694,8 +9694,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -9775,8 +9775,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -9784,8 +9784,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -9850,8 +9850,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -9859,8 +9859,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -9922,8 +9922,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -9931,8 +9931,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -10061,8 +10061,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -10070,8 +10070,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -10652,8 +10652,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -10661,8 +10661,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -10724,8 +10724,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -10733,8 +10733,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -10796,8 +10796,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -10805,8 +10805,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -10868,8 +10868,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -10877,8 +10877,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -10940,8 +10940,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -10949,8 +10949,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -11012,8 +11012,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -11021,8 +11021,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -11086,8 +11086,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -11095,8 +11095,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -11159,8 +11159,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -11168,8 +11168,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -11408,8 +11408,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -11417,8 +11417,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -11519,8 +11519,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -11528,8 +11528,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -11653,8 +11653,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -11662,8 +11662,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -11864,8 +11864,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -11873,8 +11873,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -11981,8 +11981,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -11990,8 +11990,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -12200,8 +12200,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -12209,8 +12209,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -12311,8 +12311,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -12320,8 +12320,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -12384,8 +12384,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -12393,8 +12393,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -12457,8 +12457,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -12466,8 +12466,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -12530,8 +12530,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -12539,8 +12539,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -12603,8 +12603,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -12612,8 +12612,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -12676,8 +12676,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -12685,8 +12685,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -12749,8 +12749,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -12758,8 +12758,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -12822,8 +12822,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -12831,8 +12831,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -12881,15 +12881,15 @@
      "kind": "func",
      "file": "pkg/snapshot/persist.go",
      "def_line": 204,
-     "call_line": 212,
+     "call_line": 220,
      "calls": "Persist"
     },
     {
      "symbol": "writeThroughWithConfigWritesHeld",
      "kind": "func",
      "file": "api/restapi/handler/snapshot.go",
-     "def_line": 108,
-     "call_line": 111,
+     "def_line": 109,
+     "call_line": 112,
      "calls": "WriteThrough",
      "note": "holds configWrites exclusively around the write-through so mutating calls wait for the capture instead of racing it"
     },
@@ -12897,8 +12897,8 @@
      "symbol": "ConfigPostPersist",
      "kind": "func",
      "file": "api/restapi/handler/snapshot.go",
-     "def_line": 477,
-     "call_line": 483,
+     "def_line": 478,
+     "call_line": 484,
      "calls": "writeThroughWithConfigWritesHeld",
      "entry_point": "http-handler",
      "note": "also reached from the boot write-through (api/loxinlp/nlp.go:1941), from restore/import commits, and from the auto-persist debouncer (:615)"
@@ -13014,8 +13014,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -13023,8 +13023,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -13093,8 +13093,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -13102,8 +13102,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -13171,8 +13171,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -13180,8 +13180,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -13251,8 +13251,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -13260,8 +13260,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -13329,8 +13329,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -13338,8 +13338,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -13409,8 +13409,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -13418,8 +13418,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -13487,8 +13487,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -13496,8 +13496,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -13567,8 +13567,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -13576,8 +13576,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -13639,8 +13639,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -13648,8 +13648,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -13712,8 +13712,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -13721,8 +13721,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -13785,8 +13785,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -13794,8 +13794,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -13857,8 +13857,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -13866,8 +13866,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -13928,8 +13928,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -13937,8 +13937,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -13999,8 +13999,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -14008,8 +14008,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -14070,8 +14070,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -14079,8 +14079,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -14143,8 +14143,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -14152,8 +14152,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -14215,8 +14215,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -14224,8 +14224,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -14287,8 +14287,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -14296,8 +14296,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -14359,8 +14359,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -14368,8 +14368,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -14431,8 +14431,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -14440,8 +14440,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -14503,8 +14503,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -14512,8 +14512,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -14575,8 +14575,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -14584,8 +14584,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -14687,8 +14687,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -14696,8 +14696,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -14760,8 +14760,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -14769,8 +14769,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -14832,8 +14832,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -14841,8 +14841,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -14904,8 +14904,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -14913,8 +14913,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -14976,8 +14976,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -14985,8 +14985,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -15048,8 +15048,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -15057,8 +15057,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -15792,8 +15792,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -15801,8 +15801,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -15864,8 +15864,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -15873,8 +15873,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -15942,8 +15942,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -15951,8 +15951,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -16015,8 +16015,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -16024,8 +16024,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -16138,8 +16138,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -16147,8 +16147,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -16217,8 +16217,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -16226,8 +16226,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -16289,8 +16289,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -16298,8 +16298,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -17012,8 +17012,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -17021,8 +17021,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -17083,8 +17083,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -17092,8 +17092,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -17180,8 +17180,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -17189,8 +17189,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -17238,8 +17238,8 @@
      "symbol": "ConfigPostRestore",
      "kind": "func",
      "file": "api/restapi/handler/snapshot.go",
-     "def_line": 293,
-     "call_line": 347,
+     "def_line": 294,
+     "call_line": 348,
      "calls": "Restore",
      "entry_point": "http-handler"
     }
@@ -17293,8 +17293,8 @@
      "symbol": "ConfigPostRestore",
      "kind": "func",
      "file": "api/restapi/handler/snapshot.go",
-     "def_line": 293,
-     "call_line": 347,
+     "def_line": 294,
+     "call_line": 348,
      "calls": "Restore",
      "entry_point": "http-handler",
      "note": "boot replay reaches the same writer through applySnapshotBoot (api/loxinlp/nlp.go:1821)"
@@ -17356,8 +17356,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -17365,8 +17365,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -17427,8 +17427,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -17436,8 +17436,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -17498,8 +17498,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -17507,8 +17507,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -17570,8 +17570,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -17579,8 +17579,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -17642,8 +17642,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -17651,8 +17651,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -17716,8 +17716,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -17725,8 +17725,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -17788,8 +17788,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -17797,8 +17797,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -17860,8 +17860,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -17869,8 +17869,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -17931,8 +17931,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -17940,8 +17940,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -18004,8 +18004,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -18013,8 +18013,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -18076,8 +18076,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -18085,8 +18085,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -18146,8 +18146,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -18155,8 +18155,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -18218,8 +18218,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -18227,8 +18227,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -18291,8 +18291,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -18300,8 +18300,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -18362,8 +18362,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -18371,8 +18371,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -18460,8 +18460,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -18469,8 +18469,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -18558,8 +18558,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -18567,8 +18567,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -18640,8 +18640,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -18649,8 +18649,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -18720,8 +18720,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -18729,8 +18729,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -18760,7 +18760,7 @@
      "symbol": "QuarantinePersisted",
      "kind": "func",
      "file": "pkg/snapshot/persist.go",
-     "def_line": 232,
+     "def_line": 240,
      "writes": "snapshotQuarantineTotal"
     },
     {
@@ -18801,8 +18801,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 849,
+     "def_line": 384,
+     "call_line": 852,
      "calls": "NlpInit",
      "note": "guarded by !opts.Opts.NoNlp"
     },
@@ -18810,8 +18810,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -18853,8 +18853,8 @@
      "symbol": "ConfigGetSnapshot",
      "kind": "func",
      "file": "api/restapi/handler/snapshot.go",
-     "def_line": 228,
-     "call_line": 244,
+     "def_line": 229,
+     "call_line": 245,
      "calls": "Capture",
      "entry_point": "http-handler",
      "note": "also reached from ConfigGetExport (api/restapi/handler/backup.go:100) and from WriteThrough (pkg/snapshot/persist.go:189) on the persist path"
@@ -19039,8 +19039,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 726,
+     "def_line": 384,
+     "call_line": 729,
      "calls": "Start",
      "note": "the coordinator is constructed unconditionally by NewSockproxySync in loxiNetInit; peersFn returns nil on a single-node Gateway, so drainLoop runs but no per-peer consumer ever spawns"
     },
@@ -19048,8 +19048,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -19189,8 +19189,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 726,
+     "def_line": 384,
+     "call_line": 729,
      "calls": "Start",
      "note": "the coordinator is constructed unconditionally by NewSockproxySync in loxiNetInit; peersFn returns nil on a single-node Gateway, so drainLoop runs but no per-peer consumer ever spawns"
     },
@@ -19198,8 +19198,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -19268,8 +19268,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 726,
+     "def_line": 384,
+     "call_line": 729,
      "calls": "Start",
      "note": "the coordinator is constructed unconditionally by NewSockproxySync in loxiNetInit; peersFn returns nil on a single-node Gateway, so drainLoop runs but no per-peer consumer ever spawns"
     },
@@ -19277,8 +19277,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -19356,8 +19356,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 726,
+     "def_line": 384,
+     "call_line": 729,
      "calls": "Start",
      "note": "the coordinator is constructed unconditionally by NewSockproxySync in loxiNetInit; peersFn returns nil on a single-node Gateway, so drainLoop runs but no per-peer consumer ever spawns"
     },
@@ -19365,8 +19365,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -19488,8 +19488,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 726,
+     "def_line": 384,
+     "call_line": 729,
      "calls": "Start",
      "note": "the coordinator is constructed unconditionally by NewSockproxySync in loxiNetInit; peersFn returns nil on a single-node Gateway, so drainLoop runs but no per-peer consumer ever spawns"
     },
@@ -19497,8 +19497,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -19586,8 +19586,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 726,
+     "def_line": 384,
+     "call_line": 729,
      "calls": "Start",
      "note": "the coordinator is constructed unconditionally by NewSockproxySync in loxiNetInit; peersFn returns nil on a single-node Gateway, so drainLoop runs but no per-peer consumer ever spawns"
     },
@@ -19595,8 +19595,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -19660,8 +19660,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -19669,8 +19669,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -19733,8 +19733,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -19742,8 +19742,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -19806,8 +19806,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -19815,8 +19815,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
@@ -19879,8 +19879,8 @@
      "symbol": "loxiNetInit",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 381,
-     "call_line": 859,
+     "def_line": 384,
+     "call_line": 862,
      "calls": "PrometheusInit",
      "note": "guarded by opts.Opts.Prometheus"
     },
@@ -19888,8 +19888,8 @@
      "symbol": "Main",
      "kind": "func",
      "file": "pkg/loxinet/loxinet.go",
-     "def_line": 1426,
-     "call_line": 1427,
+     "def_line": 1429,
+     "call_line": 1430,
      "calls": "loxiNetInit",
      "entry_point": "main"
     }
