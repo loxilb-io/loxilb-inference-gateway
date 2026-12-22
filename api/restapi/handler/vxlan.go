@@ -23,9 +23,13 @@ import (
 	tk "github.com/loxilb-io/loxilb/internal/tk"
 )
 
+// vxlanBridgeAddNoHook creates a VxLAN bridge for the VxLAN handler. A test
+// replaces it.
+var vxlanBridgeAddNoHook = loxinlp.AddVxLANBridgeNoHook
+
 func ConfigPostVxLAN(params operations.PostConfigTunnelVxlanParams, principal interface{}) middleware.Responder {
 	tk.LogIt(tk.LogTrace, "api: VxLAN %s API called. url : %s\n", params.HTTPRequest.Method, params.HTTPRequest.URL)
-	ret := loxinlp.AddVxLANBridgeNoHook(int(*params.Attr.VxlanID), *params.Attr.EpIntf)
+	ret := vxlanBridgeAddNoHook(int(*params.Attr.VxlanID), *params.Attr.EpIntf)
 	if ret != 0 {
 		return &ResultResponse{Result: "fail"}
 	}

@@ -16,6 +16,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -26,10 +27,18 @@ import (
 	tk "github.com/loxilb-io/loxilb/internal/tk"
 )
 
+// addrAddNoHook adds an address to an interface for the address handlers.
+// A test replaces it.
+var addrAddNoHook = func(addr, dev string) error {
+	if loxinlp.AddAddrNoHook(addr, dev) != 0 {
+		return errors.New("address add failed")
+	}
+	return nil
+}
+
 func ConfigPostIPv4Address(params operations.PostConfigIpv4addressParams, principal interface{}) middleware.Responder {
 	tk.LogIt(tk.LogTrace, "api: IPv4 address %s API called. url : %s\n", params.HTTPRequest.Method, params.HTTPRequest.URL)
-	ret := loxinlp.AddAddrNoHook(*params.Attr.IPAddress, *params.Attr.Dev)
-	if ret != 0 {
+	if err := addrAddNoHook(*params.Attr.IPAddress, *params.Attr.Dev); err != nil {
 		return &ResultResponse{Result: "fail"}
 	}
 	return &ResultResponse{Result: "Success"}
