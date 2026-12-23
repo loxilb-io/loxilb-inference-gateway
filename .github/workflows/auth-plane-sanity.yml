@@ -208,6 +208,11 @@ jobs:
           sudo -E env "PATH=$PATH" make gotest PKGS=./pkg/loxinet \
             GOTEST_ARGS="-count=1 -skip 'TestMain|TestResolveFlowMACs_SingleflightCollapse'"
 
+      - name: Conntrack walk under the race detector
+        run: |
+          sudo -E env "PATH=$PATH" make gotest PKGS=./pkg/loxinet \
+            GOTEST_ARGS="-race -count=1 -run 'TestProxyCt'"
+
   authsep-scenarios:
     name: authsep-scenarios
     runs-on: ubuntu-22.04
