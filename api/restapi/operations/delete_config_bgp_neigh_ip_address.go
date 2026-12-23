@@ -34,7 +34,7 @@ func NewDeleteConfigBgpNeighIPAddress(ctx *middleware.Context, handler DeleteCon
 
 # Delete a BGP neighbor
 
-Delete the BGP neighbor identified by IP. Implementation limitation: the handler dereferences the optional remoteAs parameter even though the backend deletion ignores ASN; omission is unsafe in this version. This is not a supported ASN-based ownership check.
+Delete the BGP neighbor identified by IP. The optional remoteAs parameter is not used by the deletion and may be omitted; it is not an ASN-based ownership check.
 */
 type DeleteConfigBgpNeighIPAddress struct {
 	Context *middleware.Context

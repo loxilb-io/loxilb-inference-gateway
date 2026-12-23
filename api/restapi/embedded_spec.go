@@ -37,7 +37,7 @@ func init() {
           "x-omitempty": false
         },
         "services": {
-          "description": "Services the objective applies to, as \"VIP:port\"; at most 256. Empty means all",
+          "description": "Services the objective applies to, as \"VIP:port\" with an IPv4 VIP and a port 1..65535, stored in canonical form (no leading zeros); at most 256. Empty means all",
           "items": {
             "type": "string"
           },
@@ -1347,19 +1347,20 @@ func init() {
       "type": "object"
     },
     "BfdEntry": {
-      "description": "BFD session input for an existing cluster instance. New sessions require interval \u003e= 100000 microseconds and retryCount \u003e 0. Interval narrows from uint64 to uint32 without an upper-bound check. On an existing session, zero interval/retryCount preserves the current value, source-IP changes are not applied, and an unchanged request conflicts. Initial setup can return success before asynchronous creation fails.",
+      "description": "BFD session input for an existing cluster instance. New sessions require interval \u003e= 100000 microseconds and retryCount \u003e 0. An interval above 4294967295 is refused with 400. On an existing session, zero interval/retryCount preserves the current value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and an unchanged request conflicts. Initial setup can return success before asynchronous creation fails.",
       "properties": {
         "instance": {
           "description": "Existing cluster instance name; omission does not select an implicit default instance.",
           "type": "string"
         },
         "interval": {
-          "description": "Transmit interval in microseconds. New sessions require at least 100000; existing-session zero preserves the current interval. Conversion to uint32 lacks an upper-bound check.",
+          "description": "Transmit interval in microseconds. New sessions require at least 100000; existing-session zero preserves the current interval. At most 4294967295.",
           "format": "uint64",
+          "maximum": 4294967295,
           "type": "integer"
         },
         "remoteIp": {
-          "description": "Remote IP",
+          "description": "Remote IPv4 address. BFD sessions run over IPv4 only; any other value is refused with 400.",
           "type": "string"
         },
         "retryCount": {
@@ -1368,7 +1369,7 @@ func init() {
           "type": "integer"
         },
         "sourceIp": {
-          "description": "Literal local source IP, validated during first setup. Existing-session updates do not apply a changed source IP.",
+          "description": "Local IPv4 source address; any other value is refused with 400. The first session of an instance requires it. On an existing session, omission keeps the stored source and a different source is refused with 400.",
           "type": "string"
         }
       },
@@ -5982,6 +5983,7 @@ func init() {
             "inactiveTimeOut": {
               "description": "Inactivity timeout in seconds. The domain rejects values above 86400; zero resolves to 240 for TCP/SCTP and 20 for other protocols. On an attached L7 policy, a nonzero timeoutMemberData overrides the relay idle deadline.",
               "format": "int32",
+              "maximum": 86400,
               "type": "integer"
             },
             "jwt_auth_profile": {
@@ -6282,12 +6284,12 @@ func init() {
               "x-nullable": false
             },
             "port": {
-              "description": "Service port, or inclusive range start when portMax is nonzero. ICMP requires zero. Implementation gap - the handler narrows to uint16 without validating the original integer range; clients should supply 0 through 65535 and not rely on narrowing.",
+              "description": "Service port, or inclusive range start when portMax is nonzero. ICMP requires zero. A value outside 0 through 65535 is refused with 400.",
               "type": "integer",
               "x-nullable": true
             },
             "portMax": {
-              "description": "Inclusive range end. Zero uses a single service port; a nonzero end below port is rejected after uint16 conversion. Original input range validation is missing, and a port range does not establish FullProxy/L7 attachment support.",
+              "description": "Inclusive range end. Zero uses a single service port; a nonzero end below port is rejected. A value outside 0 through 65535 is refused with 400, and a port range does not establish FullProxy/L7 attachment support.",
               "type": "integer"
             },
             "prefix_affinity_balance_abs": {
@@ -11375,7 +11377,7 @@ func init() {
     },
     "/config/ai/user/ratelimit/{tenant_id}": {
       "get": {
-        "description": "Returns every explicit per-user rate-limit row for the tenant, without model limits (the per-user GET carries those). Users with no explicit row are governed by the configured defaults and do not appear here.",
+        "description": "Returns every explicit per-user rate-limit row for the tenant, each with its model limits as the per-user GET returns them. Users with no explicit row are governed by the configured defaults and do not appear here.",
         "operationId": "getConfigAiUserRatelimitTenantID",
         "parameters": [
           {
@@ -11947,7 +11949,7 @@ func init() {
     },
     "/config/bgp/neigh/{ip_address}": {
       "delete": {
-        "description": "Delete the BGP neighbor identified by IP. Implementation limitation: the handler dereferences the optional remoteAs parameter even though the backend deletion ignores ASN; omission is unsafe in this version. This is not a supported ASN-based ownership check.",
+        "description": "Delete the BGP neighbor identified by IP. The optional remoteAs parameter is not used by the deletion and may be omitted; it is not an ASN-based ownership check.",
         "parameters": [
           {
             "description": "Neighbor IP address",
@@ -25120,7 +25122,7 @@ func init() {
     },
     "/config/ai/user/ratelimit/{tenant_id}": {
       "get": {
-        "description": "Returns every explicit per-user rate-limit row for the tenant, without model limits (the per-user GET carries those). Users with no explicit row are governed by the configured defaults and do not appear here.",
+        "description": "Returns every explicit per-user rate-limit row for the tenant, each with its model limits as the per-user GET returns them. Users with no explicit row are governed by the configured defaults and do not appear here.",
         "tags": [
           "ai"
         ],
@@ -25694,7 +25696,7 @@ func init() {
     },
     "/config/bgp/neigh/{ip_address}": {
       "delete": {
-        "description": "Delete the BGP neighbor identified by IP. Implementation limitation: the handler dereferences the optional remoteAs parameter even though the backend deletion ignores ASN; omission is unsafe in this version. This is not a supported ASN-based ownership check.",
+        "description": "Delete the BGP neighbor identified by IP. The optional remoteAs parameter is not used by the deletion and may be omitted; it is not an ASN-based ownership check.",
         "summary": "Delete a BGP neighbor",
         "parameters": [
           {
@@ -36678,7 +36680,7 @@ func init() {
           "x-omitempty": false
         },
         "services": {
-          "description": "Services the objective applies to, as \"VIP:port\"; at most 256. Empty means all",
+          "description": "Services the objective applies to, as \"VIP:port\" with an IPv4 VIP and a port 1..65535, stored in canonical form (no leading zeros); at most 256. Empty means all",
           "type": "array",
           "items": {
             "type": "string"
@@ -38454,7 +38456,7 @@ func init() {
       }
     },
     "BfdEntry": {
-      "description": "BFD session input for an existing cluster instance. New sessions require interval \u003e= 100000 microseconds and retryCount \u003e 0. Interval narrows from uint64 to uint32 without an upper-bound check. On an existing session, zero interval/retryCount preserves the current value, source-IP changes are not applied, and an unchanged request conflicts. Initial setup can return success before asynchronous creation fails.",
+      "description": "BFD session input for an existing cluster instance. New sessions require interval \u003e= 100000 microseconds and retryCount \u003e 0. An interval above 4294967295 is refused with 400. On an existing session, zero interval/retryCount preserves the current value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and an unchanged request conflicts. Initial setup can return success before asynchronous creation fails.",
       "type": "object",
       "properties": {
         "instance": {
@@ -38462,12 +38464,13 @@ func init() {
           "type": "string"
         },
         "interval": {
-          "description": "Transmit interval in microseconds. New sessions require at least 100000; existing-session zero preserves the current interval. Conversion to uint32 lacks an upper-bound check.",
+          "description": "Transmit interval in microseconds. New sessions require at least 100000; existing-session zero preserves the current interval. At most 4294967295.",
           "type": "integer",
-          "format": "uint64"
+          "format": "uint64",
+          "maximum": 4294967295
         },
         "remoteIp": {
-          "description": "Remote IP",
+          "description": "Remote IPv4 address. BFD sessions run over IPv4 only; any other value is refused with 400.",
           "type": "string"
         },
         "retryCount": {
@@ -38476,7 +38479,7 @@ func init() {
           "format": "uint8"
         },
         "sourceIp": {
-          "description": "Literal local source IP, validated during first setup. Existing-session updates do not apply a changed source IP.",
+          "description": "Local IPv4 source address; any other value is refused with 400. The first session of an instance requires it. On an existing session, omission keeps the stored source and a different source is refused with 400.",
           "type": "string"
         }
       }
@@ -43079,7 +43082,8 @@ func init() {
             "inactiveTimeOut": {
               "description": "Inactivity timeout in seconds. The domain rejects values above 86400; zero resolves to 240 for TCP/SCTP and 20 for other protocols. On an attached L7 policy, a nonzero timeoutMemberData overrides the relay idle deadline.",
               "type": "integer",
-              "format": "int32"
+              "format": "int32",
+              "maximum": 86400
             },
             "jwt_auth_profile": {
               "description": "Name of the JWT auth profile (config/ai/jwtauthprofile) that decides this service's Bearer arm. Required by, and only valid with, api_key_auth \"jwt\" and \"apikey-or-jwt\"; a create or replace naming a profile that is not configured is rejected. On a replace, omitting this field preserves the existing reference, in lockstep with api_key_auth's replace semantics. While a service references a profile, deleting that profile is refused. Rules that share a listener must name the same profile; a disagreement is refused like a differing api_key_auth.",
@@ -43379,12 +43383,12 @@ func init() {
               "x-nullable": false
             },
             "port": {
-              "description": "Service port, or inclusive range start when portMax is nonzero. ICMP requires zero. Implementation gap - the handler narrows to uint16 without validating the original integer range; clients should supply 0 through 65535 and not rely on narrowing.",
+              "description": "Service port, or inclusive range start when portMax is nonzero. ICMP requires zero. A value outside 0 through 65535 is refused with 400.",
               "type": "integer",
               "x-nullable": true
             },
             "portMax": {
-              "description": "Inclusive range end. Zero uses a single service port; a nonzero end below port is rejected after uint16 conversion. Original input range validation is missing, and a port range does not establish FullProxy/L7 attachment support.",
+              "description": "Inclusive range end. Zero uses a single service port; a nonzero end below port is rejected. A value outside 0 through 65535 is refused with 400, and a port range does not establish FullProxy/L7 attachment support.",
               "type": "integer"
             },
             "prefix_affinity_balance_abs": {
@@ -44741,7 +44745,8 @@ func init() {
         "inactiveTimeOut": {
           "description": "Inactivity timeout in seconds. The domain rejects values above 86400; zero resolves to 240 for TCP/SCTP and 20 for other protocols. On an attached L7 policy, a nonzero timeoutMemberData overrides the relay idle deadline.",
           "type": "integer",
-          "format": "int32"
+          "format": "int32",
+          "maximum": 86400
         },
         "jwt_auth_profile": {
           "description": "Name of the JWT auth profile (config/ai/jwtauthprofile) that decides this service's Bearer arm. Required by, and only valid with, api_key_auth \"jwt\" and \"apikey-or-jwt\"; a create or replace naming a profile that is not configured is rejected. On a replace, omitting this field preserves the existing reference, in lockstep with api_key_auth's replace semantics. While a service references a profile, deleting that profile is refused. Rules that share a listener must name the same profile; a disagreement is refused like a differing api_key_auth.",
@@ -45041,12 +45046,12 @@ func init() {
           "x-nullable": false
         },
         "port": {
-          "description": "Service port, or inclusive range start when portMax is nonzero. ICMP requires zero. Implementation gap - the handler narrows to uint16 without validating the original integer range; clients should supply 0 through 65535 and not rely on narrowing.",
+          "description": "Service port, or inclusive range start when portMax is nonzero. ICMP requires zero. A value outside 0 through 65535 is refused with 400.",
           "type": "integer",
           "x-nullable": true
         },
         "portMax": {
-          "description": "Inclusive range end. Zero uses a single service port; a nonzero end below port is rejected after uint16 conversion. Original input range validation is missing, and a port range does not establish FullProxy/L7 attachment support.",
+          "description": "Inclusive range end. Zero uses a single service port; a nonzero end below port is rejected. A value outside 0 through 65535 is refused with 400, and a port range does not establish FullProxy/L7 attachment support.",
           "type": "integer"
         },
         "prefix_affinity_balance_abs": {

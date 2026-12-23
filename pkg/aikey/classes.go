@@ -21,7 +21,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -137,7 +139,8 @@ func validObjectiveName(name string) bool {
 }
 
 // ValidateObjective checks an objective row as the API received it and
-// returns it in stored form (services sorted, duplicates removed).
+// returns it in stored form (services in the datapath's spelling, sorted,
+// duplicates removed).
 func ValidateObjective(e cmn.AIObjectiveEntry) (cmn.AIObjectiveEntry, error) {
 	if !validObjectiveName(e.Name) {
 		return e, cmn.NewValidationError("name",
@@ -152,9 +155,10 @@ func ValidateObjective(e cmn.AIObjectiveEntry) (cmn.AIObjectiveEntry, error) {
 	}
 	seen := make(map[string]struct{}, len(e.Services))
 	out := make([]string, 0, len(e.Services))
-	for _, svc := range e.Services {
-		if svc == "" || strings.ContainsAny(svc, ", \t\r\n") {
-			return e, cmn.NewValidationError("services", "invalid service %q: want VIP:port", svc)
+	for _, raw := range e.Services {
+		svc, ok := canonicalService(raw)
+		if !ok {
+			return e, cmn.NewValidationError("services", "invalid service %q: want IPv4 VIP:port, port 1..65535", raw)
 		}
 		if _, dup := seen[svc]; dup {
 			continue
@@ -165,6 +169,24 @@ func ValidateObjective(e cmn.AIObjectiveEntry) (cmn.AIObjectiveEntry, error) {
 	sort.Strings(out)
 	e.Services = out
 	return e, nil
+}
+
+// canonicalService returns a service in the form the datapath matches: a
+// dotted IPv4 address without leading zeros, ':', a decimal port 1..65535.
+func canonicalService(svc string) (string, bool) {
+	host, port, err := net.SplitHostPort(svc)
+	if err != nil {
+		return "", false
+	}
+	ip := net.ParseIP(host)
+	if ip == nil || ip.To4() == nil || strings.Contains(host, ":") {
+		return "", false
+	}
+	p, err := strconv.ParseUint(port, 10, 16)
+	if err != nil || p == 0 {
+		return "", false
+	}
+	return ip.To4().String() + ":" + strconv.FormatUint(p, 10), true
 }
 
 // ValidateClassPolicy checks a tenant's or key's class fields and returns

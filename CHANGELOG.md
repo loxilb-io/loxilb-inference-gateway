@@ -77,6 +77,25 @@ inference-gateway delta is enumerated in detail.
 
 ### Changed
 
+- Management API answers that name their cause. Adding an address the
+  interface already holds succeeds; a missing device answers 404 with its
+  reason, a malformed address 400, and any other failure 500 with a log
+  reference (was 200 `{"result":"fail"}` for every failure). Adding a VxLAN
+  bridge answers 409 when it exists, 404 when the endpoint interface is
+  missing, 403 when that interface has no IPv4 address and 500 otherwise
+  (was 200 `fail`).
+- Input the gateway cannot honour is refused with 400 instead of being
+  narrowed or stored: a load-balancer `port` or `portMax` outside 0..65535
+  (was cut to 16 bits); a BFD `remoteIp` or `sourceIp` that is not IPv4; a
+  BFD `interval` above 4294967295 (was cut to 32 bits); an objective
+  service that is not an IPv4 VIP with a port 1..65535 (was stored as
+  given; a valid one is now stored in canonical form, `10.0.0.1:080` as
+  `10.0.0.1:80`). The spec states the maximums of `inactiveTimeOut` (86400)
+  and of the BFD `interval`.
+- A BFD interval below 100000, a zero `retryCount` or a `sourceIp` that
+  differs from an existing session's is answered 400 naming the field (was
+  500 or 409 with no field).
+
 - The backend connection pool is on by default. On a plain or AI-gateway
   full-proxy rule with HTTP/1.1 clients and a TCP backend, the gateway keeps
   a backend connection after its answer and sends a later request to the
@@ -241,6 +260,18 @@ inference-gateway delta is enumerated in detail.
   begun: the debouncer fires nothing, a write-through writes nothing, and
   the shutdown waits up to 2 s for a write already writing. A change made
   less than 3 s before the stop and not persisted explicitly is not saved.
+- A BFD session update that omitted `sourceIp` was refused with 409: the
+  omitted source reached the session as the text `<nil>`. It now keeps the
+  session's source and applies the other fields.
+- The BFD detection time wrapped at 32 bits: with a large interval or
+  multiplier a session's peer-loss deadline became shorter than configured
+  (zero for a peer interval of 2147483648 us and multiplier 2). It is now
+  computed in 64 bits.
+- `DELETE /config/bgp/neigh/{ip_address}` without `remoteAs` crashed the
+  handler (nil dereference). An omitted `remoteAs` is now accepted.
+- The tenant's user rate-limit list left out each user's model limits,
+  which only the per-user read returned. The list now carries them.
+
 - A frontend mTLS listener (`client_cert_mode` `required` or `optional`)
   refused a connection whose client certificate verified, with alert
   `internal_error`, once 100 such connections had come from the same IPv4

@@ -34,7 +34,7 @@ func NewGetConfigAiUserRatelimitTenantID(ctx *middleware.Context, handler GetCon
 
 # List a tenant's explicit user rate limits
 
-Returns every explicit per-user rate-limit row for the tenant, without model limits (the per-user GET carries those). Users with no explicit row are governed by the configured defaults and do not appear here.
+Returns every explicit per-user rate-limit row for the tenant, each with its model limits as the per-user GET returns them. Users with no explicit row are governed by the configured defaults and do not appear here.
 */
 type GetConfigAiUserRatelimitTenantID struct {
 	Context *middleware.Context

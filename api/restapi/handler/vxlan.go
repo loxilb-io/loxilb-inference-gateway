@@ -16,6 +16,10 @@
 package handler
 
 import (
+	"errors"
+	"net/http"
+	"syscall"
+
 	"github.com/go-openapi/runtime/middleware"
 	"github.com/loxilb-io/loxilb/api/loxinlp"
 	"github.com/loxilb-io/loxilb/api/models"
@@ -23,13 +27,25 @@ import (
 	tk "github.com/loxilb-io/loxilb/internal/tk"
 )
 
+// vxlanBridgeAddNoHook creates a VxLAN bridge for the VxLAN handler. A test
+// replaces it.
+var vxlanBridgeAddNoHook = loxinlp.AddVxLANBridge
+
 func ConfigPostVxLAN(params operations.PostConfigTunnelVxlanParams, principal interface{}) middleware.Responder {
 	tk.LogIt(tk.LogTrace, "api: VxLAN %s API called. url : %s\n", params.HTTPRequest.Method, params.HTTPRequest.URL)
-	ret := loxinlp.AddVxLANBridgeNoHook(int(*params.Attr.VxlanID), *params.Attr.EpIntf)
-	if ret != 0 {
-		return &ResultResponse{Result: "fail"}
+	err := vxlanBridgeAddNoHook(int(*params.Attr.VxlanID), *params.Attr.EpIntf)
+	switch {
+	case err == nil:
+		return &ResultResponse{Result: "Success"}
+	case errors.Is(err, syscall.EEXIST):
+		return errorResponseWithCode(http.StatusConflict, err.Error())
+	case errors.Is(err, syscall.ENODEV):
+		return errorResponseWithCode(http.StatusNotFound, err.Error())
+	case errors.Is(err, loxinlp.ErrVxLANNoLocalIPv4):
+		return errorResponseWithCode(http.StatusForbidden, err.Error())
+	default:
+		return &ErrorResponse{Payload: internalError(err.Error())}
 	}
-	return &ResultResponse{Result: "Success"}
 }
 
 func ConfigDeleteVxLAN(params operations.DeleteConfigTunnelVxlanVxlanIDParams, principal interface{}) middleware.Responder {

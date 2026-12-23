@@ -107,10 +107,26 @@ func ConfigPostBFDSession(params operations.PostConfigBfdParams, principal inter
 
 	var bfdMod cmn.BFDMod
 
+	// BFD sessions run over IPv4 only. An omitted sourceIp stays nil, which
+	// the session layer reads as "keep the stored source"; a sourceIp that is
+	// given must be an IPv4 address.
+	remote := net.ParseIP(params.Attr.RemoteIP)
+	if remote == nil || remote.To4() == nil {
+		return &ErrorResponse{Payload: ResultErrorResponseError(cmn.NewValidationError("remoteIp",
+			"remoteIp %q is not an IPv4 address: BFD sessions run over IPv4 only", params.Attr.RemoteIP))}
+	}
+	if params.Attr.SourceIP != "" {
+		source := net.ParseIP(params.Attr.SourceIP)
+		if source == nil || source.To4() == nil {
+			return &ErrorResponse{Payload: ResultErrorResponseError(cmn.NewValidationError("sourceIp",
+				"sourceIp %q is not an IPv4 address", params.Attr.SourceIP))}
+		}
+		bfdMod.SourceIP = source
+	}
+
 	// Update BFD Session
 	bfdMod.Instance = params.Attr.Instance
-	bfdMod.RemoteIP = net.ParseIP(params.Attr.RemoteIP)
-	bfdMod.SourceIP = net.ParseIP(params.Attr.SourceIP)
+	bfdMod.RemoteIP = remote
 	bfdMod.Interval = params.Attr.Interval
 	bfdMod.RetryCount = params.Attr.RetryCount
 

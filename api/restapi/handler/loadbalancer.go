@@ -17,6 +17,7 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"strings"
@@ -98,6 +99,14 @@ func ConfigPostLoadbalancer(params operations.PostConfigLoadbalancerParams, prin
 	}
 	if err := validateBackendTLSArguments(params.Attr.ServiceArguments); err != nil {
 		return errorResponseWithCode(http.StatusBadRequest, err.Error())
+	}
+
+	// Ports are 16-bit: refuse a value outside 0..65535 rather than narrow it.
+	if p := params.Attr.ServiceArguments.Port; p != nil && (*p < 0 || *p > 65535) {
+		return errorResponseWithCode(http.StatusBadRequest, fmt.Sprintf("serviceArguments.port %d is outside 0..65535", *p))
+	}
+	if pm := params.Attr.ServiceArguments.PortMax; pm < 0 || pm > 65535 {
+		return errorResponseWithCode(http.StatusBadRequest, fmt.Sprintf("serviceArguments.portMax %d is outside 0..65535", pm))
 	}
 
 	var lbRules cmn.LbRuleMod

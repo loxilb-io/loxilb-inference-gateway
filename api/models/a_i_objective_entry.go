@@ -26,7 +26,7 @@ type AIObjectiveEntry struct {
 	// The priority a request with this objective has
 	Priority int32 `json:"priority"`
 
-	// Services the objective applies to, as "VIP:port"; at most 256. Empty means all
+	// Services the objective applies to, as "VIP:port" with an IPv4 VIP and a port 1..65535, stored in canonical form (no leading zeros); at most 256. Empty means all
 	Services []string `json:"services,omitempty"`
 
 	// When the objective was last written. Ignored on input

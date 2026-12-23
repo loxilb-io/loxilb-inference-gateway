@@ -16,23 +16,44 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
 	"strings"
+	"syscall"
 
 	"github.com/go-openapi/runtime/middleware"
 	"github.com/loxilb-io/loxilb/api/loxinlp"
 	"github.com/loxilb-io/loxilb/api/models"
 	"github.com/loxilb-io/loxilb/api/restapi/operations"
+	cmn "github.com/loxilb-io/loxilb/common"
 	tk "github.com/loxilb-io/loxilb/internal/tk"
 )
 
+// addrAddNoHook adds an address to an interface for the address handlers.
+// A test replaces it.
+var addrAddNoHook = loxinlp.AddIfaceAddr
+
+// addressAddResponse answers an address add from its error: an address the
+// interface already has is a success; a missing device is 404 with its
+// reason; a refused input is 400; anything else is 500 with a log reference.
+func addressAddResponse(err error) middleware.Responder {
+	var invalid *cmn.ValidationError
+	switch {
+	case err == nil, errors.Is(err, syscall.EEXIST):
+		return &ResultResponse{Result: "Success"}
+	case errors.Is(err, syscall.ENODEV):
+		return errorResponseWithCode(http.StatusNotFound, err.Error())
+	case errors.As(err, &invalid):
+		return &ErrorResponse{Payload: ResultErrorResponseError(err)}
+	default:
+		return &ErrorResponse{Payload: internalError(err.Error())}
+	}
+}
+
 func ConfigPostIPv4Address(params operations.PostConfigIpv4addressParams, principal interface{}) middleware.Responder {
 	tk.LogIt(tk.LogTrace, "api: IPv4 address %s API called. url : %s\n", params.HTTPRequest.Method, params.HTTPRequest.URL)
-	ret := loxinlp.AddAddrNoHook(*params.Attr.IPAddress, *params.Attr.Dev)
-	if ret != 0 {
-		return &ResultResponse{Result: "fail"}
-	}
-	return &ResultResponse{Result: "Success"}
+	return addressAddResponse(addrAddNoHook(*params.Attr.IPAddress, *params.Attr.Dev))
 }
 
 func ConfigDeleteIPv4Address(params operations.DeleteConfigIpv4addressIPAddressMaskDevIfNameParams, principal interface{}) middleware.Responder {

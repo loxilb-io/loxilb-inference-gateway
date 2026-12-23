@@ -842,7 +842,10 @@ func (ch *CIStateH) bfdSessionAddArgs(bm cmn.BFDMod) (bfd.ConfigArgs, bool, erro
 
 	if bm.Interval != 0 && bm.Interval < bfd.BFDMinSysTXIntervalUs {
 		tk.LogIt(tk.LogError, "[CLUSTER] BFD session Interval value too low\n")
-		return args, false, errors.New("bfd interval too low")
+		return args, false, cmn.NewValidationError("interval", "bfd interval %d is below the minimum %d", bm.Interval, bfd.BFDMinSysTXIntervalUs)
+	}
+	if bm.Interval > uint64(^uint32(0)) {
+		return args, false, cmn.NewValidationError("interval", "bfd interval %d is above the maximum %d", bm.Interval, ^uint32(0))
 	}
 
 	_, found := ch.ClusterMap[bm.Instance]
@@ -856,7 +859,17 @@ func (ch *CIStateH) bfdSessionAddArgs(bm cmn.BFDMod) (bfd.ConfigArgs, bool, erro
 		return args, false, errors.New("remoteIP address malformed")
 	}
 
-	args = bfd.ConfigArgs{RemoteIP: bm.RemoteIP.String(), SourceIP: bm.SourceIP.String(),
+	// An omitted source (nil) reaches the session layer empty, never as
+	// "<nil>", and keeps a stored session's source; a source that is given
+	// must be an address.
+	source := ""
+	if bm.SourceIP != nil {
+		if bm.SourceIP.To16() == nil {
+			return args, false, cmn.NewValidationError("sourceIp", "bfd sourceIp is malformed")
+		}
+		source = bm.SourceIP.String()
+	}
+	args = bfd.ConfigArgs{RemoteIP: bm.RemoteIP.String(), SourceIP: source,
 		Port: cmn.BFDPort, Interval: uint32(bm.Interval),
 		Multi: bm.RetryCount, Instance: bm.Instance}
 
@@ -864,9 +877,8 @@ func (ch *CIStateH) bfdSessionAddArgs(bm cmn.BFDMod) (bfd.ConfigArgs, bool, erro
 		return args, false, nil
 	}
 
-	myIP := net.ParseIP(bm.SourceIP.String())
-	if myIP == nil {
-		return args, false, errors.New("source address malformed")
+	if bm.SourceIP == nil {
+		return args, false, cmn.NewValidationError("sourceIp", "the first bfd session of instance %s needs a sourceIp", bm.Instance)
 	}
 
 	tk.LogIt(tk.LogInfo, "[CLUSTER] Cluster Instance %s starting BFD..\n", bm.Instance)

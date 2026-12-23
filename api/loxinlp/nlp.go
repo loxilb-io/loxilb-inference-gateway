@@ -650,6 +650,67 @@ func DelVLANMemberNoHook(vlanid int, intfName string, tagged bool) error {
 	return nil
 }
 
+// ErrVxLANNoLocalIPv4 marks a VxLAN bridge add refused because the endpoint
+// interface has no IPv4 address to source the tunnel from.
+var ErrVxLANNoLocalIPv4 = errors.New("endpoint interface has no local IPv4 address")
+
+// AddVxLANBridge creates the VxLAN bridge vxlan<id> on an endpoint interface,
+// as AddVxLANBridgeNoHook does, and returns why it could not: an error that
+// matches syscall.EEXIST when the bridge exists, syscall.ENODEV when the
+// endpoint interface does not, ErrVxLANNoLocalIPv4 when that interface has
+// no IPv4 address, and otherwise the error itself. A failed link add returns
+// at once.
+func AddVxLANBridge(vxlanid int, epIntfName string) error {
+	VxlanBridgeName := fmt.Sprintf("vxlan%d", vxlanid)
+	if _, err := nlp.LinkByName(VxlanBridgeName); err == nil {
+		tk.LogIt(tk.LogWarning, "nlp: Vxlan Bridge Already exists\n")
+		return fmt.Errorf("%s already exists: %w", VxlanBridgeName, syscall.EEXIST)
+	}
+	hwAddr, err := utils.GenerateRandomMAC()
+	if err != nil {
+		tk.LogIt(tk.LogError, "nlp: Error generating hwAddr\n")
+		return fmt.Errorf("%s: MAC address generation: %w", VxlanBridgeName, err)
+	}
+	EndpointInterface, err := nlp.LinkByName(epIntfName)
+	if err != nil {
+		tk.LogIt(tk.LogWarning, "nlp: Endpoint interface finding Fail\n")
+		return fmt.Errorf("endpoint interface %s: %w (%w)", epIntfName, syscall.ENODEV, err)
+	}
+	LocalIPs, err := nlp.AddrList(EndpointInterface, nlp.FAMILY_V4)
+	if err != nil {
+		tk.LogIt(tk.LogWarning, "nlp: Endpoint interface doesn't have Local IP address\n")
+		return fmt.Errorf("endpoint interface %s: %w: %w", epIntfName, ErrVxLANNoLocalIPv4, err)
+	}
+	if len(LocalIPs) == 0 {
+		tk.LogIt(tk.LogWarning, "nlp: Endpoint interface doesn't have Local IP address\n")
+		return fmt.Errorf("endpoint interface %s: %w", epIntfName, ErrVxLANNoLocalIPv4)
+	}
+	VxlanDev := &nlp.Vxlan{
+		LinkAttrs: nlp.LinkAttrs{
+			Name:         VxlanBridgeName,
+			MTU:          9000, // Static Value for Vxlan in loxiLB
+			HardwareAddr: hwAddr,
+		},
+		SrcAddr:      LocalIPs[0].IP,
+		VtepDevIndex: EndpointInterface.Attrs().Index,
+		VxlanId:      vxlanid,
+		Port:         8472, // VxLAN default port
+		Learning:     true,
+	}
+	if err := nlp.LinkAdd(VxlanDev); err != nil {
+		tk.LogIt(tk.LogWarning, "nlp: failed to create VxlanDev: [ %v ] with the error: %s\n", VxlanDev, err)
+		return fmt.Errorf("create %s: %w", VxlanBridgeName, err)
+	}
+	time.Sleep(1 * time.Second)
+	VxlanDevNonPointer, err := nlp.LinkByName(VxlanBridgeName)
+	if err != nil {
+		tk.LogIt(tk.LogWarning, "nlp: Vxlan Interface create fail: %s\n", err.Error())
+		return fmt.Errorf("find %s after create: %w", VxlanBridgeName, err)
+	}
+	nlp.LinkSetUp(VxlanDevNonPointer)
+	return nil
+}
+
 func AddVxLANBridgeNoHook(vxlanid int, epIntfName string) int {
 	var ret int
 	// Check Vlan interface has been added.
@@ -1087,6 +1148,39 @@ func AddAddr(addr nlp.Addr, link nlp.Link) int {
 		tk.LogIt(tk.LogInfo, "nlp: IPv4 Address %v Port %v added\n", ipStr, name)
 	}
 	return ret
+}
+
+// AddIfaceAddr adds an address to an interface, as AddAddrNoHook does, and
+// returns the error itself: a netlink error keeps its errno
+// (syscall.EEXIST when the interface already holds the address), an address
+// that does not parse is a cmn.ValidationError, and an interface the kernel
+// does not know goes to the datapath hook, whose error is returned as it is.
+func AddIfaceAddr(address, ifName string) error {
+	IfName, err := nlp.LinkByName(ifName)
+	if err != nil {
+		if _, err := hooks.NetAddrAdd(&cmn.IPAddrMod{Dev: ifName, IP: address}); err != nil {
+			tk.LogIt(tk.LogWarning, "nlp: Hook IPv4 Address %v Port %v Add Fail\n", address, ifName)
+			return fmt.Errorf("add %s to %s in the datapath: %w", address, ifName, err)
+		}
+		return nil
+	}
+	Address, err := nlp.ParseAddr(address)
+	if err != nil {
+		tk.LogIt(tk.LogWarning, "nlp: IPv4 Address %s Parse Fail\n", address)
+		return cmn.NewValidationError("ipAddress", "invalid address %q: %v", address, err)
+	}
+	if err := nlp.AddrAdd(IfName, Address); err != nil {
+		tk.LogIt(tk.LogWarning, "nlp: IPv4 Address %v Port %v added Fail\n", address, ifName)
+		return fmt.Errorf("add %s to %s: %w", address, ifName, err)
+	}
+	// Check if link is down. If link is down, bring it up
+	if IfName.Attrs().OperState == nlp.OperDown {
+		if err := nlp.LinkSetUp(IfName); err != nil {
+			tk.LogIt(tk.LogWarning, "nlp: IPv4 Address %v Port %v Link Up Fail\n", address, ifName)
+			return fmt.Errorf("set %s up: %w", ifName, err)
+		}
+	}
+	return nil
 }
 
 func AddAddrNoHook(address, ifName string) int {
