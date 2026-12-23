@@ -421,6 +421,9 @@ type (
 )
 
 var (
+	// proxyCtMu makes a pass of collectProxyCt exclusive: proxyCtInfo is one
+	// slice for the whole process and several goroutines run passes.
+	proxyCtMu   sync.Mutex
 	proxyCtInfo []*DpCtInfo
 )
 
@@ -3086,6 +3089,18 @@ func goProxyEntCollector(e *proxtCT) {
 	proxyCtInfo = append(proxyCtInfo, proxyCt)
 }
 
+// collectProxyCt runs trigger, which calls goProxyEntCollector once for each
+// proxy entry, and returns the entries of this pass.
+func collectProxyCt(trigger func()) []*DpCtInfo {
+	proxyCtMu.Lock()
+	defer proxyCtMu.Unlock()
+	proxyCtInfo = nil
+	trigger()
+	out := proxyCtInfo
+	proxyCtInfo = nil
+	return out
+}
+
 // DpTableGet - routine to work on a ebpf map get request
 func (e *DpEbpfH) DpTableGet(w *TableDpWorkQ) (DpRetT, error) {
 	var tbl int
@@ -3172,9 +3187,7 @@ func (e *DpEbpfH) DpTableGet(w *TableDpWorkQ) (DpRetT, error) {
 			n++
 		}
 
-		proxyCtInfo = nil
-		C.llb_trigger_get_proxy_entries()
-		for e, proxyCt := range proxyCtInfo {
+		for e, proxyCt := range collectProxyCt(func() { C.llb_trigger_get_proxy_entries() }) {
 			ePCT := ctMap[proxyCt.Key()]
 			if ePCT != nil {
 				if e > 0 {
@@ -3187,7 +3200,6 @@ func (e *DpEbpfH) DpTableGet(w *TableDpWorkQ) (DpRetT, error) {
 				ctMap[proxyCt.Key()] = proxyCt
 			}
 		}
-		proxyCtInfo = nil
 
 		return ctMap, nil
 	}

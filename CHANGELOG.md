@@ -237,6 +237,17 @@ inference-gateway delta is enumerated in detail.
 
 ### Fixed
 
+- Reading the connection table from more than one place at a time could
+  panic inside the gateway. `GET /config/conntrack/all`, the Prometheus
+  conntrack collector and the rule statistics pass, which runs every
+  10 seconds, each collected the full-proxy connections into one list
+  of the process, with no lock between them. With 64 kept connections
+  and conntrack reads in parallel, the API handler panicked on a nil
+  pointer within a minute (the HTTP server recovers it). The same panic
+  in the statistics pass ends the process; that was seen once in an
+  earlier load run and not reproduced in the runs for this change. The
+  collections now run one at a time and each returns its own entries.
+
 - A request the gateway refused could still reach a backend, together
   with the bytes the client sent after it on the same connection. This
   happened after the client read a 503 for no route or no model, and on
