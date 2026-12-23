@@ -724,6 +724,52 @@ verdict METRIC-UNANSWERED "$([ "$mu0" != absent ] && [ "$mu1" = "$(plus "$mu0" 1
   "$M_UNANS: $mu0 before CUT; $mu1 after CUT ($muw1 s), $mu2 after CUT-GET ($muw2 s), $mu3 after CUT-TLS ($muw3 s): exactly 1 more each, CUT-TLS too, whose client was answered 502 twice, once on a connection that was not taken from the pool; $mu4 30 s after IDLE-CUT (exactly 0 more: no request was owed); with the switch off: $mou (0)"
 keep_logs off
 
+# -------------------------------------------------------------- arm refused
+# A request the gateway refuses, and the bytes the client sends after it, must
+# not reach a backend. Each leg: 200 clients; a served request, the request to
+# be refused, then further bytes 0 or 0.2 ms later. The backends of these
+# rules keep every byte they receive (stream_mock.py, port 8002) and the leg
+# reads those streams: the served request of every client is in one, the
+# refused request's bytes and the bytes after it are in none. A leg in which
+# no client read the refusal first fails: it met nothing. One relay worker,
+# so the refusal and the next read are handled in turn by one thread.
+RB_PORT=4131
+start_arm refused "LLB_PROXY_WORKERS=1"
+for e in ep1 ep4; do
+  t=""; [ $e = ep4 ] && t="--tls /tmp/crt.pem /tmp/key.pem"
+  docker exec -d "$P$e" python3 /opt/bepool/stream_mock.py $e 8002 /opt/out/refused.jsonl $t
+done
+rb_rule() { # rb_rule <port> <ep> <fields after the timeout>
+  local resp
+  resp=$(docker exec "${P}llb1" curl -s -m 10 -X POST "$API/config/loadbalancer" -H 'Content-Type: application/json' -d "{
+      \"serviceArguments\": {\"externalIP\": \"$VIP\", \"port\": $1, \"protocol\": \"tcp\", \"sel\": 0, \"mode\": 4,
+        \"inactiveTimeOut\": 60$3},
+      \"endpoints\": [{\"endpointIP\": \"31.31.3$2.1\", \"targetPort\": 8002, \"weight\": 1}]}")
+  say "rule :$1 -> ep$2:8002 -> $(printf '%s' "$resp" | cut -c1-100)"
+}
+RB_PATH=", \"host\": \"$VIP\", \"path_prefix\": \"/a\", \"path_match_mode\": \"prefix\""
+rb_rule $RB_PORT 1 "$RB_PATH"
+rb_rule $((RB_PORT + 1)) 4 "$RB_PATH, \"security\": 2"
+rb_rule $((RB_PORT + 2)) 1 "$HOSTED$AI\"bepool-m1\""
+rb_rule $((RB_PORT + 3)) 1 ', "forwarded_for": true'
+sleep 2
+host_check poststart-refused
+rb_leg() { # rb_leg <leg> <port> <arm> <what is refused>
+  docker exec "${P}h1" python3 /opt/bepool/refused_bytes.py drive "$VIP" "$2" "$3" 200 > "$EVID/refused-$3.jsonl" 2> "$EVID/refused-$3.err"
+  sleep 1
+  local out rc
+  out=$(python3 "$SCN_DIR/refused_bytes.py" verdict "$RUN" "$3" "$EVID/refused-$3.jsonl" 2>&1); rc=$?
+  verdict "$1" "$([ $rc = 0 ] && echo 1 || echo 0)" "$4: $out"
+}
+rb_leg REFUSED-NOROUTE  $RB_PORT          noroute-k  "a request no rule takes (503), after a served one on the connection"
+rb_leg REFUSED-TLS      $((RB_PORT + 1))  tls-k      "the same on a TLS listener"
+rb_leg REFUSED-MODEL    $((RB_PORT + 2))  model-k    "a request for a model no rule names (503)"
+rb_leg REFUSED-UNFRAMED $RB_PORT          unframed-k "a request with Content-Length and chunked (400)"
+rb_leg REFUSED-MULTI    $RB_PORT          multi-k    "two requests in one read on a routed listener (400)"
+rb_leg REFUSED-FWD-PARSE $((RB_PORT + 3)) ffparse-f  "bytes that are no HTTP on a rule that writes X-Forwarded-* (400)"
+rb_leg REFUSED-FWD-HEADS $((RB_PORT + 3)) ffheads-f  "65 request heads in one read on such a rule (closed)"
+keep_logs refused
+
 say "legs: $(grep -c ' PASS ' "$LEGS") PASS, $(grep -c ' FAIL ' "$LEGS") FAIL, $(grep -c ' INFO ' "$LEGS") INFO"
 # A failed leg fails the run (CI); the legs file keeps every result.
 ! grep -q ' FAIL ' "$LEGS"
