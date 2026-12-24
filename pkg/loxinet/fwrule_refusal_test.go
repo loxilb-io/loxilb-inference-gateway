@@ -141,3 +141,91 @@ func TestSnatFwRuleThatGetsNoMarkGivesBackItsAddressReference(t *testing.T) {
 		t.Errorf("the firewall table holds %d rules after the refused add, want 0", n)
 	}
 }
+
+// A source-NAT rule takes its mark, and on the default instance a reference
+// on its address, before it creates the load-balancer rule that does the
+// translation. When that rule is refused, here because no rule number is
+// left for it, the add is refused and the mark and the reference are given
+// back.
+func TestSnatFwRuleWhoseSnatRuleIsRefusedGivesBackItsMarkAndItsAddressReference(t *testing.T) {
+	rules := fwRuleTestState(t)
+	const snatIP = "198.51.100.9"
+	rules.vipMap[snatIP] = &vipElem{ref: 1, egr: true}
+	rules.tables[RtLB].Mark = utils.NewMarker(1, 1)
+	if _, err := rules.tables[RtLB].Mark.GetMarker(); err != nil {
+		t.Fatalf("take the only load-balancer rule number: %v", err)
+	}
+	mark, err := rules.tables[RtFw].Mark.PeekMarker()
+	if err != nil {
+		t.Fatalf("the mark the add will take: %v", err)
+	}
+
+	rc, err := rules.AddFwRule(cmn.FwRuleArg{SrcIP: "192.0.2.0/24", DstIP: "0.0.0.0/0"},
+		cmn.FwOptArg{DoSnat: true, ToIP: snatIP, OnDefault: true})
+	if err == nil || err.Error() != "rule-snat error" {
+		t.Fatalf("source-NAT add whose translation rule is refused: rc=%d err=%v, want rule-snat error", rc, err)
+	}
+	if vip := rules.vipMap[snatIP]; vip == nil || vip.ref != 1 {
+		t.Errorf("address entry after the refused translation rule: %+v, want one reference", vip)
+	}
+	if next, err := rules.tables[RtFw].Mark.PeekMarker(); err != nil || next != mark {
+		t.Errorf("next firewall mark after the refused translation rule: %d (%v), want %d again", next, err, mark)
+	}
+	if n := len(rules.tables[RtFw].eMap); n != 0 {
+		t.Errorf("the firewall table holds %d rules after the refused add, want 0", n)
+	}
+	if n := len(rules.tables[RtLB].eMap); n != 0 {
+		t.Errorf("the load-balancer table holds %d rules after the refused add, want 0", n)
+	}
+}
+
+// A load-balancer rule with a port range adds a firewall rule of its own,
+// marked with the rule's number. A saved configuration lists that firewall
+// rule with the number the rule had when it was saved. A restore makes the
+// load-balancer rule first, under whatever number is free, and then adds the
+// saved firewall rule through the exported add. That add is not refused: the
+// rule takes the saved copy's mark and the answer is the one a restore reads
+// as a rule that is already there. The restore's verify compares the listed
+// mark with the saved one, so a refusal, or an answer that left the mark,
+// would fail the restore.
+func TestFwRuleOfAPortRangeLbRuleTakesTheMarkOfItsSavedCopy(t *testing.T) {
+	rules := fwRuleTestState(t)
+	const liveNum, savedNum = 3, 7
+	if err := rules.addLbRuleWithFW("203.0.113.10", 8000, 8100, 6, liveNum); err != nil {
+		t.Fatalf("firewall rule of the load-balancer rule: %v", err)
+	}
+	if got, want := storedFwMark(t, rules), uint32(liveNum)<<16|NatFwMark; got != want {
+		t.Fatalf("mark of the load-balancer rule's firewall rule: %#x, want %#x", got, want)
+	}
+
+	saved := cmn.FwRuleArg{SrcIP: "0.0.0.0/0", DstIP: "203.0.113.10/32", DstPortMin: 8000, DstPortMax: 8100, Proto: 6}
+	savedMark := uint32(savedNum)<<16 | NatFwMark
+	rc, err := rules.AddFwRule(saved, cmn.FwOptArg{Allow: true, Mark: savedMark})
+	if err == nil || rc != RuleExistsErr || err.Error() != "fwrule-exists error" {
+		t.Errorf("add of the saved copy: rc=%d err=%v, want rc=%d and fwrule-exists error", rc, err, RuleExistsErr)
+	}
+	if got := storedFwMark(t, rules); got != savedMark {
+		t.Errorf("stored mark after the saved copy was added: %#x, want the saved copy's %#x", got, savedMark)
+	}
+}
+
+// The exception above goes by the mark the listed rule has, not by the mark
+// that comes in: a listed rule with a plain mark is refused a mark that
+// carries one of the reserved bits like any other mark.
+func TestFwRuleWithAPlainMarkIsRefusedAMarkWithAReservedBit(t *testing.T) {
+	for _, bit := range []uint32{NatFwMark, SrcChkFwMark} {
+		rules := fwRuleTestState(t)
+		rule := cmn.FwRuleArg{SrcIP: "192.0.2.0/24", DstIP: "0.0.0.0/0"}
+		if _, err := rules.AddFwRule(rule, cmn.FwOptArg{Allow: true, Mark: 5}); err != nil {
+			t.Fatalf("first add: %v", err)
+		}
+
+		rc, err := rules.AddFwRule(rule, cmn.FwOptArg{Allow: true, Mark: 5 | bit})
+		if err == nil || rc != RuleExistsErr || err.Error() != fwRuleOtherMarkRefusal {
+			t.Errorf("add with the reserved bit %#x on a listed rule with a plain mark: rc=%d err=%v, want rc=%d and %q", bit, rc, err, RuleExistsErr, fwRuleOtherMarkRefusal)
+		}
+		if got := storedFwMark(t, rules); got != 5 {
+			t.Errorf("stored mark after the add with the reserved bit %#x: %#x, want 5", bit, got)
+		}
+	}
+}
