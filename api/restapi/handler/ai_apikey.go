@@ -366,6 +366,12 @@ func ConfigPostAITenantRateLimit(params aiops.PostConfigAiTenantRatelimitParams,
 	classOnly := !classPatch.IsZero() && body.Rps == 0 && body.TokensPerMin == 0 &&
 		body.BurstPct == 0 && len(modelLimits) == 0
 
+	// The class is checked before the limits are written, with the check
+	// the store applies to it: a body whose class is refused writes nothing.
+	if _, err := aikey.ValidateClassPolicy(classPatch.Apply(cmn.AIClassPolicy{})); err != nil {
+		return &ErrorResponse{Payload: ResultErrorResponseError(err)}
+	}
+
 	if !classOnly {
 		if err := ApiHooks.NetTenantRateLimitSet(params.HTTPRequest.Context(), *body.TenantID, int(body.Rps), int(body.TokensPerMin), int(body.BurstPct), modelLimits); err != nil {
 			tk.LogIt(tk.LogError, "[AITenantRateLimit] Failed to set rate limit for tenant %s: %v\n", *body.TenantID, err)

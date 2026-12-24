@@ -602,10 +602,24 @@ func AddVLANMemberNoHook(vlanid int, intfName string, tagged bool) error {
 	}
 
 	VlanDevNonPointer, _ := vlanMemberLinkByName(VlanDevName)
+	parentWasUp := ParentInterface.Attrs().Flags&net.FlagUp != 0
 	vlanMemberLinkSetUp(VlanDevNonPointer)
 	err = vlanMemberLinkSetMaster(VlanDevNonPointer, VlanLink)
 	if err != nil {
 		tk.LogIt(tk.LogWarning, "nlp: failed to master: [ %v ] with the error: %s\n", VlanDevNonPointer, err)
+		// A failed attach leaves nothing of itself: the sub-interface it
+		// created is deleted, and a parent it set up is set down again.
+		// A parent that was up before is left up. The attach's error is
+		// the one returned; a clean-up that fails is logged.
+		if tagged {
+			if derr := vlanMemberLinkDel(VlanDevNonPointer); derr != nil {
+				tk.LogIt(tk.LogError, "nlp: %s is left behind after the failed attach: %s\n", VlanDevName, derr)
+			}
+		} else if !parentWasUp {
+			if derr := vlanMemberLinkSetDown(VlanDevNonPointer); derr != nil {
+				tk.LogIt(tk.LogError, "nlp: %s is left up after the failed attach: %s\n", VlanDevName, derr)
+			}
+		}
 		return err
 	}
 

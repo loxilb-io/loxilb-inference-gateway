@@ -237,6 +237,23 @@ inference-gateway delta is enumerated in detail.
 
 ### Fixed
 
+- `POST /config/ai/tenant/ratelimit` with limits and a class the gateway
+  refuses answered 400 and had already written the limits. The limits were
+  written before the class was checked. The class is now checked first, and
+  a refused body writes nothing.
+
+- `PUT /config/cert/{certId}` that failed left the new files in the managed
+  directory: after a rotation the data plane refused (400), or with the new
+  certificate beside the previous key when the key could not be written.
+  The files were replaced before the outcome was known. The files of the
+  entry are now put back as they were when the rotation fails.
+
+- A VLAN member add whose attach to the VLAN bridge failed left behind the
+  tagged sub-interface it had created, or left up a parent interface that
+  was down before. Nothing undid the steps before the attach. The
+  sub-interface is now deleted and such a parent is set down again; a
+  parent that was up stays up.
+
 - Reading the connection table from more than one place at a time could
   panic inside the gateway. `GET /config/conntrack/all`, the Prometheus
   conntrack collector and the rule statistics pass, which runs every

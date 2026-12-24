@@ -538,7 +538,15 @@ func ConfigPutCert(params operations.PutConfigCertCertIDParams, principal interf
 	if err := validateCert(cert); err != nil {
 		return operations.NewPutConfigCertCertIDBadRequest().WithPayload(certRefusal(err))
 	}
+	// The files as they are now, so that a rotation that fails puts them back.
+	previous, err := certMaterialRead(cert)
+	if err != nil {
+		tk.LogIt(tk.LogError, "api: Cert %s not rotated: %v\n", cert.CertId, err)
+		return operations.NewPutConfigCertCertIDInternalServerError().WithPayload(certHookFailure(fmt.Sprintf(
+			"cert: the material of certId %q could not be read; nothing was changed", cert.CertId)))
+	}
 	if err := certPersist(cert); err != nil {
+		err = certRotationUndone(cert.CertId, err, previous)
 		return operations.NewPutConfigCertCertIDBadRequest().WithPayload(ResultErrorResponseErrorMessage(err.Error()))
 	}
 	if cert.Usage != cmn.CertUsageServer {
@@ -568,6 +576,7 @@ func ConfigPutCert(params operations.PutConfigCertCertIDParams, principal interf
 	}
 	if err := certRotateMaterial(cert.CertId); err != nil {
 		tk.LogIt(tk.LogError, "api: cert rotate failed: %v\n", err)
+		err = certRotationUndone(cert.CertId, err, previous)
 		return operations.NewPutConfigCertCertIDBadRequest().WithPayload(ResultErrorResponseErrorMessage(err.Error()))
 	}
 
@@ -886,6 +895,71 @@ func CertBootReconcile() int {
 		tk.LogIt(tk.LogInfo, "api: cert boot reconcile: %d certificate(s) re-registered from %s\n", n, certManagedDir)
 	}
 	return n
+}
+
+// certMaterialFile is one managed file of a certificate as it was on disk.
+type certMaterialFile struct {
+	path    string
+	perm    os.FileMode
+	data    []byte
+	present bool
+}
+
+// certMaterialRead reads the managed files of a certificate before a
+// rotation replaces them. A file that is not there is noted as absent.
+func certMaterialRead(c *cmn.CertArg) ([]certMaterialFile, error) {
+	usage, err := certUsageOf(c)
+	if err != nil {
+		return nil, err
+	}
+	dir := filepath.Join(certManagedDir, c.CertId)
+	crtName, keyName := cmn.CertUsageFiles(usage)
+	files := []certMaterialFile{{path: filepath.Join(dir, crtName), perm: certFilePerm}}
+	if keyName != "" {
+		files = append(files, certMaterialFile{path: filepath.Join(dir, keyName), perm: certKeyPerm})
+	}
+	for i := range files {
+		data, err := os.ReadFile(files[i].path)
+		if err != nil && !os.IsNotExist(err) {
+			return nil, fmt.Errorf("cert: failed to read %s: %w", filepath.Base(files[i].path), err)
+		}
+		files[i].data, files[i].present = data, err == nil
+	}
+	return files, nil
+}
+
+// certMaterialRestore puts back the files certMaterialRead returned. A file
+// that still holds its bytes is left as it is, and one that was absent is
+// removed. Every file is tried; the first failure is returned.
+func certMaterialRestore(files []certMaterialFile) error {
+	var failed error
+	for _, f := range files {
+		var err error
+		if !f.present {
+			if err = os.Remove(f.path); os.IsNotExist(err) {
+				err = nil
+			}
+		} else if now, rerr := os.ReadFile(f.path); rerr != nil || string(now) != string(f.data) {
+			err = certWriteFile(f.path, f.data, f.perm)
+		}
+		if err != nil && failed == nil {
+			failed = fmt.Errorf("cert: failed to restore %s: %w", filepath.Base(f.path), err)
+		}
+	}
+	return failed
+}
+
+// certRotationUndone puts the previous material back after a rotation that
+// failed with cause, and returns the error to answer with. When the restore
+// fails too, its cause goes to the log and the answer says so: the caller
+// is then the one who can repair the directory, by writing the certificate
+// again.
+func certRotationUndone(certId string, cause error, previous []certMaterialFile) error {
+	if err := certMaterialRestore(previous); err != nil {
+		tk.LogIt(tk.LogError, "api: Cert %s: %v\n", certId, err)
+		return fmt.Errorf("%w; the previous material could not be put back, write the certificate again", cause)
+	}
+	return cause
 }
 
 // certRotateMaterial is certRotate as ConfigPutCert calls it, a variable so
