@@ -566,7 +566,7 @@ func ConfigPutCert(params operations.PutConfigCertCertIDParams, principal interf
 		}
 		return operations.NewPutConfigCertCertIDOK()
 	}
-	if err := certRotate(cert.CertId); err != nil {
+	if err := certRotateMaterial(cert.CertId); err != nil {
 		tk.LogIt(tk.LogError, "api: cert rotate failed: %v\n", err)
 		return operations.NewPutConfigCertCertIDBadRequest().WithPayload(ResultErrorResponseErrorMessage(err.Error()))
 	}
@@ -887,3 +887,7 @@ func CertBootReconcile() int {
 	}
 	return n
 }
+
+// certRotateMaterial is certRotate as ConfigPutCert calls it, a variable so
+// that a test can make the swap fail without the data plane.
+var certRotateMaterial = certRotate

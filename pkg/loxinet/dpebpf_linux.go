@@ -3888,7 +3888,7 @@ func (e *DpEbpfH) DpSecurityRateConfigSet(config SecurityRateConfig) error {
 	}
 
 	// Get config map file descriptor
-	configFd := C.llb_map2fd(C.int(C.get_security_rate_config_map_id()))
+	configFd := secRateConfigMapFd()
 	if configFd < 0 {
 		return fmt.Errorf("failed to get security rate config map fd")
 	}
@@ -3926,7 +3926,7 @@ func (e *DpEbpfH) DpSecurityRateConfigSet(config SecurityRateConfig) error {
 
 	// Read current config to get version
 	var newVersion uint32 = 1
-	if C.bpf_map_lookup_elem(C.int(configFd), unsafe.Pointer(&key), unsafe.Pointer(&currentCfg)) == 0 {
+	if secRateConfigLookup(configFd, unsafe.Pointer(&key), unsafe.Pointer(&currentCfg)) == 0 {
 		// Increment version for per-CPU cache invalidation
 		newVersion = currentCfg.Version + 1
 		if newVersion == 0 {
@@ -3983,10 +3983,10 @@ func (e *DpEbpfH) DpSecurityRateConfigSet(config SecurityRateConfig) error {
 
 	// Update eBPF map at index 0 (CONFIG_INDEX)
 	// Pattern: Following llb_add_map_elem wrapper used throughout this file
-	ret := C.bpf_map_update_elem(C.int(configFd),
+	ret := secRateConfigUpdate(configFd,
 		unsafe.Pointer(&key),
 		unsafe.Pointer(&cfgData),
-		C.BPF_ANY)
+	)
 
 	if ret != 0 {
 		return fmt.Errorf("failed to update security rate config map: ret=%d", ret)
@@ -4003,7 +4003,7 @@ func (e *DpEbpfH) DpSecurityRateConfigSet(config SecurityRateConfig) error {
 	// v4 and v6 CIDRs go to their family-specific tries (same split as DpIPFilterMod).
 	mapNum := C.int(C.LL_DP_IP_WHITELIST_MAP)
 	mapNum6 := C.int(C.LL_DP_IP_WHITELIST6_MAP)
-	whitelistFd := C.llb_map2fd(mapNum)
+	whitelistFd := secRateWhitelistMapFd(int(mapNum))
 	if whitelistFd < 0 {
 		tk.LogIt(tk.LogWarning, "[DPEBPF] Whitelist map not available (fd=%d)\n", whitelistFd)
 	} else {
@@ -4061,7 +4061,7 @@ func (e *DpEbpfH) DpSecurityRateConfigSet(config SecurityRateConfig) error {
 				if bits == 128 {
 					entMap = mapNum6
 				}
-				C.llb_del_map_elem(entMap, unsafe.Pointer(key))
+				secRateWhitelistDel(int(entMap), unsafe.Pointer(key))
 				tk.LogIt(tk.LogDebug, "[DPEBPF] Removed previous security rate whitelist entry: %s\n", ipCIDR)
 
 				C.free(unsafe.Pointer(key))
@@ -4143,7 +4143,7 @@ func (e *DpEbpfH) DpSecurityRateConfigSet(config SecurityRateConfig) error {
 			if bits == 128 {
 				entMap = mapNum6
 			}
-			addRet := C.llb_add_map_elem(entMap, unsafe.Pointer(key), unsafe.Pointer(rule))
+			addRet := secRateWhitelistAdd(int(entMap), unsafe.Pointer(key), unsafe.Pointer(rule))
 			if addRet != 0 {
 				whitelistFailures++
 				tk.LogIt(tk.LogError, "[DPEBPF] *** FAILED to add whitelist entry '%s': ret=%d, mapNum=%d ***\n", ipCIDR, addRet, entMap)
@@ -6351,4 +6351,30 @@ func goCStrCopy(dst *C.char, cap C.int, s string) {
 		buf[i] = C.char(b[i])
 	}
 	buf[len(b)] = 0
+}
+
+// The map calls of DpSecurityRateConfigSet are variables, one per call, so
+// that a test can stand in for the kernel maps.
+var secRateConfigMapFd = func() int {
+	return int(C.llb_map2fd(C.int(C.get_security_rate_config_map_id())))
+}
+
+var secRateConfigLookup = func(fd int, key, value unsafe.Pointer) int {
+	return int(C.bpf_map_lookup_elem(C.int(fd), key, value))
+}
+
+var secRateConfigUpdate = func(fd int, key, value unsafe.Pointer) int {
+	return int(C.bpf_map_update_elem(C.int(fd), key, value, C.BPF_ANY))
+}
+
+var secRateWhitelistMapFd = func(mapNum int) int {
+	return int(C.llb_map2fd(C.int(mapNum)))
+}
+
+var secRateWhitelistDel = func(mapNum int, key unsafe.Pointer) {
+	C.llb_del_map_elem(C.int(mapNum), key)
+}
+
+var secRateWhitelistAdd = func(mapNum int, key, value unsafe.Pointer) int {
+	return int(C.llb_add_map_elem(C.int(mapNum), key, value))
 }
