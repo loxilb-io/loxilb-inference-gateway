@@ -238,7 +238,7 @@ func (P *PolH) PolAdd(pName string, pInfo cmn.PolInfo, pObjArgs cmn.PolObj) (int
 
 	if found == true {
 		if p.Info != pInfo {
-			P.PolDelete(pName)
+			return PolExistsErr, errors.New("pol-exist error: cant modify an existing policer (delete and re-create)")
 		} else {
 			return PolExistsErr, errors.New("pol-exists error")
 		}

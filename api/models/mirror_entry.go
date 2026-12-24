@@ -15,7 +15,7 @@ import (
 	"github.com/go-openapi/validate"
 )
 
-// MirrorEntry Mirror configuration, not proof of active mirroring. Port-attached SPAN has an implementation path; rule attachment and ERSPAN are not implemented end-to-end. The attachment enum is not translated correctly for rule attachment, nonzero RSPAN VLAN is rejected, and tunnel IDs narrow without bounds checks. Information changes can delete and recreate an object; target-only changes conflict.
+// MirrorEntry Mirror configuration, not proof of active mirroring. Port-attached SPAN has an implementation path; rule attachment and ERSPAN are not implemented end-to-end. The attachment enum is not translated correctly for rule attachment, nonzero RSPAN VLAN is rejected, and tunnel IDs narrow without bounds checks. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs.
 //
 // swagger:model MirrorEntry
 type MirrorEntry struct {

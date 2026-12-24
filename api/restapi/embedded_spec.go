@@ -2381,7 +2381,7 @@ func init() {
       "type": "object"
     },
     "FirewallEntry": {
-      "description": "Firewall match tuple plus action options. POST is not a general replacement: a duplicate can update fwMark and still return conflict. DELETE identifies the exact normalized tuple, including preference. Validate action exclusivity and range ordering in clients while the implementation gaps remain open.",
+      "description": "Firewall match tuple plus action options. POST is not a replacement: a POST of a listed rule answers 409 and changes nothing, with the one exception described for fwMark. DELETE identifies the exact normalized tuple, including preference. Validate action exclusivity and range ordering in clients while the implementation gaps remain open.",
       "properties": {
         "opts": {
           "$ref": "#/definitions/FirewallOptionEntry"
@@ -2416,7 +2416,7 @@ func init() {
           "type": "boolean"
         },
         "fwMark": {
-          "description": "Packet mark, narrowed to uint32 without complete bounds or reserved-bit validation. Explicit mark must be zero for SNAT; duplicate POST can change this value before returning conflict.",
+          "description": "Packet mark, narrowed to uint32 without complete bounds or reserved-bit validation. Explicit mark must be zero for SNAT; a POST of a listed rule with another mark is refused with 409 and the stored mark stays, unless the stored mark has 0x80000000 or 0x40000000 set, as the rules have that the gateway makes for a load-balancer rule: then the mark of the POST is stored before the 409.",
           "type": "integer"
         },
         "onDefault": {
@@ -6767,7 +6767,7 @@ func init() {
       "type": "object"
     },
     "MirrorEntry": {
-      "description": "Mirror configuration, not proof of active mirroring. Port-attached SPAN has an implementation path; rule attachment and ERSPAN are not implemented end-to-end. The attachment enum is not translated correctly for rule attachment, nonzero RSPAN VLAN is rejected, and tunnel IDs narrow without bounds checks. Information changes can delete and recreate an object; target-only changes conflict.",
+      "description": "Mirror configuration, not proof of active mirroring. Port-attached SPAN has an implementation path; rule attachment and ERSPAN are not implemented end-to-end. The attachment enum is not translated correctly for rule attachment, nonzero RSPAN VLAN is rejected, and tunnel IDs narrow without bounds checks. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs.",
       "properties": {
         "mirrorIdent": {
           "description": "Mirror name",
@@ -13808,7 +13808,7 @@ func init() {
         "summary": "Delete of the firewall service"
       },
       "post": {
-        "description": "Add a firewall rule. Ports and preference are 0..65535; protocol is 0..255. Zero port pairs and protocol zero mean wildcard. Nonzero port pairs require minimum \u003c= maximum; CIDR families must agree. Avoid conflicting terminal actions: precedence and independent doSnat side effects are not a safe one-action contract. Duplicate POST can change fwMark before returning conflict. Hardware expressibility admission does not establish hardware installation.",
+        "description": "Add a firewall rule. Ports and preference are 0..65535; protocol is 0..255. Zero port pairs and protocol zero mean wildcard. Nonzero port pairs require minimum \u003c= maximum; CIDR families must agree. Avoid conflicting terminal actions: precedence and independent doSnat side effects are not a safe one-action contract. A POST of a listed rule answers 409 and changes nothing, whether its fwMark is the same or another; delete the rule and create it again to change its mark. One exception: a listed rule whose fwMark has 0x80000000 or 0x40000000 set, as the rules have that the gateway makes for a load-balancer rule, still takes the fwMark of the POST before the 409. Hardware expressibility admission does not establish hardware installation.",
         "parameters": [
           {
             "description": "Attributes for  firewall sevice",
@@ -17717,7 +17717,7 @@ func init() {
     },
     "/config/mirror": {
       "post": {
-        "description": "Configure a mirror object. The inspected implementation provides a port-attached SPAN programming path; rule attachment and ERSPAN are not implemented end-to-end. RSPAN currently rejects nonzero VLAN IDs. Datapath failures can be ignored during creation, and changed information may delete and recreate an existing object while target-only changes conflict.",
+        "description": "Configure a mirror object. The inspected implementation provides a port-attached SPAN programming path; rule attachment and ERSPAN are not implemented end-to-end. RSPAN currently rejects nonzero VLAN IDs. Datapath failures can be ignored during creation. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs; delete the mirror and create it again to change it.",
         "parameters": [
           {
             "description": "Attributes for Mirror",
@@ -18591,7 +18591,7 @@ func init() {
     },
     "/config/policy": {
       "post": {
-        "description": "Configure a policer. Rule targets require an exact VIP:PORT:PROTO or [VIP]:PORT:PROTO key; egress port targets require enabled egress hooks. Targets may remain pending. Information changes can delete and recreate an existing policer; target-only changes conflict. Mode propagation, numeric narrowing, and effective burst/rate semantics have known implementation limitations; this is not an atomic general-purpose update.",
+        "description": "Configure a policer. Rule targets require an exact VIP:PORT:PROTO or [VIP]:PORT:PROTO key; egress port targets require enabled egress hooks. Targets may remain pending. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs; delete the policer and create it again to change it. Mode propagation, numeric narrowing, and effective burst/rate semantics have known implementation limitations; this is not an atomic general-purpose update.",
         "parameters": [
           {
             "description": "Attributes for Policy",
@@ -27519,7 +27519,7 @@ func init() {
     },
     "/config/firewall": {
       "post": {
-        "description": "Add a firewall rule. Ports and preference are 0..65535; protocol is 0..255. Zero port pairs and protocol zero mean wildcard. Nonzero port pairs require minimum \u003c= maximum; CIDR families must agree. Avoid conflicting terminal actions: precedence and independent doSnat side effects are not a safe one-action contract. Duplicate POST can change fwMark before returning conflict. Hardware expressibility admission does not establish hardware installation.",
+        "description": "Add a firewall rule. Ports and preference are 0..65535; protocol is 0..255. Zero port pairs and protocol zero mean wildcard. Nonzero port pairs require minimum \u003c= maximum; CIDR families must agree. Avoid conflicting terminal actions: precedence and independent doSnat side effects are not a safe one-action contract. A POST of a listed rule answers 409 and changes nothing, whether its fwMark is the same or another; delete the rule and create it again to change its mark. One exception: a listed rule whose fwMark has 0x80000000 or 0x40000000 set, as the rules have that the gateway makes for a load-balancer rule, still takes the fwMark of the POST before the 409. Hardware expressibility admission does not establish hardware installation.",
         "summary": "Create a new firewall config",
         "parameters": [
           {
@@ -31835,7 +31835,7 @@ func init() {
     },
     "/config/mirror": {
       "post": {
-        "description": "Configure a mirror object. The inspected implementation provides a port-attached SPAN programming path; rule attachment and ERSPAN are not implemented end-to-end. RSPAN currently rejects nonzero VLAN IDs. Datapath failures can be ignored during creation, and changed information may delete and recreate an existing object while target-only changes conflict.",
+        "description": "Configure a mirror object. The inspected implementation provides a port-attached SPAN programming path; rule attachment and ERSPAN are not implemented end-to-end. RSPAN currently rejects nonzero VLAN IDs. Datapath failures can be ignored during creation. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs; delete the mirror and create it again to change it.",
         "summary": "Create a new Mirror config",
         "parameters": [
           {
@@ -32760,7 +32760,7 @@ func init() {
     },
     "/config/policy": {
       "post": {
-        "description": "Configure a policer. Rule targets require an exact VIP:PORT:PROTO or [VIP]:PORT:PROTO key; egress port targets require enabled egress hooks. Targets may remain pending. Information changes can delete and recreate an existing policer; target-only changes conflict. Mode propagation, numeric narrowing, and effective burst/rate semantics have known implementation limitations; this is not an atomic general-purpose update.",
+        "description": "Configure a policer. Rule targets require an exact VIP:PORT:PROTO or [VIP]:PORT:PROTO key; egress port targets require enabled egress hooks. Targets may remain pending. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs; delete the policer and create it again to change it. Mode propagation, numeric narrowing, and effective burst/rate semantics have known implementation limitations; this is not an atomic general-purpose update.",
         "summary": "Create a new Policy QoS config",
         "parameters": [
           {
@@ -39513,7 +39513,7 @@ func init() {
       }
     },
     "FirewallEntry": {
-      "description": "Firewall match tuple plus action options. POST is not a general replacement: a duplicate can update fwMark and still return conflict. DELETE identifies the exact normalized tuple, including preference. Validate action exclusivity and range ordering in clients while the implementation gaps remain open.",
+      "description": "Firewall match tuple plus action options. POST is not a replacement: a POST of a listed rule answers 409 and changes nothing, with the one exception described for fwMark. DELETE identifies the exact normalized tuple, including preference. Validate action exclusivity and range ordering in clients while the implementation gaps remain open.",
       "type": "object",
       "required": [
         "ruleArguments",
@@ -39549,7 +39549,7 @@ func init() {
           "type": "boolean"
         },
         "fwMark": {
-          "description": "Packet mark, narrowed to uint32 without complete bounds or reserved-bit validation. Explicit mark must be zero for SNAT; duplicate POST can change this value before returning conflict.",
+          "description": "Packet mark, narrowed to uint32 without complete bounds or reserved-bit validation. Explicit mark must be zero for SNAT; a POST of a listed rule with another mark is refused with 409 and the stored mark stays, unless the stored mark has 0x80000000 or 0x40000000 set, as the rules have that the gateway makes for a load-balancer rule: then the mark of the POST is stored before the 409.",
           "type": "integer"
         },
         "onDefault": {
@@ -46480,7 +46480,7 @@ func init() {
       }
     },
     "MirrorEntry": {
-      "description": "Mirror configuration, not proof of active mirroring. Port-attached SPAN has an implementation path; rule attachment and ERSPAN are not implemented end-to-end. The attachment enum is not translated correctly for rule attachment, nonzero RSPAN VLAN is rejected, and tunnel IDs narrow without bounds checks. Information changes can delete and recreate an object; target-only changes conflict.",
+      "description": "Mirror configuration, not proof of active mirroring. Port-attached SPAN has an implementation path; rule attachment and ERSPAN are not implemented end-to-end. The attachment enum is not translated correctly for rule attachment, nonzero RSPAN VLAN is rejected, and tunnel IDs narrow without bounds checks. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs.",
       "type": "object",
       "required": [
         "mirrorIdent",

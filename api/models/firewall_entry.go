@@ -14,7 +14,7 @@ import (
 	"github.com/go-openapi/validate"
 )
 
-// FirewallEntry Firewall match tuple plus action options. POST is not a general replacement: a duplicate can update fwMark and still return conflict. DELETE identifies the exact normalized tuple, including preference. Validate action exclusivity and range ordering in clients while the implementation gaps remain open.
+// FirewallEntry Firewall match tuple plus action options. POST is not a replacement: a POST of a listed rule answers 409 and changes nothing, with the one exception described for fwMark. DELETE identifies the exact normalized tuple, including preference. Validate action exclusivity and range ordering in clients while the implementation gaps remain open.
 //
 // swagger:model FirewallEntry
 type FirewallEntry struct {
