@@ -3,7 +3,7 @@
   "scope": "LoadbalanceEntry fields and AI KV inventory query parameters; not a test-coverage claim",
   "sourceSha256": {
     "swagger-extras.yml": "ce71c78472c97eafcacacc097f1cd99f62ece70f78ec09a514a029dd53abac1c",
-    "swagger.yml": "5038ec2751f26c190cf7cd90ce66b99d5e7526f0cd6646d8d43081523bd68277"
+    "swagger.yml": "c64475366f756abf4b812a38175372242b7fa168317b867ffcd0d9ac16fb5778"
   },
   "fields": [
     {
