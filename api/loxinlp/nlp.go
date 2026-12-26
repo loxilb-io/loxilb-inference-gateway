@@ -574,12 +574,12 @@ func AddVLANMemberNoHook(vlanid int, intfName string, tagged bool) error {
 	var VlanDevName string
 	// Check Vlan interface has been added.
 	VlanBridgeName := fmt.Sprintf("vlan%d", vlanid)
-	VlanLink, err := nlp.LinkByName(VlanBridgeName)
+	VlanLink, err := vlanMemberLinkByName(VlanBridgeName)
 	if err != nil {
 		tk.LogIt(tk.LogWarning, "nlp: Vlan Bridge finding Fail\n")
 		return err
 	}
-	ParentInterface, err := nlp.LinkByName(intfName)
+	ParentInterface, err := vlanMemberLinkByName(intfName)
 	if err != nil {
 		tk.LogIt(tk.LogWarning, "nlp: Parent interface finding Fail\n")
 		return err
@@ -593,7 +593,7 @@ func AddVLANMemberNoHook(vlanid int, intfName string, tagged bool) error {
 			},
 			VlanId: vlanid,
 		}
-		if err := nlp.LinkAdd(VlanDev); err != nil {
+		if err := vlanMemberLinkAdd(VlanDev); err != nil {
 			tk.LogIt(tk.LogWarning, "nlp: failed to create VlanDev: [ %v ] with the error: %s\n", VlanDev, err)
 			return err
 		}
@@ -601,11 +601,25 @@ func AddVLANMemberNoHook(vlanid int, intfName string, tagged bool) error {
 		VlanDevName = intfName
 	}
 
-	VlanDevNonPointer, _ := nlp.LinkByName(VlanDevName)
-	nlp.LinkSetUp(VlanDevNonPointer)
-	err = nlp.LinkSetMaster(VlanDevNonPointer, VlanLink)
+	VlanDevNonPointer, _ := vlanMemberLinkByName(VlanDevName)
+	parentWasUp := ParentInterface.Attrs().Flags&net.FlagUp != 0
+	vlanMemberLinkSetUp(VlanDevNonPointer)
+	err = vlanMemberLinkSetMaster(VlanDevNonPointer, VlanLink)
 	if err != nil {
 		tk.LogIt(tk.LogWarning, "nlp: failed to master: [ %v ] with the error: %s\n", VlanDevNonPointer, err)
+		// A failed attach leaves nothing of itself: the sub-interface it
+		// created is deleted, and a parent it set up is set down again.
+		// A parent that was up before is left up. The attach's error is
+		// the one returned; a clean-up that fails is logged.
+		if tagged {
+			if derr := vlanMemberLinkDel(VlanDevNonPointer); derr != nil {
+				tk.LogIt(tk.LogError, "nlp: %s is left behind after the failed attach: %s\n", VlanDevName, derr)
+			}
+		} else if !parentWasUp {
+			if derr := vlanMemberLinkSetDown(VlanDevNonPointer); derr != nil {
+				tk.LogIt(tk.LogError, "nlp: %s is left up after the failed attach: %s\n", VlanDevName, derr)
+			}
+		}
 		return err
 	}
 
@@ -2406,3 +2420,15 @@ func NlpInit(bgpPeerMode bool, blackList, whitelist string, ipvsCompat bool) *Nl
 
 	return nNl
 }
+
+// The link calls of AddVLANMemberNoHook are variables so that a test can
+// stand in for the kernel.
+var vlanMemberLinkByName = nlp.LinkByName
+var vlanMemberLinkAdd = nlp.LinkAdd
+var vlanMemberLinkSetUp = nlp.LinkSetUp
+var vlanMemberLinkSetMaster = nlp.LinkSetMaster
+
+// The two calls that take back what a failed attach leaves. Nothing calls
+// them yet.
+var vlanMemberLinkDel = nlp.LinkDel
+var vlanMemberLinkSetDown = nlp.LinkSetDown

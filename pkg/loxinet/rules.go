@@ -2149,7 +2149,7 @@ addFw:
 		fwarg.DstIP = "::/0"
 	}
 	fwOpts := cmn.FwOptArg{Allow: true, Mark: srcElem.lbmark | SrcChkFwMark}
-	_, err = R.AddFwRule(fwarg, fwOpts)
+	_, err = R.addFwRule(fwarg, fwOpts, true)
 	if err != nil {
 		if !strings.Contains(err.Error(), "fwrule-exists") {
 			R.srcMark.PutCounter(srcElem.mark)
@@ -2196,7 +2196,7 @@ func (R *RuleH) deleteAllowedLbSrc(CIDR string, lbMark uint32) error {
 		srcElem.lbmark &= ^(1 << lbMark)
 		fwarg := cmn.FwRuleArg{SrcIP: srcElem.srcPref.String()}
 		fwOpts := cmn.FwOptArg{Allow: true, Mark: srcElem.lbmark | SrcChkFwMark}
-		R.AddFwRule(fwarg, fwOpts)
+		R.addFwRule(fwarg, fwOpts, true)
 		tk.LogIt(tk.LogInfo, "updated allowed-cidr %s : 0x%x\n", srcElem.srcPref.String(), srcElem.lbmark)
 
 	}
@@ -2309,7 +2309,7 @@ func (R *RuleH) syncProxySrcFence(r *ruleEnt) error {
 	for _, fw := range adds {
 		isDrop := fw.Pref == lbProxySrcFenceDropPref
 		opts := cmn.FwOptArg{Allow: !isDrop, Drop: isDrop, Mark: SrcChkFwMark}
-		if _, err := R.AddFwRule(fw, opts); err != nil && !strings.Contains(err.Error(), "fwrule-exists") {
+		if _, err := R.addFwRule(fw, opts, true); err != nil && !strings.Contains(err.Error(), "fwrule-exists") {
 			tk.LogIt(tk.LogError, "lb-rule %s proxy src-fence add %s->%s pref %d failed: %v\n",
 				r.tuples.String(), fw.SrcIP, fw.DstIP, fw.Pref, err)
 			if firstErr == nil {
@@ -2356,7 +2356,7 @@ func (R *RuleH) addLbRuleWithFW(Dst string, dPortMin, dPortMax uint16, proto uin
 		fwarg.DstIP = Dst + "/128"
 	}
 	fwOpts := cmn.FwOptArg{Allow: true, Mark: lbMark<<16 | NatFwMark}
-	_, err := R.AddFwRule(fwarg, fwOpts)
+	_, err := R.addFwRule(fwarg, fwOpts, true)
 	if err != nil {
 		if !strings.Contains(err.Error(), "fwrule-exists") {
 			tk.LogIt(tk.LogError, "lbRuleWithFW failed to add fw %v:%s\n", fwarg, err)
@@ -6303,7 +6303,21 @@ func (R *RuleH) GetFwRule() ([]cmn.FwRuleMod, error) {
 
 // AddFwRule - Add a firewall rule. The rule details are passed in fwRule argument
 // it will return 0 and nil error, else appropriate return code and error string will be set
+// A listed rule is not changed by it: an add with another mark is refused.
+// The one exception is a listed rule whose mark carries NatFwMark or
+// SrcChkFwMark, which the gateway made for a load-balancer rule: it takes the
+// new mark as before, because a saved configuration lists such a rule and a
+// restore adds it again with the mark it was saved with.
 func (R *RuleH) AddFwRule(fwRule cmn.FwRuleArg, fwOptArgs cmn.FwOptArg) (int, error) {
+	return R.addFwRule(fwRule, fwOptArgs, false)
+}
+
+// addFwRule - AddFwRule for the callers inside this file as well. With remark
+// set, an add of a listed rule with another mark rewrites the stored mark
+// before it reports that the rule exists: the allowed-source list of a
+// load-balancer rule keeps one firewall rule per prefix and adds a bit to its
+// mark for every rule that allows the prefix.
+func (R *RuleH) addFwRule(fwRule cmn.FwRuleArg, fwOptArgs cmn.FwOptArg, remark bool) (int, error) {
 	var fwOpts ruleFwOpts
 	var l4src rule16RTuple
 	var l4dst rule16RTuple
@@ -6381,6 +6395,9 @@ func (R *RuleH) AddFwRule(fwRule cmn.FwRuleArg, fwOptArgs cmn.FwOptArg) (int, er
 	if eFw != nil {
 		if !fwOptArgs.DoSnat {
 			if eFw.act.action.(*ruleFwOpts).opt.fwMark != fwOptArgs.Mark {
+				if !remark && eFw.act.action.(*ruleFwOpts).opt.fwMark&(NatFwMark|SrcChkFwMark) == 0 {
+					return RuleExistsErr, errors.New("fwrule-exist error: cant modify the mark of an existing rule (delete and re-create)")
+				}
 				eFw.Fw2DP(DpRemove)
 				eFw.act.action.(*ruleFwOpts).opt.fwMark = fwOptArgs.Mark
 				eFw.Fw2DP(DpCreate)
@@ -6446,6 +6463,9 @@ func (R *RuleH) AddFwRule(fwRule cmn.FwRuleArg, fwOptArgs cmn.FwOptArg) (int, er
 	r.act.action = &fwOpts
 	r.ruleNum, err = R.tables[RtFw].Mark.GetMarker()
 	if err != nil {
+		if fwOptArgs.DoSnat && fwOpts.opt.onDflt {
+			R.DeleteRuleVIP(net.ParseIP(fwOpts.opt.snatIP))
+		}
 		tk.LogIt(tk.LogError, "fw-rule - %s:%s mark error\n", r.tuples.String(), r.act.String())
 		return RuleAllocErr, errors.New("rule-mark error")
 	}
@@ -6471,6 +6491,10 @@ func (R *RuleH) AddFwRule(fwRule cmn.FwRuleArg, fwOptArgs cmn.FwOptArg) (int, er
 
 		_, err := R.AddLbRule(servArg, nil, nil, nil, snatEP)
 		if err != nil {
+			R.tables[RtFw].Mark.ReleaseMarker(r.ruleNum)
+			if fwOpts.opt.onDflt {
+				R.DeleteRuleVIP(net.ParseIP(fwOpts.opt.snatIP))
+			}
 			tk.LogIt(tk.LogError, "fw-rule - %s:%s (%s) snat create error\n", r.tuples.String(), r.act.String(), err)
 			return RuleArgsErr, errors.New("rule-snat error")
 		}

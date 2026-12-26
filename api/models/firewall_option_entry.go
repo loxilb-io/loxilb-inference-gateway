@@ -29,7 +29,7 @@ type FirewallOptionEntry struct {
 	// Drop any matching rule
 	Drop bool `json:"drop,omitempty"`
 
-	// Packet mark, narrowed to uint32 without complete bounds or reserved-bit validation. Explicit mark must be zero for SNAT; duplicate POST can change this value before returning conflict.
+	// Packet mark, narrowed to uint32 without complete bounds or reserved-bit validation. Explicit mark must be zero for SNAT; a POST of a listed rule with another mark is refused with 409 and the stored mark stays, unless the stored mark has 0x80000000 or 0x40000000 set, as the rules have that the gateway makes for a load-balancer rule: then the mark of the POST is stored before the 409.
 	FwMark int64 `json:"fwMark,omitempty"`
 
 	// Trigger only on default cases

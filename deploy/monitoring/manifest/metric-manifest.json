@@ -1,8 +1,8 @@
 {
  "schema_version": 1,
  "provenance": {
-  "generated_at": "2026-12-23T06:11:22+00:00",
-  "source_revision": "5ebf4e2f74c0d6fbc8c54ff8872488074a338b84"
+  "generated_at": "2026-12-24T10:21:16+00:00",
+  "source_revision": "d69e6186aa151c4ee36e150b4eb1b4283fb9ca85"
  },
  "contract": {
   "total": 368,
@@ -7098,24 +7098,24 @@
      "symbol": "applySnapshotBoot",
      "kind": "func",
      "file": "api/loxinlp/nlp.go",
-     "def_line": 1941,
-     "call_line": 1975,
+     "def_line": 1955,
+     "call_line": 1989,
      "calls": "PreparePendingBGP"
     },
     {
      "symbol": "LbSessionGet",
      "kind": "func",
      "file": "api/loxinlp/nlp.go",
-     "def_line": 2161,
-     "call_line": 2218,
+     "def_line": 2175,
+     "call_line": 2232,
      "calls": "applySnapshotBoot"
     },
     {
      "symbol": "NlpInit",
      "kind": "func",
      "file": "api/loxinlp/nlp.go",
-     "def_line": 2331,
-     "call_line": 2401,
+     "def_line": 2345,
+     "call_line": 2415,
      "calls": "LbSessionGet",
      "note": "launched as a goroutine; LbSessionGet(done) runs the boot config replay"
     },
@@ -7172,8 +7172,8 @@
      "symbol": "LbSessionGet",
      "kind": "func",
      "file": "api/loxinlp/nlp.go",
-     "def_line": 2161,
-     "call_line": 2188,
+     "def_line": 2175,
+     "call_line": 2202,
      "calls": "BootConfigConflictInc",
      "note": "boot config replay; increments only when both snapshot.json and legacy *.txt artifacts exist and newest-wins arbitration ran"
     },
@@ -7181,8 +7181,8 @@
      "symbol": "NlpInit",
      "kind": "func",
      "file": "api/loxinlp/nlp.go",
-     "def_line": 2331,
-     "call_line": 2401,
+     "def_line": 2345,
+     "call_line": 2415,
      "calls": "LbSessionGet",
      "note": "launched as a goroutine; LbSessionGet(done) runs the boot config replay"
     },
@@ -7237,8 +7237,8 @@
      "symbol": "LbSessionGet",
      "kind": "func",
      "file": "api/loxinlp/nlp.go",
-     "def_line": 2161,
-     "call_line": 2241,
+     "def_line": 2175,
+     "call_line": 2255,
      "calls": "RecordBootLegacyFallback",
      "note": "boot replay fell back to the legacy *.txt artifacts because no usable snapshot.json was present"
     },
@@ -7246,8 +7246,8 @@
      "symbol": "NlpInit",
      "kind": "func",
      "file": "api/loxinlp/nlp.go",
-     "def_line": 2331,
-     "call_line": 2401,
+     "def_line": 2345,
+     "call_line": 2415,
      "calls": "LbSessionGet",
      "note": "launched as a goroutine; LbSessionGet(done) runs the boot config replay"
     },
@@ -18767,16 +18767,16 @@
      "symbol": "quarantineBootSnapshot",
      "kind": "func",
      "file": "api/loxinlp/nlp.go",
-     "def_line": 2070,
-     "call_line": 2071,
+     "def_line": 2084,
+     "call_line": 2085,
      "calls": "QuarantinePersisted"
     },
     {
      "symbol": "applySnapshotBoot",
      "kind": "func",
      "file": "api/loxinlp/nlp.go",
-     "def_line": 1941,
-     "call_line": 1949,
+     "def_line": 1955,
+     "call_line": 1963,
      "calls": "quarantineBootSnapshot",
      "note": "one of three quarantine sites: unreadable snapshot (:1805), restore-engine construction failure (:1826), and a restore that reported errors (:1854)"
     },
@@ -18784,16 +18784,16 @@
      "symbol": "LbSessionGet",
      "kind": "func",
      "file": "api/loxinlp/nlp.go",
-     "def_line": 2161,
-     "call_line": 2218,
+     "def_line": 2175,
+     "call_line": 2232,
      "calls": "applySnapshotBoot"
     },
     {
      "symbol": "NlpInit",
      "kind": "func",
      "file": "api/loxinlp/nlp.go",
-     "def_line": 2331,
-     "call_line": 2401,
+     "def_line": 2345,
+     "call_line": 2415,
      "calls": "LbSessionGet",
      "note": "launched as a goroutine; LbSessionGet(done) runs the boot config replay"
     },

@@ -306,6 +306,11 @@ func (h *IPsecH) NetIPsecTunnelAdd(tm *cmn.IPsecTunnelMod) (int, error) {
 		tk.LogIt(tk.LogInfo, "[IPsec] Generating secrets file...\n")
 		if err := h.generateStrongSwanSecrets(tm.Name, tm.PSK, tm.LocalIP, tm.RemoteIP, tm.LocalID, tm.RemoteID, tm.Auto); err != nil {
 			delete(h.tunnels, tm.Name)
+			// The config written above holds the refused tunnel: write it
+			// again from the tunnels that remain.
+			if cfgErr := h.generateStrongSwanConfig(); cfgErr != nil {
+				tk.LogIt(tk.LogError, "[IPsec] Tunnel %s was refused, and the config could not be written again without it (%v): its conn section is left in the config file\n", tm.Name, cfgErr)
+			}
 			h.mutex.Unlock()
 			tk.LogIt(tk.LogError, "[IPsec] Secrets generation failed: %v\n", err)
 			return IPsecStrongSwanErr, err
@@ -411,13 +416,6 @@ func (h *IPsecH) NetIPsecTunnelUpdate(tm *cmn.IPsecTunnelMod) (int, error) {
 		return IPsecConfigErr, err
 	}
 
-	// Remove the old PSK entry - identifiers may have changed
-	if oldTunnel.AuthMode == "psk" {
-		if err := h.removeSecretsEntry(oldTunnel.LocalIP, oldTunnel.RemoteIP, oldTunnel.LocalID, oldTunnel.RemoteID, oldTunnel.Auto); err != nil {
-			tk.LogIt(tk.LogWarning, "[IPsec] Failed to remove old secrets entry: %v\n", err)
-		}
-	}
-
 	tunnel := &cmn.IPsecTunnel{
 		IPsecTunnelMod: *tm,
 		State:          oldTunnel.State,
@@ -439,12 +437,31 @@ func (h *IPsecH) NetIPsecTunnelUpdate(tm *cmn.IPsecTunnelMod) (int, error) {
 		return IPsecStrongSwanErr, err
 	}
 
+	// Remove the old PSK entry - identifiers may have changed. Only now,
+	// with the config written: a config that cannot be written leaves the
+	// secrets as they were.
+	if oldTunnel.AuthMode == "psk" {
+		if err := h.removeSecretsEntry(oldTunnel.LocalIP, oldTunnel.RemoteIP, oldTunnel.LocalID, oldTunnel.RemoteID, oldTunnel.Auto); err != nil {
+			tk.LogIt(tk.LogWarning, "[IPsec] Failed to remove old secrets entry: %v\n", err)
+		}
+	}
+
 	// Old PSK entry was removed above, so a reload of secrets is needed
 	// even when the new tunnel no longer uses PSK
 	secretsUpdated := oldTunnel.AuthMode == "psk"
 	if tm.AuthMode == "psk" && tm.PSK != "" {
 		if err := h.generateStrongSwanSecrets(tm.Name, tm.PSK, tm.LocalIP, tm.RemoteIP, tm.LocalID, tm.RemoteID, tm.Auto); err != nil {
 			h.tunnels[tm.Name] = oldTunnel
+			// Put back what this update changed: the config of the stored
+			// tunnel and its secret entry.
+			if cfgErr := h.generateStrongSwanConfig(); cfgErr != nil {
+				tk.LogIt(tk.LogError, "[IPsec] Update of tunnel %s was refused, and the config of the stored tunnel could not be written again (%v): the config file describes the refused update\n", tm.Name, cfgErr)
+			}
+			if oldTunnel.AuthMode == "psk" && oldTunnel.PSK != "" {
+				if secErr := h.generateStrongSwanSecrets(oldTunnel.Name, oldTunnel.PSK, oldTunnel.LocalIP, oldTunnel.RemoteIP, oldTunnel.LocalID, oldTunnel.RemoteID, oldTunnel.Auto); secErr != nil {
+					tk.LogIt(tk.LogError, "[IPsec] Update of tunnel %s was refused, and the secret of the stored tunnel could not be written back (%v): the secrets file may lack its entry\n", tm.Name, secErr)
+				}
+			}
 			h.mutex.Unlock()
 			tk.LogIt(tk.LogError, "[IPsec] Secrets generation failed: %v\n", err)
 			return IPsecStrongSwanErr, err

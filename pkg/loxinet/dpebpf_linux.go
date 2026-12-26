@@ -3888,7 +3888,7 @@ func (e *DpEbpfH) DpSecurityRateConfigSet(config SecurityRateConfig) error {
 	}
 
 	// Get config map file descriptor
-	configFd := C.llb_map2fd(C.int(C.get_security_rate_config_map_id()))
+	configFd := secRateConfigMapFd()
 	if configFd < 0 {
 		return fmt.Errorf("failed to get security rate config map fd")
 	}
@@ -3926,7 +3926,7 @@ func (e *DpEbpfH) DpSecurityRateConfigSet(config SecurityRateConfig) error {
 
 	// Read current config to get version
 	var newVersion uint32 = 1
-	if C.bpf_map_lookup_elem(C.int(configFd), unsafe.Pointer(&key), unsafe.Pointer(&currentCfg)) == 0 {
+	if secRateConfigLookup(configFd, unsafe.Pointer(&key), unsafe.Pointer(&currentCfg)) == 0 {
 		// Increment version for per-CPU cache invalidation
 		newVersion = currentCfg.Version + 1
 		if newVersion == 0 {
@@ -3981,93 +3981,88 @@ func (e *DpEbpfH) DpSecurityRateConfigSet(config SecurityRateConfig) error {
 		cfgData.UDPBandwidthThreshold = 100 * 1024 * 1024 // 100 MB/sec
 	}
 
-	// Update eBPF map at index 0 (CONFIG_INDEX)
-	// Pattern: Following llb_add_map_elem wrapper used throughout this file
-	ret := C.bpf_map_update_elem(C.int(configFd),
-		unsafe.Pointer(&key),
-		unsafe.Pointer(&cfgData),
-		C.BPF_ANY)
-
-	if ret != 0 {
-		return fmt.Errorf("failed to update security rate config map: ret=%d", ret)
-	}
-
-	tk.LogIt(tk.LogInfo, "[DPEBPF] Security rate config updated: version=%d syn=%v(%d/%d) conn=%v(%d) udp=%v(%d/%d)\n",
-		newVersion,
-		config.SYNEnabled, cfgData.SynThreshold, cfgData.CookieThreshold,
-		config.ConnRateEnabled, cfgData.ConnRateThreshold,
-		config.UDPEnabled, cfgData.UDPPktThreshold, cfgData.UDPBandwidthThreshold)
-
-	// Handle whitelist map: remove only old security rate whitelist entries, then add new ones
+	// The allow list is programmed first and the config entry is written last,
+	// and no entry of the previous set is removed before both are in place: a
+	// set that is refused leaves the datapath with the config and the allow
+	// list of the set before it.
 	// NOTE: We must NOT clear all entries because the whitelist map is shared with IP Filter (P0-7)
 	// v4 and v6 CIDRs go to their family-specific tries (same split as DpIPFilterMod).
 	mapNum := C.int(C.LL_DP_IP_WHITELIST_MAP)
 	mapNum6 := C.int(C.LL_DP_IP_WHITELIST6_MAP)
-	whitelistFd := C.llb_map2fd(mapNum)
+	whitelistFd := secRateWhitelistMapFd(int(mapNum))
 	if whitelistFd < 0 {
 		tk.LogIt(tk.LogWarning, "[DPEBPF] Whitelist map not available (fd=%d)\n", whitelistFd)
-	} else {
-		// Remove only the whitelist entries that were previously added by security rate config
-		// Get the previously configured whitelist IPs from mh.securityRateConfig
-		if len(e.prevSecurityRateWhitelistIPs) > 0 {
-			tk.LogIt(tk.LogInfo, "[DPEBPF] Removing %d previous security rate whitelist entries\n", len(e.prevSecurityRateWhitelistIPs))
+	}
 
-			for _, ipCIDR := range e.prevSecurityRateWhitelistIPs {
-				// Parse CIDR string
-				_, ipNet, err := net.ParseCIDR(ipCIDR)
-				if err != nil {
-					tk.LogIt(tk.LogWarning, "[DPEBPF] Invalid previous whitelist IP CIDR '%s': %v\n", ipCIDR, err)
-					continue
-				}
+	// removeWhitelistEntries takes the given security rate whitelist entries out
+	// of their family-specific trie.
+	removeWhitelistEntries := func(cidrs []string) {
+		for _, ipCIDR := range cidrs {
+			// Parse CIDR string
+			_, ipNet, err := net.ParseCIDR(ipCIDR)
+			if err != nil {
+				tk.LogIt(tk.LogWarning, "[DPEBPF] Invalid previous whitelist IP CIDR '%s': %v\n", ipCIDR, err)
+				continue
+			}
 
-				// Prepare LPM trie key
-				key := (*C.struct_dp_ip_filter_key)(C.malloc(C.sizeof_struct_dp_ip_filter_key))
-				if key == nil {
-					tk.LogIt(tk.LogError, "[DPEBPF] Failed to allocate key memory for removal\n")
-					continue
-				}
+			// Prepare LPM trie key
+			key := (*C.struct_dp_ip_filter_key)(C.malloc(C.sizeof_struct_dp_ip_filter_key))
+			if key == nil {
+				tk.LogIt(tk.LogError, "[DPEBPF] Failed to allocate key memory for removal\n")
+				continue
+			}
 
-				C.memset(unsafe.Pointer(key), 0, C.sizeof_struct_dp_ip_filter_key)
+			C.memset(unsafe.Pointer(key), 0, C.sizeof_struct_dp_ip_filter_key)
 
-				// Set prefix length
-				ones, bits := ipNet.Mask.Size()
-				key.prefixlen = C.uint(ones)
+			// Set prefix length
+			ones, bits := ipNet.Mask.Size()
+			key.prefixlen = C.uint(ones)
 
-				if bits == 32 {
-					// IPv4
-					ip4 := ipNet.IP.To4()
-					if ip4 == nil {
-						C.free(unsafe.Pointer(key))
-						continue
-					}
-					dataPtr := getPtrOffset(unsafe.Pointer(key), C.sizeof_uint)
-					C.memcpy(dataPtr, unsafe.Pointer(&ip4[0]), 4)
-				} else if bits == 128 {
-					// IPv6
-					ip6 := ipNet.IP.To16()
-					if ip6 == nil {
-						C.free(unsafe.Pointer(key))
-						continue
-					}
-					dataPtr := getPtrOffset(unsafe.Pointer(key), C.sizeof_uint)
-					C.memcpy(dataPtr, unsafe.Pointer(&ip6[0]), 16)
-				} else {
+			if bits == 32 {
+				// IPv4
+				ip4 := ipNet.IP.To4()
+				if ip4 == nil {
 					C.free(unsafe.Pointer(key))
 					continue
 				}
-
-				// Delete the entry from its family-specific trie
-				entMap := mapNum
-				if bits == 128 {
-					entMap = mapNum6
+				dataPtr := getPtrOffset(unsafe.Pointer(key), C.sizeof_uint)
+				C.memcpy(dataPtr, unsafe.Pointer(&ip4[0]), 4)
+			} else if bits == 128 {
+				// IPv6
+				ip6 := ipNet.IP.To16()
+				if ip6 == nil {
+					C.free(unsafe.Pointer(key))
+					continue
 				}
-				C.llb_del_map_elem(entMap, unsafe.Pointer(key))
-				tk.LogIt(tk.LogDebug, "[DPEBPF] Removed previous security rate whitelist entry: %s\n", ipCIDR)
-
+				dataPtr := getPtrOffset(unsafe.Pointer(key), C.sizeof_uint)
+				C.memcpy(dataPtr, unsafe.Pointer(&ip6[0]), 16)
+			} else {
 				C.free(unsafe.Pointer(key))
+				continue
 			}
+
+			// Delete the entry from its family-specific trie
+			entMap := mapNum
+			if bits == 128 {
+				entMap = mapNum6
+			}
+			secRateWhitelistDel(int(entMap), unsafe.Pointer(key))
+			tk.LogIt(tk.LogDebug, "[DPEBPF] Removed previous security rate whitelist entry: %s\n", ipCIDR)
+
+			C.free(unsafe.Pointer(key))
 		}
 	}
+
+	// The prefixes the previous set programmed. An entry of this set that is
+	// among them was not added by this call, and a refused set leaves it.
+	prevPrefixes := make(map[string]bool, len(e.prevSecurityRateWhitelistIPs))
+	for _, ipCIDR := range e.prevSecurityRateWhitelistIPs {
+		if _, ipNet, err := net.ParseCIDR(ipCIDR); err == nil {
+			prevPrefixes[ipNet.String()] = true
+		}
+	}
+	newPrefixes := make(map[string]bool, len(config.WhitelistIPs))
+	var addedByThisSet []string
 
 	// Populate whitelist map if WhitelistIPs are provided
 	whitelistFailures := 0
@@ -4143,13 +4138,17 @@ func (e *DpEbpfH) DpSecurityRateConfigSet(config SecurityRateConfig) error {
 			if bits == 128 {
 				entMap = mapNum6
 			}
-			addRet := C.llb_add_map_elem(entMap, unsafe.Pointer(key), unsafe.Pointer(rule))
+			addRet := secRateWhitelistAdd(int(entMap), unsafe.Pointer(key), unsafe.Pointer(rule))
 			if addRet != 0 {
 				whitelistFailures++
 				tk.LogIt(tk.LogError, "[DPEBPF] *** FAILED to add whitelist entry '%s': ret=%d, mapNum=%d ***\n", ipCIDR, addRet, entMap)
 			} else {
 				tk.LogIt(tk.LogInfo, "[DPEBPF] ✓ Successfully added whitelist entry: %s (prefix=%d, action=%d, zone=%d, priority=%d)\n",
 					ipCIDR, ones, rule.action, rule.zone, rule.priority)
+				newPrefixes[ipNet.String()] = true
+				if !prevPrefixes[ipNet.String()] {
+					addedByThisSet = append(addedByThisSet, ipCIDR)
+				}
 			}
 
 			C.free(unsafe.Pointer(key))
@@ -4157,16 +4156,54 @@ func (e *DpEbpfH) DpSecurityRateConfigSet(config SecurityRateConfig) error {
 		}
 	}
 
-	// Save the current whitelist IPs for next update/delete
-	e.prevSecurityRateWhitelistIPs = make([]string, len(config.WhitelistIPs))
-	copy(e.prevSecurityRateWhitelistIPs, config.WhitelistIPs)
-
 	// Fail closed: a partially-programmed whitelist means some "protected"
 	// clients would be rate-limited anyway. Surface it as an API error.
+	// The entries this call added are taken out again; nothing else was changed.
 	if whitelistFailures > 0 {
+		if whitelistFd >= 0 {
+			removeWhitelistEntries(addedByThisSet)
+		}
 		return fmt.Errorf("failed to program %d of %d whitelist entries into datapath",
 			whitelistFailures, len(config.WhitelistIPs))
 	}
+
+	// Update eBPF map at index 0 (CONFIG_INDEX)
+	// Pattern: Following llb_add_map_elem wrapper used throughout this file
+	ret := secRateConfigUpdate(configFd,
+		unsafe.Pointer(&key),
+		unsafe.Pointer(&cfgData),
+	)
+
+	if ret != 0 {
+		if whitelistFd >= 0 {
+			removeWhitelistEntries(addedByThisSet)
+		}
+		return fmt.Errorf("failed to update security rate config map: ret=%d", ret)
+	}
+
+	tk.LogIt(tk.LogInfo, "[DPEBPF] Security rate config updated: version=%d syn=%v(%d/%d) conn=%v(%d) udp=%v(%d/%d)\n",
+		newVersion,
+		config.SYNEnabled, cfgData.SynThreshold, cfgData.CookieThreshold,
+		config.ConnRateEnabled, cfgData.ConnRateThreshold,
+		config.UDPEnabled, cfgData.UDPPktThreshold, cfgData.UDPBandwidthThreshold)
+
+	// Remove the entries of the previous set that this one no longer lists.
+	if whitelistFd >= 0 {
+		var stale []string
+		for _, ipCIDR := range e.prevSecurityRateWhitelistIPs {
+			if _, ipNet, err := net.ParseCIDR(ipCIDR); err == nil && !newPrefixes[ipNet.String()] {
+				stale = append(stale, ipCIDR)
+			}
+		}
+		if len(stale) > 0 {
+			tk.LogIt(tk.LogInfo, "[DPEBPF] Removing %d previous security rate whitelist entries\n", len(stale))
+			removeWhitelistEntries(stale)
+		}
+	}
+
+	// Save the current whitelist IPs for next update/delete
+	e.prevSecurityRateWhitelistIPs = make([]string, len(config.WhitelistIPs))
+	copy(e.prevSecurityRateWhitelistIPs, config.WhitelistIPs)
 
 	return nil
 }
@@ -6351,4 +6388,30 @@ func goCStrCopy(dst *C.char, cap C.int, s string) {
 		buf[i] = C.char(b[i])
 	}
 	buf[len(b)] = 0
+}
+
+// The map calls of DpSecurityRateConfigSet are variables, one per call, so
+// that a test can stand in for the kernel maps.
+var secRateConfigMapFd = func() int {
+	return int(C.llb_map2fd(C.int(C.get_security_rate_config_map_id())))
+}
+
+var secRateConfigLookup = func(fd int, key, value unsafe.Pointer) int {
+	return int(C.bpf_map_lookup_elem(C.int(fd), key, value))
+}
+
+var secRateConfigUpdate = func(fd int, key, value unsafe.Pointer) int {
+	return int(C.bpf_map_update_elem(C.int(fd), key, value, C.BPF_ANY))
+}
+
+var secRateWhitelistMapFd = func(mapNum int) int {
+	return int(C.llb_map2fd(C.int(mapNum)))
+}
+
+var secRateWhitelistDel = func(mapNum int, key unsafe.Pointer) {
+	C.llb_del_map_elem(C.int(mapNum), key)
+}
+
+var secRateWhitelistAdd = func(mapNum int, key, value unsafe.Pointer) int {
+	return int(C.llb_add_map_elem(C.int(mapNum), key, value))
 }

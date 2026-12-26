@@ -77,6 +77,21 @@ inference-gateway delta is enumerated in detail.
 
 ### Changed
 
+- A POST that names a listed firewall rule, mirror or policer no longer
+  changes it, with one exception for firewall rules named at the end.
+  `POST /config/firewall` of a listed rule with another `fwMark`,
+  `POST /config/mirror` under a listed name with other mirror information
+  and `POST /config/policy` under a listed name with other policer
+  information answer 409 and leave the entry as it is (the firewall rule's
+  mark was rewritten before the 409; the mirror and the policer were
+  deleted and created again with 200). Delete the entry and create it again
+  to change it. A POST of an entry exactly as it is listed answers 409 as
+  before. The exception: a listed firewall rule whose mark has `0x80000000`
+  or `0x40000000` set, as the rules have that the gateway makes for a
+  load-balancer rule, still takes the mark of the POST before the 409. A
+  saved configuration lists such a rule, and a restore adds it again with
+  the mark it was saved with.
+
 - Management API answers that name their cause. Adding an address the
   interface already holds succeeds; a missing device answers 404 with its
   reason, a malformed address 400, and any other failure 500 with a log
@@ -236,6 +251,63 @@ inference-gateway delta is enumerated in detail.
   `path_match_mode` and `model_name`.
 
 ### Fixed
+
+- `POST /config/firewall` of a listed rule with another `fwMark` answered
+  409 and had already rewritten the stored mark and programmed it. The add
+  path served the gateway's own allowed-source list, which grows the mark of
+  a rule it owns, and the API reached the same branch. The API's add now
+  refuses before anything is changed, except for a listed rule whose mark
+  has one of the two reserved bits set (see Changed).
+
+- A source-NAT firewall rule that could not be created left its traces: the
+  reference on the translated address when no rule mark was left, and the
+  mark and that reference when the source-NAT rule itself was refused. Both
+  are now given back before the add answers.
+
+- `POST /config/bfd` of a first session that the session table refused
+  (for example `retryCount` 0) left the keepalive peer, source and interval
+  of the refused request in the gateway and BGP waiting for a role. Only
+  the "started" flag was reset. All of them now go back to what they were.
+
+- `POST /config/ipsec/tunnels` whose secret could not be written failed
+  and left the tunnel's `conn` section in the strongSwan config, where the
+  next reload would have loaded it. `PUT /config/ipsec/tunnels/{name}` that
+  failed removed the stored tunnel's secret (when the config could not be
+  written) or left the config describing the refused update (when the
+  secret could not be written). Only the in-memory tunnel was put back.
+  The config is now written again from the stored tunnels and the stored
+  secret is kept or written back; a clean-up that fails is logged with what
+  is left.
+
+- `POST /config/securityrate` with an allow-list entry that could not be
+  programmed answered an error after the new thresholds were written and
+  the previous allow list was removed, so the datapath enforced a
+  configuration that `GET /config/securityrate` did not report. The new
+  entries are now programmed first, the thresholds are written after them
+  and the entries the new list no longer names are removed last; a set that
+  fails takes out the entries it added and leaves the rest. While a list is
+  replaced the allow-list map holds the entries of both lists for a moment.
+  The map has 16384 entries per address family and also holds the IP
+  filter's allow entries; a list has at most 1024. So a replacement can be
+  refused, where it fitted before, when the map has less room than the new
+  entries the previous list did not hold.
+
+- `POST /config/ai/tenant/ratelimit` with limits and a class the gateway
+  refuses answered 400 and had already written the limits. The limits were
+  written before the class was checked. The class is now checked first, and
+  a refused body writes nothing.
+
+- `PUT /config/cert/{certId}` that failed left the new files in the managed
+  directory: after a rotation the data plane refused (400), or with the new
+  certificate beside the previous key when the key could not be written.
+  The files were replaced before the outcome was known. The files of the
+  entry are now put back as they were when the rotation fails.
+
+- A VLAN member add whose attach to the VLAN bridge failed left behind the
+  tagged sub-interface it had created, or left up a parent interface that
+  was down before. Nothing undid the steps before the attach. The
+  sub-interface is now deleted and such a parent is set down again; a
+  parent that was up stays up.
 
 - Reading the connection table from more than one place at a time could
   panic inside the gateway. `GET /config/conntrack/all`, the Prometheus

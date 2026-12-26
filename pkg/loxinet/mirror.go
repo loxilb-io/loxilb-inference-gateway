@@ -172,7 +172,7 @@ func (M *MirrH) MirrAdd(name string, mInfo cmn.MirrInfo, mObjArgs cmn.MirrObj) (
 
 	if found == true {
 		if MirrInfoCmp(&m.Info, &mInfo) == false {
-			M.MirrDelete(name)
+			return MirrExistsErr, errors.New("mirr-exist error: cant modify an existing mirror (delete and re-create)")
 		} else {
 			return MirrExistsErr, errors.New("mirr-exists error")
 		}

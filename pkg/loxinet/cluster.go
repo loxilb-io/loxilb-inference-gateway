@@ -806,6 +806,9 @@ func (ch *CIStateH) CIBFDSessionAdd(bm cmn.BFDMod) (int, error) {
 	defer ch.bfdCfgMtx.Unlock()
 
 	mh.mtx.Lock()
+	// What a first session overwrites, kept so that a refused one leaves it.
+	prevRemoteIP, prevSourceIP, prevInterval := ch.RemoteIP, ch.SourceIP, ch.Interval
+	prevRequireRole := mh.bgp != nil && mh.bgp.requireRole.Load()
 	bfdSessConfigArgs, first, err := ch.bfdSessionAddArgs(bm)
 	mh.mtx.Unlock()
 	if err != nil {
@@ -823,6 +826,10 @@ func (ch *CIStateH) CIBFDSessionAdd(bm cmn.BFDMod) (int, error) {
 		if first {
 			mh.mtx.Lock()
 			ch.SpawnKa = false
+			ch.RemoteIP, ch.SourceIP, ch.Interval = prevRemoteIP, prevSourceIP, prevInterval
+			if mh.bgp != nil {
+				mh.bgp.requireRole.Store(prevRequireRole)
+			}
 			mh.mtx.Unlock()
 		}
 		return -1, err

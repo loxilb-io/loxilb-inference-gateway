@@ -34,7 +34,7 @@ func NewPostConfigFirewall(ctx *middleware.Context, handler PostConfigFirewallHa
 
 # Create a new firewall config
 
-Add a firewall rule. Ports and preference are 0..65535; protocol is 0..255. Zero port pairs and protocol zero mean wildcard. Nonzero port pairs require minimum <= maximum; CIDR families must agree. Avoid conflicting terminal actions: precedence and independent doSnat side effects are not a safe one-action contract. Duplicate POST can change fwMark before returning conflict. Hardware expressibility admission does not establish hardware installation.
+Add a firewall rule. Ports and preference are 0..65535; protocol is 0..255. Zero port pairs and protocol zero mean wildcard. Nonzero port pairs require minimum <= maximum; CIDR families must agree. Avoid conflicting terminal actions: precedence and independent doSnat side effects are not a safe one-action contract. A POST of a listed rule answers 409 and changes nothing, whether its fwMark is the same or another; delete the rule and create it again to change its mark. One exception: a listed rule whose fwMark has 0x80000000 or 0x40000000 set, as the rules have that the gateway makes for a load-balancer rule, still takes the fwMark of the POST before the 409. Hardware expressibility admission does not establish hardware installation.
 */
 type PostConfigFirewall struct {
 	Context *middleware.Context
