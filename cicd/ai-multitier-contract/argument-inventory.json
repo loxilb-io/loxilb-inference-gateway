@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "scope": "LoadbalanceEntry fields and AI KV inventory query parameters; not a test-coverage claim",
   "sourceSha256": {
-    "swagger-extras.yml": "ce71c78472c97eafcacacc097f1cd99f62ece70f78ec09a514a029dd53abac1c",
-    "swagger.yml": "c64475366f756abf4b812a38175372242b7fa168317b867ffcd0d9ac16fb5778"
+    "swagger-extras.yml": "8ddc656806519e8aa56751b76b4fd67ccfb9fae2516007d95e01d9db6174fb35",
+    "swagger.yml": "9ea5a4fc64929a8e1b30c0202596b1720ca5ba217e243927f55117086a46ff50"
   },
   "fields": [
     {
@@ -642,7 +642,7 @@
       "id": "swagger.yml#/definitions/LoadbalanceEntry/serviceArguments/eppLastError",
       "required": false,
       "contract": {
-        "description": "Read-only: the last request-phase error the gateway got from this EPP (connection refused, deadline, NOT_SERVING, ...); empty once the connection is up again. Ignored on create or replace.",
+        "description": "Read-only: the last error on the gateway's connection to this EPP, from a request (connection refused, deadline, ...) or from a liveness check (it then begins with \"probe:\"). Cleared when eppState changes to up; an error recorded while eppState is up stays until the next such change. Ignored on create or replace.",
         "type": "string",
         "x-nullable": false
       }
@@ -661,7 +661,7 @@
       "id": "swagger.yml#/definitions/LoadbalanceEntry/serviceArguments/eppState",
       "required": false,
       "contract": {
-        "description": "Read-only, reported on GET for rules with an eppEndpoint: the gateway's connection to the EPP. up = the gRPC connection is ready; connecting = dialing or idle, not yet proven; down = the dial fails and gRPC is backing off; unknown = no connection attempted yet. Sampled every 5 seconds whether or not requests flow, so an idle EPP that dies is reported within a few seconds. Ignored on create or replace.",
+        "description": "Read-only, reported on GET for rules with an eppEndpoint: the gateway's connection to the EPP. up = the gRPC connection is ready and the EPP passed the last liveness check, which does not read the serving status in the answer; connecting = dialing, idle, or connected and not yet checked; down = the connection cannot be made, or the last liveness check failed. Checked every 5 seconds whether or not requests flow, so an idle EPP that dies is reported within a few seconds. Ignored on create or replace.",
         "type": "string",
         "x-nullable": false
       }

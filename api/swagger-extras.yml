@@ -642,17 +642,16 @@ paths:
         nothing to change" must now distinguish 400 (nothing was asked for)
         from 404 (the key is absent), and can obtain the old meaning by naming
         a field with its current value.
-        Implementation limitations: allowed_models and enabled use separate SQL
-        statements without a transaction. If the second update fails, the first
-        can remain committed and cache invalidation is skipped. A failure does
-        not establish rollback; re-read state before declaring the final outcome.
+        All fields a body names are written in one transaction: a request
+        answered 400, 404, 500 or 503 stores nothing. After a 504 the outcome is
+        unknown; read the key back. Implementation limitations:
         A concurrent deletion after lookup is not checked through affected-row
         counts. Successful updates evict local cached views synchronously; peer
         invalidation is best-effort, not cluster-wide acknowledgment. Model strings
         are stored as comma-separated text without lossless array encoding or
         item validation (see allowed_models). Direct cross-origin browser PATCH
         is also limited by the current CORS method list, which omits PATCH.
-        Atomic updates, strict body/model validation, and CORS support require
+        Strict body/model validation and CORS support require
         implementation changes; these descriptions do not supply those guarantees.
       parameters:
         - name: key_id
@@ -770,19 +769,13 @@ paths:
             acknowledgment or a guarantee against concurrent deletion.
         '400':
           description: >
-            Two classes reach this status and they differ in what they imply.
-            Refused BEFORE the key is looked up: empty/whitespace-only key_id,
-            a body that fails JSON decoding (including an incompatible field
-            type), and a body naming none of the eight patchable fields — an
-            empty object, a top-level null, an all-null body, or a body whose
-            only members are unrecognized names. That last group answered 204 in
-            earlier builds. Nothing is changed in this class and the key is
-            never consulted, so 400 must not be read as "the key exists".
-            Raised AFTER the lookup: a field value the store rejects as invalid.
-            Because allowed_models/enabled and the rate-limit fields are written
-            by separate statements without a transaction, such a 400 can follow
-            a committed first update, exactly as the 500 case describes. Do not
-            infer from 400 alone that the key is unchanged; re-read state.
+            Refused before the key is looked up; nothing is stored, and 400 must
+            not be read as "the key exists". The causes: an empty or
+            whitespace-only key_id; a body that fails JSON decoding (including
+            an incompatible field type); a body naming none of the eight
+            patchable fields — an empty object, a top-level null, an all-null
+            body, or a body whose only members are unrecognized names (204 in
+            earlier builds); a negative rate limit; an invalid class field.
           schema:
             $ref: '#/definitions/SimpleError'
         '401':
@@ -795,15 +788,13 @@ paths:
             $ref: '#/definitions/ManagementError'
         '404':
           description: >
-            Key lookup reported not found. The raw handler currently classifies
-            errors by the substring "not found" rather than a typed sentinel.
+            No key has this key_id; nothing is stored.
           schema:
             $ref: '#/definitions/SimpleError'
         '500':
           description: >
             Lookup or update failed outside the recognized store-unavailable cases.
-            A preceding model-list update may already be committed, with cache
-            invalidation skipped. Do not infer rollback from this status.
+            The transaction is rolled back; nothing is stored.
           schema:
             $ref: '#/definitions/SimpleError'
         '503':

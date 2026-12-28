@@ -37,7 +37,7 @@ func init() {
           "x-omitempty": false
         },
         "services": {
-          "description": "Services the objective applies to, as \"VIP:port\" with an IPv4 VIP and a port 1..65535, stored in canonical form (no leading zeros); at most 256. Empty means all",
+          "description": "Services the objective applies to, as \"VIP:port\" with an IPv4 VIP and a port 1..65535, stored sorted and in canonical form (no leading zeros). At most 256 entries; entries that name the same service count towards that limit and are then merged into one. Empty means all",
           "items": {
             "type": "string"
           },
@@ -282,7 +282,7 @@ func init() {
       "type": "object"
     },
     "ApiKeySummary": {
-      "description": "Metadata, not effective service-enforcement status. enabled=false is explicitly serialized; optional zero metadata can be absent. A list without nonempty tenant_id returns all keys; viewer authorization is not tenant scoped. DELETE permanently removes the key and returns 204, not reversible disabling. Positive per-key token quotas participate in the supported data-plane admission and usage-accounting path; readback alone does not establish effective enforcement for every service or protocol.",
+      "description": "Metadata, not effective service-enforcement status: it does not show whether a service checks keys. Where keys are checked, a key past its expires_at is refused with 401 invalid_api_key. enabled=false is explicitly serialized; optional zero metadata can be absent. A list without nonempty tenant_id returns all keys; viewer authorization is not tenant scoped. DELETE permanently removes the key and returns 204, not reversible disabling. Positive per-key token quotas participate in the supported data-plane admission and usage-accounting path; readback alone does not establish effective enforcement for every service or protocol.",
       "properties": {
         "allowed_models": {
           "description": "List of model identifiers this key may access",
@@ -1347,14 +1347,14 @@ func init() {
       "type": "object"
     },
     "BfdEntry": {
-      "description": "BFD session input for an existing cluster instance. New sessions require interval \u003e= 100000 microseconds and retryCount \u003e 0. An interval above 4294967295 is refused with 400. On an existing session, zero interval/retryCount preserves the current value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and an unchanged request conflicts. Initial setup can return success before asynchronous creation fails.",
+      "description": "BFD session input for an existing cluster instance. An interval other than zero must be 100000 to 4294967295 microseconds, for a new session and for an existing one. A new session needs a sourceIp, and an interval and a retryCount greater than zero. On an existing session, zero interval/retryCount preserves the current value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and a request that changes nothing succeeds.",
       "properties": {
         "instance": {
           "description": "Existing cluster instance name; omission does not select an implicit default instance.",
           "type": "string"
         },
         "interval": {
-          "description": "Transmit interval in microseconds. New sessions require at least 100000; existing-session zero preserves the current interval. At most 4294967295.",
+          "description": "Transmit interval in microseconds, 100000 to 4294967295. Zero is accepted for an existing session only and preserves its current interval.",
           "format": "uint64",
           "maximum": 4294967295,
           "type": "integer"
@@ -1369,7 +1369,7 @@ func init() {
           "type": "integer"
         },
         "sourceIp": {
-          "description": "Local IPv4 source address; any other value is refused with 400. The first session of an instance requires it. On an existing session, omission keeps the stored source and a different source is refused with 400.",
+          "description": "Local IPv4 source address; any other value is refused with 400. A new session requires it. On an existing session, omission keeps the stored source and a different source is refused with 400.",
           "type": "string"
         }
       },
@@ -3520,7 +3520,7 @@ func init() {
       "type": "object"
     },
     "IPv4AddressEntry": {
-      "description": "IPv4 address configuration: supply an interface name and CIDR, not a bare address. The shared mutation helper does not enforce IPv4 family. Missing Linux interfaces may fall back to internal address objects; backend failures can return HTTP 200 with result set to fail.",
+      "description": "IPv4 address configuration: supply an interface name and CIDR, not a bare address. The shared mutation helper does not enforce IPv4 family. Missing Linux interfaces may fall back to internal address objects.",
       "properties": {
         "dev": {
           "description": "Name of the interface device to which you want to modify the IP address",
@@ -3551,7 +3551,7 @@ func init() {
           "type": "array"
         },
         "sync": {
-          "description": "Sync - sync state",
+          "description": "Datapath synchronization status: 0 = no error, 1 = create failed, 2 = remove failed, 3 = change failed, 4 = unknown error, 5 = in progress.",
           "type": "integer"
         }
       },
@@ -3561,7 +3561,7 @@ func init() {
       "type": "object"
     },
     "IPv6AddressEntry": {
-      "description": "IPv6 address configuration: supply an interface name and CIDR, not a bare address. The shared mutation helper does not enforce IPv6 family and may use internal address objects for missing Linux interfaces. Internal self-route construction has an IPv6 prefix-length limitation. Backend failures can return HTTP 200 with result set to fail.",
+      "description": "IPv6 address configuration: supply an interface name and CIDR, not a bare address. The shared mutation helper does not enforce IPv6 family and may use internal address objects for missing Linux interfaces. Internal self-route construction has an IPv6 prefix-length limitation.",
       "properties": {
         "dev": {
           "description": "Name of the interface device to which you want to modify the IP address",
@@ -3592,7 +3592,7 @@ func init() {
           "type": "array"
         },
         "sync": {
-          "description": "Sync - sync state",
+          "description": "Datapath synchronization status: 0 = no error, 1 = create failed, 2 = remove failed, 3 = change failed, 4 = unknown error, 5 = in progress.",
           "type": "integer"
         }
       },
@@ -5108,7 +5108,7 @@ func init() {
               "x-nullable": false
             },
             "eppLastError": {
-              "description": "Read-only: the last request-phase error the gateway got from this EPP (connection refused, deadline, NOT_SERVING, ...); empty once the connection is up again. Ignored on create or replace.",
+              "description": "Read-only: the last error on the gateway's connection to this EPP, from a request (connection refused, deadline, ...) or from a liveness check (it then begins with \"probe:\"). Cleared when eppState changes to up; an error recorded while eppState is up stays until the next such change. Ignored on create or replace.",
               "type": "string",
               "x-nullable": false
             },
@@ -5119,7 +5119,7 @@ func init() {
               "x-nullable": false
             },
             "eppState": {
-              "description": "Read-only, reported on GET for rules with an eppEndpoint: the gateway's connection to the EPP. up = the gRPC connection is ready; connecting = dialing or idle, not yet proven; down = the dial fails and gRPC is backing off; unknown = no connection attempted yet. Sampled every 5 seconds whether or not requests flow, so an idle EPP that dies is reported within a few seconds. Ignored on create or replace.",
+              "description": "Read-only, reported on GET for rules with an eppEndpoint: the gateway's connection to the EPP. up = the gRPC connection is ready and the EPP passed the last liveness check, which does not read the serving status in the answer; connecting = dialing, idle, or connected and not yet checked; down = the connection cannot be made, or the last liveness check failed. Checked every 5 seconds whether or not requests flow, so an idle EPP that dies is reported within a few seconds. Ignored on create or replace.",
               "type": "string",
               "x-nullable": false
             },
@@ -7641,6 +7641,7 @@ func init() {
           "type": "string"
         },
         "policyInfo": {
+          "description": "An absent type, committedInfoRate, peakInfoRate, committedBlkSize or excessBlkSize means 0, and a value of 0 is left out of a GET.",
           "properties": {
             "colorAware": {
               "description": "Policy color for QoS",
@@ -11560,7 +11561,7 @@ func init() {
     },
     "/config/bfd": {
       "post": {
-        "description": "Create or update a BFD session for an existing cluster instance. New sessions require a valid remote address, interval at least 100000 microseconds, and retryCount greater than zero; first setup also validates source IP. Existing-session zero interval/retryCount preserves that value, while unchanged submissions conflict and source-IP changes are not applied. Interval narrows from uint64 to uint32. First creation is asynchronous and can fail after HTTP success. BGP-only mode returns 400; an uninitialized BFD subsystem returns 503.",
+        "description": "Create or update a BFD session for an existing cluster instance. The remote address must be an IPv4 address. An interval other than zero must be at least 100000 microseconds, for a new session and for an existing one. A new session needs a sourceIp, and an interval and a retryCount greater than zero. On an existing session a zero interval or retryCount keeps the stored value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and a request that changes nothing succeeds. BGP-only mode returns 400; an uninitialized BFD subsystem returns 503.",
         "parameters": [
           {
             "description": "Attributes for Vlan Interface",
@@ -13840,7 +13841,7 @@ func init() {
             }
           },
           "403": {
-            "description": "Capacity insufficient",
+            "description": "Not authorized for this operation, or refused by the gateway because it holds 6000 firewall rules, the most it installs, or runs in BGP-only mode. The result field gives the reason.",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -15349,7 +15350,7 @@ func init() {
     },
     "/config/ipv4address": {
       "post": {
-        "description": "Assign an address with prefix length to the named interface. Supply IPv4 CIDR notation; the shared mutation helper does not enforce this endpoint's address family. A missing Linux interface can fall back to an internal address object. Backend failure can return HTTP 200 with result set to fail; HTTP status alone does not establish success.",
+        "description": "Assign an address with prefix length to the named interface. Supply IPv4 CIDR notation; the shared mutation helper does not enforce this endpoint's address family. A missing Linux interface can fall back to an internal address object. An add that fails answers an error status (400, 404 or 500), not 200. An address that the Linux interface already holds answers 200.",
         "parameters": [
           {
             "description": "Attributes for IPv4 address",
@@ -15538,7 +15539,7 @@ func init() {
     },
     "/config/ipv6address": {
       "post": {
-        "description": "Assign an address with prefix length to the named interface. Supply IPv6 CIDR notation; the shared mutation helper does not enforce this endpoint's address family. A missing Linux interface can fall back to an internal address object. Backend failure can return HTTP 200 with result set to fail; HTTP status alone does not establish success.",
+        "description": "Assign an address with prefix length to the named interface. Supply IPv6 CIDR notation; the shared mutation helper does not enforce this endpoint's address family. A missing Linux interface can fall back to an internal address object. An add that fails answers an error status (400, 404 or 500), not 200. An address that the Linux interface already holds answers 200.",
         "parameters": [
           {
             "description": "Attributes for IPv6 address",
@@ -20292,7 +20293,7 @@ func init() {
     },
     "/config/tunnel/vxlan": {
       "post": {
-        "description": "Create interface vxlan\u003cID\u003e using the first IPv4 address of epIntf, UDP port 8472, MTU 9000, and learning enabled. The endpoint interface must exist and have an IPv4 address. Numeric and peer-family validation are incomplete. Backend failure can return HTTP 200 with result set to fail.",
+        "description": "Create interface vxlan\u003cID\u003e using the first IPv4 address of epIntf, UDP port 8472, MTU 9000, and learning enabled. The endpoint interface must exist and have an IPv4 address. Numeric and peer-family validation are incomplete. An add that fails answers an error status, not 200: 409 when vxlan\u003cID\u003e exists, 404 when epIntf does not, 403 when epIntf has no IPv4 address, 500 otherwise.",
         "parameters": [
           {
             "description": "attributes for vxlan member interface",
@@ -21159,7 +21160,7 @@ func init() {
         "summary": "Operator maintenance state with drain read-back"
       },
       "put": {
-        "description": "Idempotently enters or leaves maintenance. Repeat enter preserves operation_id, entered_at and the original timeout; changing timeout requires leave then enter. Omitted or zero timeout declares no deadline, and expiry never exits maintenance automatically. The operator gate exempts restore, persist and this endpoint; GETs bypass mutation freezes. Legacy import is not exempt. Independent boot or restore freezes can still reject maintenance changes with 503. Leave reports the ended episode's operation_id.",
+        "description": "Idempotently enters or leaves maintenance. Repeat enter preserves operation_id, entered_at and the original timeout; changing timeout requires leave then enter. Omitted or zero timeout declares no deadline, and expiry never exits maintenance automatically. The operator gate exempts restore, persist and this endpoint; GETs bypass mutation freezes. Legacy import is not exempt. Independent boot or restore freezes can still reject maintenance changes with 503. Leave reports the ended episode's operation_id. A configuration write refused because of maintenance answers 503 without Retry-After, since only an operator ends maintenance; poll GET /maintenance. The result field of that 503 names operator maintenance. The 503 of a boot replay or a snapshot restore has Retry-After.",
         "parameters": [
           {
             "description": "Desired maintenance state",
@@ -25305,7 +25306,7 @@ func init() {
     },
     "/config/bfd": {
       "post": {
-        "description": "Create or update a BFD session for an existing cluster instance. New sessions require a valid remote address, interval at least 100000 microseconds, and retryCount greater than zero; first setup also validates source IP. Existing-session zero interval/retryCount preserves that value, while unchanged submissions conflict and source-IP changes are not applied. Interval narrows from uint64 to uint32. First creation is asynchronous and can fail after HTTP success. BGP-only mode returns 400; an uninitialized BFD subsystem returns 503.",
+        "description": "Create or update a BFD session for an existing cluster instance. The remote address must be an IPv4 address. An interval other than zero must be at least 100000 microseconds, for a new session and for an existing one. A new session needs a sourceIp, and an interval and a retryCount greater than zero. On an existing session a zero interval or retryCount keeps the stored value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and a request that changes nothing succeeds. BGP-only mode returns 400; an uninitialized BFD subsystem returns 503.",
         "summary": "Create vlan interface in the device",
         "parameters": [
           {
@@ -27552,7 +27553,7 @@ func init() {
             }
           },
           "403": {
-            "description": "Capacity insufficient",
+            "description": "Not authorized for this operation, or refused by the gateway because it holds 6000 firewall rules, the most it installs, or runs in BGP-only mode. The result field gives the reason.",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -29355,7 +29356,7 @@ func init() {
     },
     "/config/ipv4address": {
       "post": {
-        "description": "Assign an address with prefix length to the named interface. Supply IPv4 CIDR notation; the shared mutation helper does not enforce this endpoint's address family. A missing Linux interface can fall back to an internal address object. Backend failure can return HTTP 200 with result set to fail; HTTP status alone does not establish success.",
+        "description": "Assign an address with prefix length to the named interface. Supply IPv4 CIDR notation; the shared mutation helper does not enforce this endpoint's address family. A missing Linux interface can fall back to an internal address object. An add that fails answers an error status (400, 404 or 500), not 200. An address that the Linux interface already holds answers 200.",
         "summary": "Assign IPv4 addresses in the device",
         "parameters": [
           {
@@ -29547,7 +29548,7 @@ func init() {
     },
     "/config/ipv6address": {
       "post": {
-        "description": "Assign an address with prefix length to the named interface. Supply IPv6 CIDR notation; the shared mutation helper does not enforce this endpoint's address family. A missing Linux interface can fall back to an internal address object. Backend failure can return HTTP 200 with result set to fail; HTTP status alone does not establish success.",
+        "description": "Assign an address with prefix length to the named interface. Supply IPv6 CIDR notation; the shared mutation helper does not enforce this endpoint's address family. A missing Linux interface can fall back to an internal address object. An add that fails answers an error status (400, 404 or 500), not 200. An address that the Linux interface already holds answers 200.",
         "summary": "Assign IPv6 addresses in the device",
         "parameters": [
           {
@@ -34563,7 +34564,7 @@ func init() {
     },
     "/config/tunnel/vxlan": {
       "post": {
-        "description": "Create interface vxlan\u003cID\u003e using the first IPv4 address of epIntf, UDP port 8472, MTU 9000, and learning enabled. The endpoint interface must exist and have an IPv4 address. Numeric and peer-family validation are incomplete. Backend failure can return HTTP 200 with result set to fail.",
+        "description": "Create interface vxlan\u003cID\u003e using the first IPv4 address of epIntf, UDP port 8472, MTU 9000, and learning enabled. The endpoint interface must exist and have an IPv4 address. Numeric and peer-family validation are incomplete. An add that fails answers an error status, not 200: 409 when vxlan\u003cID\u003e exists, 404 when epIntf does not, 403 when epIntf has no IPv4 address, 500 otherwise.",
         "summary": "Add a one of vxlan configuration",
         "parameters": [
           {
@@ -35479,7 +35480,7 @@ func init() {
         }
       },
       "put": {
-        "description": "Idempotently enters or leaves maintenance. Repeat enter preserves operation_id, entered_at and the original timeout; changing timeout requires leave then enter. Omitted or zero timeout declares no deadline, and expiry never exits maintenance automatically. The operator gate exempts restore, persist and this endpoint; GETs bypass mutation freezes. Legacy import is not exempt. Independent boot or restore freezes can still reject maintenance changes with 503. Leave reports the ended episode's operation_id.",
+        "description": "Idempotently enters or leaves maintenance. Repeat enter preserves operation_id, entered_at and the original timeout; changing timeout requires leave then enter. Omitted or zero timeout declares no deadline, and expiry never exits maintenance automatically. The operator gate exempts restore, persist and this endpoint; GETs bypass mutation freezes. Legacy import is not exempt. Independent boot or restore freezes can still reject maintenance changes with 503. Leave reports the ended episode's operation_id. A configuration write refused because of maintenance answers 503 without Retry-After, since only an operator ends maintenance; poll GET /maintenance. The result field of that 503 names operator maintenance. The 503 of a boot replay or a snapshot restore has Retry-After.",
         "summary": "Enter or leave operator maintenance",
         "parameters": [
           {
@@ -36680,7 +36681,7 @@ func init() {
           "x-omitempty": false
         },
         "services": {
-          "description": "Services the objective applies to, as \"VIP:port\" with an IPv4 VIP and a port 1..65535, stored in canonical form (no leading zeros); at most 256. Empty means all",
+          "description": "Services the objective applies to, as \"VIP:port\" with an IPv4 VIP and a port 1..65535, stored sorted and in canonical form (no leading zeros). At most 256 entries; entries that name the same service count towards that limit and are then merged into one. Empty means all",
           "type": "array",
           "items": {
             "type": "string"
@@ -36921,7 +36922,7 @@ func init() {
       }
     },
     "ApiKeySummary": {
-      "description": "Metadata, not effective service-enforcement status. enabled=false is explicitly serialized; optional zero metadata can be absent. A list without nonempty tenant_id returns all keys; viewer authorization is not tenant scoped. DELETE permanently removes the key and returns 204, not reversible disabling. Positive per-key token quotas participate in the supported data-plane admission and usage-accounting path; readback alone does not establish effective enforcement for every service or protocol.",
+      "description": "Metadata, not effective service-enforcement status: it does not show whether a service checks keys. Where keys are checked, a key past its expires_at is refused with 401 invalid_api_key. enabled=false is explicitly serialized; optional zero metadata can be absent. A list without nonempty tenant_id returns all keys; viewer authorization is not tenant scoped. DELETE permanently removes the key and returns 204, not reversible disabling. Positive per-key token quotas participate in the supported data-plane admission and usage-accounting path; readback alone does not establish effective enforcement for every service or protocol.",
       "type": "object",
       "required": [
         "enabled"
@@ -38456,7 +38457,7 @@ func init() {
       }
     },
     "BfdEntry": {
-      "description": "BFD session input for an existing cluster instance. New sessions require interval \u003e= 100000 microseconds and retryCount \u003e 0. An interval above 4294967295 is refused with 400. On an existing session, zero interval/retryCount preserves the current value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and an unchanged request conflicts. Initial setup can return success before asynchronous creation fails.",
+      "description": "BFD session input for an existing cluster instance. An interval other than zero must be 100000 to 4294967295 microseconds, for a new session and for an existing one. A new session needs a sourceIp, and an interval and a retryCount greater than zero. On an existing session, zero interval/retryCount preserves the current value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and a request that changes nothing succeeds.",
       "type": "object",
       "properties": {
         "instance": {
@@ -38464,7 +38465,7 @@ func init() {
           "type": "string"
         },
         "interval": {
-          "description": "Transmit interval in microseconds. New sessions require at least 100000; existing-session zero preserves the current interval. At most 4294967295.",
+          "description": "Transmit interval in microseconds, 100000 to 4294967295. Zero is accepted for an existing session only and preserves its current interval.",
           "type": "integer",
           "format": "uint64",
           "maximum": 4294967295
@@ -38479,7 +38480,7 @@ func init() {
           "format": "uint8"
         },
         "sourceIp": {
-          "description": "Local IPv4 source address; any other value is refused with 400. The first session of an instance requires it. On an existing session, omission keeps the stored source and a different source is refused with 400.",
+          "description": "Local IPv4 source address; any other value is refused with 400. A new session requires it. On an existing session, omission keeps the stored source and a different source is refused with 400.",
           "type": "string"
         }
       }
@@ -40669,7 +40670,7 @@ func init() {
       }
     },
     "IPv4AddressEntry": {
-      "description": "IPv4 address configuration: supply an interface name and CIDR, not a bare address. The shared mutation helper does not enforce IPv4 family. Missing Linux interfaces may fall back to internal address objects; backend failures can return HTTP 200 with result set to fail.",
+      "description": "IPv4 address configuration: supply an interface name and CIDR, not a bare address. The shared mutation helper does not enforce IPv4 family. Missing Linux interfaces may fall back to internal address objects.",
       "type": "object",
       "required": [
         "dev",
@@ -40704,13 +40705,13 @@ func init() {
           }
         },
         "sync": {
-          "description": "Sync - sync state",
+          "description": "Datapath synchronization status: 0 = no error, 1 = create failed, 2 = remove failed, 3 = change failed, 4 = unknown error, 5 = in progress.",
           "type": "integer"
         }
       }
     },
     "IPv6AddressEntry": {
-      "description": "IPv6 address configuration: supply an interface name and CIDR, not a bare address. The shared mutation helper does not enforce IPv6 family and may use internal address objects for missing Linux interfaces. Internal self-route construction has an IPv6 prefix-length limitation. Backend failures can return HTTP 200 with result set to fail.",
+      "description": "IPv6 address configuration: supply an interface name and CIDR, not a bare address. The shared mutation helper does not enforce IPv6 family and may use internal address objects for missing Linux interfaces. Internal self-route construction has an IPv6 prefix-length limitation.",
       "type": "object",
       "required": [
         "dev",
@@ -40745,7 +40746,7 @@ func init() {
           }
         },
         "sync": {
-          "description": "Sync - sync state",
+          "description": "Datapath synchronization status: 0 = no error, 1 = create failed, 2 = remove failed, 3 = change failed, 4 = unknown error, 5 = in progress.",
           "type": "integer"
         }
       }
@@ -42231,7 +42232,7 @@ func init() {
               "x-nullable": false
             },
             "eppLastError": {
-              "description": "Read-only: the last request-phase error the gateway got from this EPP (connection refused, deadline, NOT_SERVING, ...); empty once the connection is up again. Ignored on create or replace.",
+              "description": "Read-only: the last error on the gateway's connection to this EPP, from a request (connection refused, deadline, ...) or from a liveness check (it then begins with \"probe:\"). Cleared when eppState changes to up; an error recorded while eppState is up stays until the next such change. Ignored on create or replace.",
               "type": "string",
               "x-nullable": false
             },
@@ -42242,7 +42243,7 @@ func init() {
               "x-nullable": false
             },
             "eppState": {
-              "description": "Read-only, reported on GET for rules with an eppEndpoint: the gateway's connection to the EPP. up = the gRPC connection is ready; connecting = dialing or idle, not yet proven; down = the dial fails and gRPC is backing off; unknown = no connection attempted yet. Sampled every 5 seconds whether or not requests flow, so an idle EPP that dies is reported within a few seconds. Ignored on create or replace.",
+              "description": "Read-only, reported on GET for rules with an eppEndpoint: the gateway's connection to the EPP. up = the gRPC connection is ready and the EPP passed the last liveness check, which does not read the serving status in the answer; connecting = dialing, idle, or connected and not yet checked; down = the connection cannot be made, or the last liveness check failed. Checked every 5 seconds whether or not requests flow, so an idle EPP that dies is reported within a few seconds. Ignored on create or replace.",
               "type": "string",
               "x-nullable": false
             },
@@ -43894,7 +43895,7 @@ func init() {
           "x-nullable": false
         },
         "eppLastError": {
-          "description": "Read-only: the last request-phase error the gateway got from this EPP (connection refused, deadline, NOT_SERVING, ...); empty once the connection is up again. Ignored on create or replace.",
+          "description": "Read-only: the last error on the gateway's connection to this EPP, from a request (connection refused, deadline, ...) or from a liveness check (it then begins with \"probe:\"). Cleared when eppState changes to up; an error recorded while eppState is up stays until the next such change. Ignored on create or replace.",
           "type": "string",
           "x-nullable": false
         },
@@ -43905,7 +43906,7 @@ func init() {
           "x-nullable": false
         },
         "eppState": {
-          "description": "Read-only, reported on GET for rules with an eppEndpoint: the gateway's connection to the EPP. up = the gRPC connection is ready; connecting = dialing or idle, not yet proven; down = the dial fails and gRPC is backing off; unknown = no connection attempted yet. Sampled every 5 seconds whether or not requests flow, so an idle EPP that dies is reported within a few seconds. Ignored on create or replace.",
+          "description": "Read-only, reported on GET for rules with an eppEndpoint: the gateway's connection to the EPP. up = the gRPC connection is ready and the EPP passed the last liveness check, which does not read the serving status in the answer; connecting = dialing, idle, or connected and not yet checked; down = the connection cannot be made, or the last liveness check failed. Checked every 5 seconds whether or not requests flow, so an idle EPP that dies is reported within a few seconds. Ignored on create or replace.",
           "type": "string",
           "x-nullable": false
         },
@@ -47500,6 +47501,7 @@ func init() {
           "type": "string"
         },
         "policyInfo": {
+          "description": "An absent type, committedInfoRate, peakInfoRate, committedBlkSize or excessBlkSize means 0, and a value of 0 is left out of a GET.",
           "type": "object",
           "properties": {
             "colorAware": {
@@ -47557,6 +47559,7 @@ func init() {
       }
     },
     "PolicyEntryPolicyInfo": {
+      "description": "An absent type, committedInfoRate, peakInfoRate, committedBlkSize or excessBlkSize means 0, and a value of 0 is left out of a GET.",
       "type": "object",
       "properties": {
         "colorAware": {

@@ -400,7 +400,7 @@
   "loxilb_audit_last_write_timestamp_seconds": "C",
   "loxilb_audit_last_heartbeat_timestamp_seconds": "C",
   "loxilb_log_lines_dropped_total": "C",
-  "loxilb_lb_conn_count_corrections_total": "C",
+  "loxilb_lb_conn_count_corrections_total": "E",
   "loxilb_ai_class_config_lkg_intervals_total": "C",
   "loxilb_audit_records_unattributed_total": "C",
   "loxilb_audit_orphaned_intents_total": "C",
@@ -1536,8 +1536,7 @@
                                                                                                                                                },
      { "tail": "loxinet-prometheus-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/l4_error_metrics.go:73-99. No test drives it and no bed run has recorded a delta; scenario M01/M13 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/l4_error_metrics.go:73-99. No test drives it and no bed run has recorded a delta; scenario M01/M13 owns the runtime proof."
    },
    "loxilb_restore_total": {
     "status": "verified-static",
@@ -2761,8 +2760,7 @@
      { "symbol": "RunGetLBRule", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 981, "call_line": 1003, "calls": "collectLbRuleTraffic" },
      { "tail": "prom-init-lbrule-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1071. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1071. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_processed_bytes_total": {
     "status": "writer-mapped",
@@ -2771,8 +2769,7 @@
      { "symbol": "RunGetLBRule", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 981, "call_line": 1003, "calls": "collectLbRuleTraffic" },
      { "tail": "prom-init-lbrule-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1070 plus a second writer in pkg/loxinet/pii_detection.go. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1070 plus a second writer in pkg/loxinet/pii_detection.go. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_processed_tcp_bytes_total": {
     "status": "writer-mapped",
@@ -2781,8 +2778,7 @@
      { "symbol": "RunGetLBRule", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 981, "call_line": 1003, "calls": "collectLbRuleTraffic" },
      { "tail": "prom-init-lbrule-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1072. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1072. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_processed_udp_bytes_total": {
     "status": "writer-mapped",
@@ -2791,8 +2787,7 @@
      { "symbol": "RunGetLBRule", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 981, "call_line": 1003, "calls": "collectLbRuleTraffic" },
      { "tail": "prom-init-lbrule-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1073. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1073. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_processed_sctp_bytes_total": {
     "status": "writer-mapped",
@@ -2801,8 +2796,7 @@
      { "symbol": "RunGetLBRule", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 981, "call_line": 1003, "calls": "collectLbRuleTraffic" },
      { "tail": "prom-init-lbrule-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1074. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1074. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_processed_tcp_packets_total": {
     "status": "writer-mapped",
@@ -2811,8 +2805,7 @@
      { "symbol": "RunGetLBRule", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 981, "call_line": 1003, "calls": "collectLbRuleTraffic" },
      { "tail": "prom-init-lbrule-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1075. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1075. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_processed_udp_packets_total": {
     "status": "writer-mapped",
@@ -2821,8 +2814,7 @@
      { "symbol": "RunGetLBRule", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 981, "call_line": 1003, "calls": "collectLbRuleTraffic" },
      { "tail": "prom-init-lbrule-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1076. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1076. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_processed_sctp_packets_total": {
     "status": "writer-mapped",
@@ -2831,8 +2823,7 @@
      { "symbol": "RunGetLBRule", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 981, "call_line": 1003, "calls": "collectLbRuleTraffic" },
      { "tail": "prom-init-lbrule-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1077. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1077. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_service_traffic_bytes_total": {
     "status": "conditional-with-proven-writer",
@@ -2881,8 +2872,7 @@
      { "symbol": "RunActiveConntrackCount", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1144, "call_line": 1146, "calls": "RunOptimizedActiveConntrackCount" },
      { "tail": "prom-init-conntrack-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1641. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1641. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_active_flow_count_tcp": {
     "status": "writer-mapped",
@@ -2893,8 +2883,7 @@
      { "symbol": "RunActiveConntrackCount", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1144, "call_line": 1146, "calls": "RunOptimizedActiveConntrackCount" },
      { "tail": "prom-init-conntrack-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1642. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1642. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_active_flow_count_udp": {
     "status": "writer-mapped",
@@ -2905,8 +2894,7 @@
      { "symbol": "RunActiveConntrackCount", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1144, "call_line": 1146, "calls": "RunOptimizedActiveConntrackCount" },
      { "tail": "prom-init-conntrack-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1643. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1643. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_active_flow_count_sctp": {
     "status": "writer-mapped",
@@ -2917,8 +2905,7 @@
      { "symbol": "RunActiveConntrackCount", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1144, "call_line": 1146, "calls": "RunOptimizedActiveConntrackCount" },
      { "tail": "prom-init-conntrack-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1644. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1644. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_new_flows": {
     "status": "writer-mapped",
@@ -2929,8 +2916,7 @@
      { "symbol": "RunActiveConntrackCount", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1144, "call_line": 1146, "calls": "RunOptimizedActiveConntrackCount" },
      { "tail": "prom-init-conntrack-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1645. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1645. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_requests_total": {
     "status": "writer-mapped",
@@ -2941,8 +2927,7 @@
      { "symbol": "RunActiveConntrackCount", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1144, "call_line": 1146, "calls": "RunOptimizedActiveConntrackCount" },
      { "tail": "prom-init-conntrack-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1668. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1668. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_ha_election_events_total": {
     "status": "conditional-with-proven-writer",
@@ -2962,8 +2947,7 @@
      { "symbol": "RunActiveConntrackCount", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1144, "call_line": 1146, "calls": "RunOptimizedActiveConntrackCount" },
      { "tail": "prom-init-conntrack-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1669. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1669. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_service_requests_total": {
     "status": "conditional-with-proven-writer",
@@ -2998,8 +2982,7 @@
      { "symbol": "RunActiveConntrackCount", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1144, "call_line": 1146, "calls": "RunOptimizedActiveConntrackCount" },
      { "tail": "prom-init-conntrack-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1683. api/prometheus/backend_traffic_metrics_test.go:245 asserts values it wrote itself with a hand-copied version of the production loop, so it is not evidence about this writer; scenario M01 owns the proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1683. api/prometheus/backend_traffic_metrics_test.go:245 asserts values it wrote itself with a hand-copied version of the production loop, so it is not evidence about this writer; scenario M01 owns the proof."
    },
    "loxilb_closed_connections_processed_total": {
     "status": "writer-mapped",
@@ -3009,8 +2992,7 @@
      { "symbol": "RunActiveConntrackCount", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1144, "call_line": 1146, "calls": "RunOptimizedActiveConntrackCount" },
      { "tail": "prom-init-conntrack-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1352. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1352. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_conntrack_stat_resets_total": {
     "status": "writer-mapped",
@@ -3020,8 +3002,7 @@
      { "symbol": "RunActiveConntrackCount", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1144, "call_line": 1146, "calls": "RunOptimizedActiveConntrackCount" },
      { "tail": "prom-init-conntrack-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1477. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1477. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_client_traffic_packets_total": {
     "status": "conditional-with-proven-writer",
@@ -3073,8 +3054,7 @@
      { "symbol": "RunSecurityRateStats", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1855, "writes": "securitySYNBlocked", "note": "read from the DP security-rate maps once per cycle as a delta" },
      { "tail": "prom-init-security-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1865. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1865. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof."
    },
    "loxilb_security_syn_passed_total": {
     "status": "writer-mapped",
@@ -3082,8 +3062,7 @@
      { "symbol": "RunSecurityRateStats", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1855, "writes": "securitySYNPassed" },
      { "tail": "prom-init-security-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1866. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1866. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof."
    },
    "loxilb_security_syn_cookies_total": {
     "status": "writer-mapped",
@@ -3091,8 +3070,7 @@
      { "symbol": "RunSecurityRateStats", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1855, "writes": "securitySYNCookies" },
      { "tail": "prom-init-security-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1867. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1867. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof."
    },
    "loxilb_security_conn_blocked_total": {
     "status": "writer-mapped",
@@ -3100,8 +3078,7 @@
      { "symbol": "RunSecurityRateStats", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1855, "writes": "securityConnBlocked" },
      { "tail": "prom-init-security-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1868. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1868. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof."
    },
    "loxilb_security_conn_passed_total": {
     "status": "writer-mapped",
@@ -3109,8 +3086,7 @@
      { "symbol": "RunSecurityRateStats", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1855, "writes": "securityConnPassed" },
      { "tail": "prom-init-security-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1869. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1869. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof."
    },
    "loxilb_security_udp_blocked_total": {
     "status": "writer-mapped",
@@ -3118,8 +3094,7 @@
      { "symbol": "RunSecurityRateStats", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1855, "writes": "securityUDPBlocked" },
      { "tail": "prom-init-security-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1870. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1870. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof."
    },
    "loxilb_security_udp_passed_total": {
     "status": "writer-mapped",
@@ -3127,8 +3102,7 @@
      { "symbol": "RunSecurityRateStats", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1855, "writes": "securityUDPPassed" },
      { "tail": "prom-init-security-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1871. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1871. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof."
    },
    "loxilb_security_udp_bytes_blocked_total": {
     "status": "writer-mapped",
@@ -3136,8 +3110,7 @@
      { "symbol": "RunSecurityRateStats", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1855, "writes": "securityUDPBytesBlocked" },
      { "tail": "prom-init-security-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1872. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1872. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof."
    },
    "loxilb_security_udp_bytes_passed_total": {
     "status": "writer-mapped",
@@ -3145,8 +3118,7 @@
      { "symbol": "RunSecurityRateStats", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1855, "writes": "securityUDPBytesPassed" },
      { "tail": "prom-init-security-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1873. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1873. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof."
    },
    "loxilb_security_unique_ips": {
     "status": "writer-mapped",
@@ -3154,8 +3126,7 @@
      { "symbol": "RunSecurityRateStats", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1855, "writes": "securityUniqueIPs", "note": "a gauge of distinct source addresses seen by the rate limiter in the current window, not a cumulative total" },
      { "tail": "prom-init-security-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1876. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1876. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof."
    },
    "loxilb_ipfilter_blacklist_packets_total": {
     "status": "conditional-with-proven-writer",
@@ -3240,8 +3211,7 @@
      { "symbol": "RunGetFwRule", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1787, "writes": "fwRuleCount", "note": "count of configured firewall rules; 0 is a real answer, not an absence" },
      { "tail": "prom-init-fwrule-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1796. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1796. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof."
    },
    "loxilb_fw_drop_packets_total": {
     "status": "writer-mapped",
@@ -3249,8 +3219,7 @@
      { "symbol": "RunGetFwRule", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 1787, "writes": "totalDropsByFw", "note": "fleet-wide drop total; the per-rule family partitions the same count" },
      { "tail": "prom-init-fwrule-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1776. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:1776. No test drives the collector and no bed run has checked this family's value; scenario M13 owns the runtime proof."
    },
    "loxilb_fw_rule_drop_packets_total": {
     "status": "conditional-with-proven-writer",
@@ -3267,8 +3236,7 @@
      { "symbol": "RunGetEndpoint", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 930, "writes": "healthyHostCount", "note": "counted from the endpoint health scan; with no endpoints configured it reports 0 rather than disappearing" },
      { "tail": "prom-init-endpoint-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:925. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:925. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_unhealthy_endpoints": {
     "status": "writer-mapped",
@@ -3276,8 +3244,7 @@
      { "symbol": "RunGetEndpoint", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 930, "writes": "unHealthyHostCount" },
      { "tail": "prom-init-endpoint-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:926. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:926. No test drives the collector and no bed run has checked this family's value; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_ai_keyed_services": {
     "status": "writer-mapped",
@@ -3285,8 +3252,7 @@
      { "symbol": "RunGetLBRule", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 981, "writes": "keyedServiceCount", "note": "number of LB rules with API-key auth enabled, recomputed each scan" },
      { "tail": "prom-init-lbrule-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:967. api/prometheus/keyed_services_test.go asserts countKeyedServices by setting the gauge itself, so it covers the counting rule but not this writer; scenario M03 owns the proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:967. api/prometheus/keyed_services_test.go asserts countKeyedServices by setting the gauge itself, so it covers the counting rule but not this writer; scenario M03 owns the proof."
    },
    "loxilb_lb_rules": {
     "status": "writer-mapped",
@@ -3294,8 +3260,7 @@
      { "symbol": "RunGetLBRule", "kind": "func", "file": "api/prometheus/prometheus.go", "def_line": 981, "writes": "ruleCount", "note": "a name search for 'ruleCount' also hits pkg/loxinet/rules.go, but those are the endpoint struct's own ruleCount FIELD (data.ruleCount, ep.ruleCount) -- a different symbol in a different scope, exactly the false positive this map exists to settle" },
      { "tail": "prom-init-lbrule-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:966 is the only writer of the gauge. No test drives the collector; scenario M00/M01 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/prometheus.go:966 is the only writer of the gauge. No test drives the collector; scenario M00/M01 owns the runtime proof."
    },
    "loxilb_conntrack_max_entries": {
     "status": "conditional-with-proven-writer",
@@ -3314,8 +3279,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyCacheBackpressureRatio", "note": "computed as cache_backpressure_active / active_connections, and 0 when there are no connections rather than NaN" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:931, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:931, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_active_connections": {
     "status": "writer-mapped",
@@ -3323,8 +3287,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyActiveConnections" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:932, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:932, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_active_ssl_connections": {
     "status": "writer-mapped",
@@ -3332,8 +3295,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyActiveSslConnections" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:933, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:933, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_conversation_sessions": {
     "status": "writer-mapped",
@@ -3341,8 +3303,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyConversationSessions" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:934, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:934, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_cache_bytes": {
     "status": "writer-mapped",
@@ -3350,8 +3311,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyCacheBytes" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:935, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:935, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_cache_bytes_max_conn": {
     "status": "writer-mapped",
@@ -3359,8 +3319,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyCacheBytesMaxConn" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:936, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:936, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_cache_conns_queued": {
     "status": "writer-mapped",
@@ -3368,8 +3327,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyCacheConnsQueued" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:937, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:937, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_conversation_hits_total": {
     "status": "writer-mapped",
@@ -3377,8 +3335,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyConversationHitsTotal", "note": "counter advanced by the per-period delta of the C-side cumulative value, so a datapath restart cannot replay history as one burst" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:942, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:942, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_conversation_misses_total": {
     "status": "writer-mapped",
@@ -3386,8 +3343,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyConversationMissesTotal" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:947, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:947, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_http2_sessions_total": {
     "status": "writer-mapped",
@@ -3395,8 +3351,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyHttp2SessionsTotal" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:952, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:952, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_cache_high_water_events_total": {
     "status": "writer-mapped",
@@ -3404,8 +3359,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyCacheHighWaterEventsTotal" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:957, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:957, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_chunked_responses_total": {
     "status": "writer-mapped",
@@ -3413,8 +3367,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyChunkedResponsesTotal" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:962, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:962, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_cache_drain_partial_total": {
     "status": "writer-mapped",
@@ -3422,8 +3375,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyCacheDrainPartialTotal" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:967, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:967, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_graceful_close_total": {
     "status": "writer-mapped",
@@ -3431,8 +3383,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyGracefulCloseTotal" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:972, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:972, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_conversation_ttl_expired_total": {
     "status": "writer-mapped",
@@ -3440,8 +3391,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyConversationTtlExpiredTotal" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:977, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:977, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_http_responses_total": {
     "status": "writer-mapped",
@@ -3449,8 +3399,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyHttpResponsesTotal" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:983, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:983, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_pd_kv_params_overflow_total": {
     "status": "writer-mapped",
@@ -3458,8 +3407,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "proxyPdKvParamsOverflowTotal" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:1021, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M08 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:1021, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M08 owns the runtime proof."
    },
    "loxilb_pd_sessions_active": {
     "status": "verified-runtime",
@@ -3588,8 +3536,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "writes": "lbSelectFailureShutdownTotal" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:1122, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/prometheus/sockproxy_metrics.go:1122, inside the collector goroutine that copies the C proxy_get_metrics() snapshot each period. No test drives the collector and no bed run has checked this family's value; scenario M02 owns the runtime proof."
    },
    "loxilb_proxy_context_inflight": {
     "status": "verified-runtime",
@@ -3760,8 +3707,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "call_line": 1374, "calls": "updateKvExactStore" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source verification 2026-10-11: api/prometheus/kv_exact_metrics.go Collect emits this family from kvExactStore on every scrape, every series present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (kvExactFromC). kv_exact_metrics_test.go drives the merge and the collector; no bed arm recorded here has scored this family's values.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source verification 2026-10-11: api/prometheus/kv_exact_metrics.go Collect emits this family from kvExactStore on every scrape, every series present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (kvExactFromC). kv_exact_metrics_test.go drives the merge and the collector; no bed arm recorded here has scored this family's values."
    },
    "loxilb_kv_exact_prompt_blocks": {
     "status": "writer-mapped",
@@ -3774,8 +3720,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "call_line": 1374, "calls": "updateKvExactStore" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source verification 2026-10-11: api/prometheus/kv_exact_metrics.go Collect emits this family from kvExactStore on every scrape, every series present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (kvExactFromC). kv_exact_metrics_test.go drives the merge and the collector; no bed arm recorded here has scored this family's values.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source verification 2026-10-11: api/prometheus/kv_exact_metrics.go Collect emits this family from kvExactStore on every scrape, every series present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (kvExactFromC). kv_exact_metrics_test.go drives the merge and the collector; no bed arm recorded here has scored this family's values."
    },
    "loxilb_kv_exact_overlap_blocks": {
     "status": "writer-mapped",
@@ -3788,8 +3733,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "call_line": 1374, "calls": "updateKvExactStore" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source verification 2026-10-11: api/prometheus/kv_exact_metrics.go Collect emits this family from kvExactStore on every scrape, every series present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (kvExactFromC). kv_exact_metrics_test.go drives the merge and the collector; no bed arm recorded here has scored this family's values.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source verification 2026-10-11: api/prometheus/kv_exact_metrics.go Collect emits this family from kvExactStore on every scrape, every series present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (kvExactFromC). kv_exact_metrics_test.go drives the merge and the collector; no bed arm recorded here has scored this family's values."
    },
    "loxilb_proxy_stream_abandoned_total": {
     "status": "writer-mapped",
@@ -3802,8 +3746,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "call_line": 1376, "calls": "updateStreamAbandonStore" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source verification 2026-10-11: api/prometheus/stream_abandon_metrics.go Collect emits this family from streamAbandonStore on every scrape, every series present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (streamAbandonFromC). stream_abandon_metrics_test.go drives the merge and the collector. A stalled-client drill on a GPU bed read /metrics around one aborted stream on 2026-10-11 (reason stall_abort +1, the window gauge at its configured 20) and around one client that left (client_gone +1); that run is not recorded as this family's runtime qualification here.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source verification 2026-10-11: api/prometheus/stream_abandon_metrics.go Collect emits this family from streamAbandonStore on every scrape, every series present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (streamAbandonFromC). stream_abandon_metrics_test.go drives the merge and the collector. A stalled-client drill on a GPU bed read /metrics around one aborted stream on 2026-10-11 (reason stall_abort +1, the window gauge at its configured 20) and around one client that left (client_gone +1); that run is not recorded as this family's runtime qualification here."
    },
    "loxilb_proxy_stream_abandon_age_seconds": {
     "status": "writer-mapped",
@@ -3816,8 +3759,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "call_line": 1376, "calls": "updateStreamAbandonStore" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source verification 2026-10-11: api/prometheus/stream_abandon_metrics.go Collect emits this family from streamAbandonStore on every scrape, every series present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (streamAbandonFromC). stream_abandon_metrics_test.go drives the merge and the collector. A stalled-client drill on a GPU bed read /metrics around one aborted stream on 2026-10-11 (reason stall_abort +1, the window gauge at its configured 20) and around one client that left (client_gone +1); that run is not recorded as this family's runtime qualification here.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source verification 2026-10-11: api/prometheus/stream_abandon_metrics.go Collect emits this family from streamAbandonStore on every scrape, every series present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (streamAbandonFromC). stream_abandon_metrics_test.go drives the merge and the collector. A stalled-client drill on a GPU bed read /metrics around one aborted stream on 2026-10-11 (reason stall_abort +1, the window gauge at its configured 20) and around one client that left (client_gone +1); that run is not recorded as this family's runtime qualification here."
    },
    "loxilb_proxy_sse_stall_abort_seconds": {
     "status": "writer-mapped",
@@ -3830,8 +3772,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "call_line": 1376, "calls": "updateStreamAbandonStore" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source verification 2026-10-11: api/prometheus/stream_abandon_metrics.go Collect emits this family from streamAbandonStore on every scrape, every series present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (streamAbandonFromC). stream_abandon_metrics_test.go drives the merge and the collector. A stalled-client drill on a GPU bed read /metrics around one aborted stream on 2026-10-11 (reason stall_abort +1, the window gauge at its configured 20) and around one client that left (client_gone +1); that run is not recorded as this family's runtime qualification here.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source verification 2026-10-11: api/prometheus/stream_abandon_metrics.go Collect emits this family from streamAbandonStore on every scrape, every series present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (streamAbandonFromC). stream_abandon_metrics_test.go drives the merge and the collector. A stalled-client drill on a GPU bed read /metrics around one aborted stream on 2026-10-11 (reason stall_abort +1, the window gauge at its configured 20) and around one client that left (client_gone +1); that run is not recorded as this family's runtime qualification here."
    },
    "loxilb_proxy_pools_live": {
     "status": "writer-mapped",
@@ -3844,8 +3785,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "call_line": 1378, "calls": "updatePoolStore" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source verification 2026-10-15: api/prometheus/sockproxy_pool_metrics.go Collect emits this family from poolStore on every scrape, present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (poolFromC), whose pools_live / pools_freed_total are read by sp_pool_counts in loxilb-ebpf/common/sockproxy_metrics.c. sockproxy_pool_metrics_test.go drives the merge and the collector; no bed arm recorded here has scored this family's values.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source verification 2026-10-15: api/prometheus/sockproxy_pool_metrics.go Collect emits this family from poolStore on every scrape, present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (poolFromC), whose pools_live / pools_freed_total are read by sp_pool_counts in loxilb-ebpf/common/sockproxy_metrics.c. sockproxy_pool_metrics_test.go drives the merge and the collector; no bed arm recorded here has scored this family's values."
    },
    "loxilb_proxy_pools_freed_total": {
     "status": "writer-mapped",
@@ -3858,8 +3798,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "call_line": 1378, "calls": "updatePoolStore" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source verification 2026-10-15: api/prometheus/sockproxy_pool_metrics.go Collect emits this family from poolStore on every scrape, present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (poolFromC), whose pools_live / pools_freed_total are read by sp_pool_counts in loxilb-ebpf/common/sockproxy_metrics.c. sockproxy_pool_metrics_test.go drives the merge and the collector; no bed arm recorded here has scored this family's values.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source verification 2026-10-15: api/prometheus/sockproxy_pool_metrics.go Collect emits this family from poolStore on every scrape, present from the start at zero; the store is merged once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (poolFromC), whose pools_live / pools_freed_total are read by sp_pool_counts in loxilb-ebpf/common/sockproxy_metrics.c. sockproxy_pool_metrics_test.go drives the merge and the collector; no bed arm recorded here has scored this family's values."
    },
    "loxilb_pd_prefill_inflight": {
     "status": "writer-mapped",
@@ -3872,8 +3811,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "call_line": 1379, "calls": "updatePdOccupancyStore" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source verification 2026-10-19: api/prometheus/sockproxy_pd_occupancy_metrics.go Collect emits this family from pdOccupancyStore on every scrape, present from the start at zero; the store is replaced once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (pdOccupancyFromC), whose pd_prefill_inflight / pd_decode_inflight / pd_parked_connections are summed by proxy_get_metrics in loxilb-ebpf/common/sockproxy_metrics.c (pd_ep_loads[].active_conns by endpoint role over the P/D pools; pd_parked[].count of the per-EP prefill queues under pd_parked_lock, over the P/D pools; a connection's pd_phase is the owner worker's and is not read). sockproxy_pd_occupancy_metrics_test.go drives the store and the collector; no bed arm recorded here has scored this family's values.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source verification 2026-10-19: api/prometheus/sockproxy_pd_occupancy_metrics.go Collect emits this family from pdOccupancyStore on every scrape, present from the start at zero; the store is replaced once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (pdOccupancyFromC), whose pd_prefill_inflight / pd_decode_inflight / pd_parked_connections are summed by proxy_get_metrics in loxilb-ebpf/common/sockproxy_metrics.c (pd_ep_loads[].active_conns by endpoint role over the P/D pools; pd_parked[].count of the per-EP prefill queues under pd_parked_lock, over the P/D pools; a connection's pd_phase is the owner worker's and is not read). sockproxy_pd_occupancy_metrics_test.go drives the store and the collector; no bed arm recorded here has scored this family's values."
    },
    "loxilb_pd_decode_inflight": {
     "status": "writer-mapped",
@@ -3886,8 +3824,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "call_line": 1379, "calls": "updatePdOccupancyStore" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source verification 2026-10-19: api/prometheus/sockproxy_pd_occupancy_metrics.go Collect emits this family from pdOccupancyStore on every scrape, present from the start at zero; the store is replaced once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (pdOccupancyFromC), whose pd_prefill_inflight / pd_decode_inflight / pd_parked_connections are summed by proxy_get_metrics in loxilb-ebpf/common/sockproxy_metrics.c (pd_ep_loads[].active_conns by endpoint role over the P/D pools; pd_parked[].count of the per-EP prefill queues under pd_parked_lock, over the P/D pools; a connection's pd_phase is the owner worker's and is not read). sockproxy_pd_occupancy_metrics_test.go drives the store and the collector; no bed arm recorded here has scored this family's values.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source verification 2026-10-19: api/prometheus/sockproxy_pd_occupancy_metrics.go Collect emits this family from pdOccupancyStore on every scrape, present from the start at zero; the store is replaced once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (pdOccupancyFromC), whose pd_prefill_inflight / pd_decode_inflight / pd_parked_connections are summed by proxy_get_metrics in loxilb-ebpf/common/sockproxy_metrics.c (pd_ep_loads[].active_conns by endpoint role over the P/D pools; pd_parked[].count of the per-EP prefill queues under pd_parked_lock, over the P/D pools; a connection's pd_phase is the owner worker's and is not read). sockproxy_pd_occupancy_metrics_test.go drives the store and the collector; no bed arm recorded here has scored this family's values."
    },
    "loxilb_pd_parked_connections": {
     "status": "writer-mapped",
@@ -3900,8 +3837,7 @@
      { "symbol": "RunSockproxyMetrics", "kind": "func", "file": "api/prometheus/sockproxy_metrics.go", "def_line": 1270, "call_line": 1379, "calls": "updatePdOccupancyStore" },
      { "tail": "prom-init-sockproxy-main" }
     ],
-    "evidence": "source verification 2026-10-19: api/prometheus/sockproxy_pd_occupancy_metrics.go Collect emits this family from pdOccupancyStore on every scrape, present from the start at zero; the store is replaced once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (pdOccupancyFromC), whose pd_prefill_inflight / pd_decode_inflight / pd_parked_connections are summed by proxy_get_metrics in loxilb-ebpf/common/sockproxy_metrics.c (pd_ep_loads[].active_conns by endpoint role over the P/D pools; pd_parked[].count of the per-EP prefill queues under pd_parked_lock, over the P/D pools; a connection's pd_phase is the owner worker's and is not read). sockproxy_pd_occupancy_metrics_test.go drives the store and the collector; no bed arm recorded here has scored this family's values.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "source verification 2026-10-19: api/prometheus/sockproxy_pd_occupancy_metrics.go Collect emits this family from pdOccupancyStore on every scrape, present from the start at zero; the store is replaced once per collection cycle by RunSockproxyMetrics from the C proxy_get_metrics() snapshot (pdOccupancyFromC), whose pd_prefill_inflight / pd_decode_inflight / pd_parked_connections are summed by proxy_get_metrics in loxilb-ebpf/common/sockproxy_metrics.c (pd_ep_loads[].active_conns by endpoint role over the P/D pools; pd_parked[].count of the per-EP prefill queues under pd_parked_lock, over the P/D pools; a connection's pd_phase is the owner worker's and is not read). sockproxy_pd_occupancy_metrics_test.go drives the store and the collector; no bed arm recorded here has scored this family's values."
    },
    "loxilb_proxy_halfclose_fin_gap_seconds": {
     "status": "verified-runtime",
@@ -4679,8 +4615,7 @@
       "tail": "prom-init-security-main"
      }
     ],
-    "evidence": "Aggregate/tracking counter runtime qualification pending on the campaign candidate; source writer chain re-verified.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "Aggregate/tracking counter runtime qualification pending on the campaign candidate; source writer chain re-verified."
    },
    "loxilb_security_aggregate_conn_blocked_total": {
     "status": "writer-mapped",
@@ -4697,8 +4632,7 @@
       "tail": "prom-init-security-main"
      }
     ],
-    "evidence": "Aggregate/tracking counter runtime qualification pending on the campaign candidate; source writer chain re-verified.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "Aggregate/tracking counter runtime qualification pending on the campaign candidate; source writer chain re-verified."
    },
    "loxilb_security_aggregate_udp_blocked_total": {
     "status": "writer-mapped",
@@ -4715,8 +4649,7 @@
       "tail": "prom-init-security-main"
      }
     ],
-    "evidence": "Aggregate/tracking counter runtime qualification pending on the campaign candidate; source writer chain re-verified.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "Aggregate/tracking counter runtime qualification pending on the campaign candidate; source writer chain re-verified."
    },
    "loxilb_security_tracking_failures_total": {
     "status": "writer-mapped",
@@ -4733,8 +4666,7 @@
       "tail": "prom-init-security-main"
      }
     ],
-    "evidence": "Aggregate/tracking counter runtime qualification pending on the campaign candidate; source writer chain re-verified.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "Aggregate/tracking counter runtime qualification pending on the campaign candidate; source writer chain re-verified."
    },
    "loxilb_security_unsupported_packet_blocked_total": {
     "status": "writer-mapped",
@@ -4751,8 +4683,7 @@
       "tail": "prom-init-security-main"
      }
     ],
-    "evidence": "IPv6 malformed/fragment counter source verified; final immutable candidate qualification pending.",
-    "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled."
+    "evidence": "IPv6 malformed/fragment counter source verified; final immutable candidate qualification pending."
    },
    "loxilb_boot_bgp_pending": {
     "status": "verified-runtime",

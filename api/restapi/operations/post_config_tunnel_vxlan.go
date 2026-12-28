@@ -34,7 +34,7 @@ func NewPostConfigTunnelVxlan(ctx *middleware.Context, handler PostConfigTunnelV
 
 # Add a one of vxlan configuration
 
-Create interface vxlan<ID> using the first IPv4 address of epIntf, UDP port 8472, MTU 9000, and learning enabled. The endpoint interface must exist and have an IPv4 address. Numeric and peer-family validation are incomplete. Backend failure can return HTTP 200 with result set to fail.
+Create interface vxlan<ID> using the first IPv4 address of epIntf, UDP port 8472, MTU 9000, and learning enabled. The endpoint interface must exist and have an IPv4 address. Numeric and peer-family validation are incomplete. An add that fails answers an error status, not 200: 409 when vxlan<ID> exists, 404 when epIntf does not, 403 when epIntf has no IPv4 address, 500 otherwise.
 */
 type PostConfigTunnelVxlan struct {
 	Context *middleware.Context

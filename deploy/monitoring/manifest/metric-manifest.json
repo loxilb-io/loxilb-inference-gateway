@@ -1,8 +1,8 @@
 {
  "schema_version": 1,
  "provenance": {
-  "generated_at": "2026-12-24T10:21:16+00:00",
-  "source_revision": "d69e6186aa151c4ee36e150b4eb1b4283fb9ca85"
+  "generated_at": "2026-12-26T07:24:00+00:00",
+  "source_revision": "911a8fac7312738b3e8bfd4f2277a23264685eee"
  },
  "contract": {
   "total": 368,
@@ -518,7 +518,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "updateAllMetricSystems",
@@ -614,7 +614,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "updateAllMetricSystems",
@@ -710,7 +710,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "updateAllMetricSystems",
@@ -806,7 +806,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "updateAllMetricSystems",
@@ -2442,7 +2442,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunGetLBRule",
@@ -6787,7 +6787,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "updateAllMetricSystems",
@@ -7380,7 +7380,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "processConntrackDataOptimized",
@@ -7571,7 +7571,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "processConntrackDataOptimized",
@@ -7841,7 +7841,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "updateAllMetricSystems",
@@ -7938,7 +7938,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunGetFwRule",
@@ -8013,7 +8013,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunGetFwRule",
@@ -8205,7 +8205,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunGetEndpoint",
@@ -8766,7 +8766,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "Collect",
@@ -8805,7 +8805,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "Collect",
@@ -8847,7 +8847,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "Collect",
@@ -9466,7 +9466,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunL4ErrorStats",
@@ -9578,7 +9578,7 @@
    "type": "counter",
    "definition_mechanism": "desc",
    "labels": [],
-   "activation": "C",
+   "activation": "E",
    "priority": "diagnostic",
    "privacy": "none",
    "consumers": [],
@@ -9813,7 +9813,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunGetLBRule",
@@ -9886,7 +9886,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -10001,7 +10001,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "updateAllMetricSystems",
@@ -11442,7 +11442,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "Collect",
@@ -12122,7 +12122,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "Collect",
@@ -12234,7 +12234,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "Collect",
@@ -12969,7 +12969,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "collectLbRuleTraffic",
@@ -13048,7 +13048,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "collectLbRuleTraffic",
@@ -13127,7 +13127,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "collectLbRuleTraffic",
@@ -13207,7 +13207,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "collectLbRuleTraffic",
@@ -13285,7 +13285,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "collectLbRuleTraffic",
@@ -13365,7 +13365,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "collectLbRuleTraffic",
@@ -13443,7 +13443,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "collectLbRuleTraffic",
@@ -13523,7 +13523,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "collectLbRuleTraffic",
@@ -13749,7 +13749,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -13821,7 +13821,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -14106,7 +14106,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -14179,7 +14179,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -14251,7 +14251,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -14323,7 +14323,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -14395,7 +14395,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -14467,7 +14467,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -14539,7 +14539,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -14723,7 +14723,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -14796,7 +14796,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -14868,7 +14868,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -14940,7 +14940,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -15012,7 +15012,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -15828,7 +15828,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -15979,7 +15979,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -16253,7 +16253,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSockproxyMetrics",
@@ -16323,7 +16323,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "Collect",
@@ -16362,7 +16362,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "Collect",
@@ -16852,7 +16852,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "Collect",
@@ -16893,7 +16893,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "Collect",
@@ -16934,7 +16934,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "Collect",
@@ -17119,7 +17119,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "updateAllMetricSystems",
@@ -17319,7 +17319,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSecurityRateStats",
@@ -17390,7 +17390,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSecurityRateStats",
@@ -17461,7 +17461,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSecurityRateStats",
@@ -17534,7 +17534,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSecurityRateStats",
@@ -17606,7 +17606,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSecurityRateStats",
@@ -17679,7 +17679,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSecurityRateStats",
@@ -17752,7 +17752,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSecurityRateStats",
@@ -17824,7 +17824,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSecurityRateStats",
@@ -17894,7 +17894,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSecurityRateStats",
@@ -17968,7 +17968,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSecurityRateStats",
@@ -18040,7 +18040,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSecurityRateStats",
@@ -18110,7 +18110,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSecurityRateStats",
@@ -18182,7 +18182,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSecurityRateStats",
@@ -18254,7 +18254,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSecurityRateStats",
@@ -18325,7 +18325,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunSecurityRateStats",
@@ -19843,7 +19843,7 @@
    "release_scope": "release",
    "runtime_scope": "gateway-default",
    "implementation_status": "writer-mapped",
-   "activation_precondition": "Native datapath initialized (loxilb_datapath_metrics_available = 1); metrics subsystem and existing child-series prerequisites enabled.",
+   "activation_precondition": "",
    "writer_sources": [
     {
      "symbol": "RunGetEndpoint",

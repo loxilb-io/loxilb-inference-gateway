@@ -15,7 +15,7 @@ import (
 	"github.com/go-openapi/validate"
 )
 
-// APIKeySummary Metadata, not effective service-enforcement status. enabled=false is explicitly serialized; optional zero metadata can be absent. A list without nonempty tenant_id returns all keys; viewer authorization is not tenant scoped. DELETE permanently removes the key and returns 204, not reversible disabling. Positive per-key token quotas participate in the supported data-plane admission and usage-accounting path; readback alone does not establish effective enforcement for every service or protocol.
+// APIKeySummary Metadata, not effective service-enforcement status: it does not show whether a service checks keys. Where keys are checked, a key past its expires_at is refused with 401 invalid_api_key. enabled=false is explicitly serialized; optional zero metadata can be absent. A list without nonempty tenant_id returns all keys; viewer authorization is not tenant scoped. DELETE permanently removes the key and returns 204, not reversible disabling. Positive per-key token quotas participate in the supported data-plane admission and usage-accounting path; readback alone does not establish effective enforcement for every service or protocol.
 //
 // swagger:model ApiKeySummary
 type APIKeySummary struct {
