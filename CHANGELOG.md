@@ -77,6 +77,16 @@ inference-gateway delta is enumerated in detail.
 
 ### Changed
 
+- HTTP/1.1, on a listener with more than one full-proxy rule: the maximum
+  stream duration, the inactive timeout and the backend keep-alive of the
+  rule a request is routed to apply to its connection from that request on.
+  They were taken from the first rule created on the listener when the
+  connection was accepted. Before a connection's first request the first
+  rule's inactive timeout applies, as before. On a listener that also has an
+  AI-gateway rule, `loxilb_ai_*` request and usage metrics now count the
+  requests to the AI-gateway rules only: dashboards on such a listener read
+  different numbers after the upgrade. Requires the datapath at `d7df3b7`.
+
 - A POST that names a listed firewall rule, mirror or policer no longer
   changes it, with one exception for firewall rules named at the end.
   `POST /config/firewall` of a listed rule with another `fwMark`,
@@ -251,6 +261,42 @@ inference-gateway delta is enumerated in detail.
   `path_match_mode` and `model_name`.
 
 ### Fixed
+
+- HTTP/1.1, on a listener (VIP:PORT) with more than one full-proxy rule and
+  an AI-gateway rule among them: a request was checked and counted by the
+  first rule created on the listener, not by the rule it was routed to. With
+  a plain rule first, a request to the AI-gateway rule was missing from the
+  AI request metrics; with the AI-gateway rule first, a request to the plain
+  rule was counted as AI traffic. Where the rules also differ in
+  `api_key_auth`, which the API refuses and only a restored configuration
+  can hold, a request to the rule that requires a key was served without
+  one when the plain rule came first, and a request to the plain rule was
+  answered `401` when it came second. Each request is now checked, stripped
+  of its credential headers and counted by its own rule. A request that
+  matches no rule is checked by the listener's first rule that enforces a
+  credential, then answered `503`. HTTP/2: see Known issues. Requires the
+  datapath at `d7df3b7` (loxilb-ebpf-inference-gateway#208, #209, #210).
+
+- HTTP/1.1, on a listener with a plain rule and an AI-gateway rule that has
+  `fc_llmd_headers` on: a request to the plain rule, sent after one to the
+  AI-gateway rule on the same connection, reached its backend with the
+  gateway's `x-llm-d-inference-objective` in place of the client's own.
+  With the AI-gateway rule created first it could also carry the earlier
+  request's tenant in `x-llm-d-inference-fairness-id`. The gateway asked the
+  last rule that had taken a capacity permit on the connection whether to
+  write the two headers, and a plain rule takes none. Such a request is now
+  relayed as the client sent it. Requires the datapath at `d7df3b7`
+  (loxilb-ebpf-inference-gateway#209).
+
+- HTTP/1.1, a stateless MCP rule: the capacity gate could count a request to
+  it to the tenant of an earlier request on the same connection, one that
+  went to an AI-gateway rule of the listener, also after that rule had been
+  deleted. Nothing cleared the earlier tenant, because a stateless MCP rule
+  has no admission gate of its own to replace it. The tenant is now cleared
+  for such a request, unless an earlier answer on the connection is still
+  owed. Found by reading the code; it was not reproduced on a running
+  gateway. Requires the datapath at `d7df3b7`
+  (loxilb-ebpf-inference-gateway#209, #210).
 
 - `POST /config/firewall` of a listed rule with another `fwMark` answered
   409 and had already rewritten the stored mark and programmed it. The add
@@ -576,10 +622,11 @@ inference-gateway delta is enumerated in detail.
   answer is delivered, then the connection is closed, and the client sends
   the request again on a new connection. To be closed in this release.
 
-- On an AI-gateway rule, a request refused for capacity while an earlier
-  request's answer on the same connection is still owed is answered before
-  that request. Only a client that sends a request before the previous
-  answer has arrived sees it. A fix is planned for this release.
+- On an AI-gateway rule, a request refused for its credential, its rate or
+  for capacity while an earlier request's answer on the same connection is
+  still owed is answered before that request. Only a client that sends a
+  request before the previous answer has arrived sees it. A fix is planned
+  for this release.
 
 - The backend connection pool does not cover rules that select their endpoint
   through an endpoint picker (EPP) and rules that carry MCP: each request of
@@ -596,6 +643,14 @@ inference-gateway delta is enumerated in detail.
 - A rule without a model on a listener (VIP:PORT) that also has a rule with a
   model or an AI-gateway rule still has its request bodies checked for a
   model: the choice is made per listener, not per rule.
+- Over HTTP/2, on a listener with more than one full-proxy rule, each stream
+  is routed to its own rule but is still checked and counted by the first
+  rule created on the listener. Do not put a plain rule and an AI-gateway
+  rule, or rules that differ in their credential policy, on one VIP:PORT
+  that takes HTTP/2 clients.
+- The TCP keep-alive idle time of a client's connection is set when it is
+  accepted, from the first rule created on the listener, and does not follow
+  the rule of a later request.
 - A rule that balances or pins by the request body (a session header name,
   consistent-hash, GPU-aware or weighted-hash selection, an endpoint picker,
   KV-exact) still answers `400 model_required_early` for a JSON or form body
