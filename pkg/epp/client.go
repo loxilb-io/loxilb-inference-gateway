@@ -82,7 +82,7 @@ const (
 	// shedding, validation): ImmCode / ImmBody / ImmHeaders go back as is.
 	StatusImmediate Status = 1
 	// StatusError — no usable answer (submission refused, deadline,
-	// gRPC error, NOT_SERVING): the rule's eppFailureMode decides.
+	// gRPC error): the rule's eppFailureMode decides.
 	StatusError Status = 2
 )
 

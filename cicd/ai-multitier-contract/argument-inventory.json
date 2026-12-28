@@ -3,7 +3,7 @@
   "scope": "LoadbalanceEntry fields and AI KV inventory query parameters; not a test-coverage claim",
   "sourceSha256": {
     "swagger-extras.yml": "8ddc656806519e8aa56751b76b4fd67ccfb9fae2516007d95e01d9db6174fb35",
-    "swagger.yml": "9ea5a4fc64929a8e1b30c0202596b1720ca5ba217e243927f55117086a46ff50"
+    "swagger.yml": "3fa4a39c6353e68e0b9fd627a07341ecaeefccfe6a547748977e4f48b6820dac"
   },
   "fields": [
     {
@@ -629,7 +629,7 @@
       "required": false,
       "contract": {
         "default": "FailClose",
-        "description": "What a request does when the EPP cannot answer (submission refused, timeout, gRPC error, NOT_SERVING, or every candidate it named rejected locally). FailClose (default) answers 503 epp_unavailable or 503 epp_no_endpoint; FailOpen falls back to the rule's own selection ladder. Omitted or empty resolves to FailClose. Only meaningful with eppEndpoint; accepted but inert otherwise.",
+        "description": "What a request does when the EPP cannot answer (submission refused, timeout, gRPC error, or every candidate it named rejected locally). FailClose (default) answers 503 epp_unavailable or 503 epp_no_endpoint; FailOpen falls back to the rule's own selection ladder. Omitted or empty resolves to FailClose. Only meaningful with eppEndpoint; accepted but inert otherwise.",
         "enum": [
           "FailOpen",
           "FailClose"

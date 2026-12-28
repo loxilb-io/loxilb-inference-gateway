@@ -72,7 +72,7 @@ A rule may name an EPP **and** set `pd_disagg_mode: true`, provided
   llm-d layout, `ep_role: 0`) is served plainly, header mutations such as
   `x-prefiller-host-port` included. The EPP and the sidecar run the prefill
   leg; the gateway's own prefill/decode machine stays out of that request.
-- **The EPP gives no decision** (unreachable, timeout, `NOT_SERVING`, every
+- **The EPP gives no decision** (unreachable, timeout, gRPC error, every
   candidate rejected). FailOpen hands the request to the rule's own ladder,
   which on a `pd_disagg_mode` rule is the prefill/decode ladder: a prefill
   endpoint (`ep_role: 1`) and a decode endpoint (`ep_role: 2`) are selected

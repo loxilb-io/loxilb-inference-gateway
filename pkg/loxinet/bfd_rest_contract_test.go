@@ -88,3 +88,19 @@ func TestBFDRESTIntervalBelowFloorNamesTheField(t *testing.T) {
 		t.Fatalf("a refused add stored %+v", rows)
 	}
 }
+
+// With no session yet, an add without sourceIp is the caller's error: 400,
+// and the body names the field and says what a new session needs. Nothing is
+// stored or started.
+func TestBFDRESTNewSessionWithoutSourceNamesTheField(t *testing.T) {
+	ch := bfdRESTFixture(t)
+	ch.SpawnKa = false
+	rec := postBFDSession(models.BfdEntry{Instance: cmn.CIDefault, RemoteIP: "127.0.0.4", Interval: 200000, RetryCount: 3})
+	body, want := rec.Body.String(), "a new bfd session of instance "+cmn.CIDefault+" needs a sourceIp"
+	if rec.Code != http.StatusBadRequest || !strings.Contains(body, `"sourceIp"`) || !strings.Contains(body, want) {
+		t.Fatalf("status %d, body %s; want 400 naming sourceIp and %q", rec.Code, body, want)
+	}
+	if rows, _ := ch.Bs.BFDGet(); len(rows) != 0 || ch.SpawnKa {
+		t.Fatalf("a refused add stored %+v, keepalive started %v", rows, ch.SpawnKa)
+	}
+}

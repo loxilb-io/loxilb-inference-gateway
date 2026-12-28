@@ -885,7 +885,7 @@ func (ch *CIStateH) bfdSessionAddArgs(bm cmn.BFDMod) (bfd.ConfigArgs, bool, erro
 	}
 
 	if bm.SourceIP == nil {
-		return args, false, cmn.NewValidationError("sourceIp", "the first bfd session of instance %s needs a sourceIp", bm.Instance)
+		return args, false, cmn.NewValidationError("sourceIp", "a new bfd session of instance %s needs a sourceIp", bm.Instance)
 	}
 
 	tk.LogIt(tk.LogInfo, "[CLUSTER] Cluster Instance %s starting BFD..\n", bm.Instance)

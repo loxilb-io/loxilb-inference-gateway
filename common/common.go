@@ -1575,8 +1575,8 @@ type LbServiceArg struct {
 	EppState string `json:"eppState,omitempty"`
 	// EppStateSince - read-only, GET only: RFC3339 time EppState last changed.
 	EppStateSince string `json:"eppStateSince,omitempty"`
-	// EppLastError - read-only, GET only: last request-phase error from the
-	// EPP on this connection, empty once it answers again.
+	// EppLastError - read-only, GET only: last error on this connection, from a
+	// request or a liveness check ("probe: ..."); cleared when EppState turns up.
 	EppLastError string `json:"eppLastError,omitempty"`
 	// RestoreReplay - set by the snapshot engine when this rule add is a
 	// restore replay rather than a fresh POST. A replayed strict rule must

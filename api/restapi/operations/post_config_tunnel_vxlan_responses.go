@@ -148,6 +148,51 @@ func (o *PostConfigTunnelVxlanForbidden) WriteResponse(rw http.ResponseWriter, p
 	}
 }
 
+// PostConfigTunnelVxlanNotFoundCode is the HTTP code returned for type PostConfigTunnelVxlanNotFound
+const PostConfigTunnelVxlanNotFoundCode int = 404
+
+/*
+PostConfigTunnelVxlanNotFound The endpoint interface epIntf does not exist
+
+swagger:response postConfigTunnelVxlanNotFound
+*/
+type PostConfigTunnelVxlanNotFound struct {
+
+	/*
+	  In: Body
+	*/
+	Payload *models.Error `json:"body,omitempty"`
+}
+
+// NewPostConfigTunnelVxlanNotFound creates PostConfigTunnelVxlanNotFound with default headers values
+func NewPostConfigTunnelVxlanNotFound() *PostConfigTunnelVxlanNotFound {
+
+	return &PostConfigTunnelVxlanNotFound{}
+}
+
+// WithPayload adds the payload to the post config tunnel vxlan not found response
+func (o *PostConfigTunnelVxlanNotFound) WithPayload(payload *models.Error) *PostConfigTunnelVxlanNotFound {
+	o.Payload = payload
+	return o
+}
+
+// SetPayload sets the payload to the post config tunnel vxlan not found response
+func (o *PostConfigTunnelVxlanNotFound) SetPayload(payload *models.Error) {
+	o.Payload = payload
+}
+
+// WriteResponse to the client
+func (o *PostConfigTunnelVxlanNotFound) WriteResponse(rw http.ResponseWriter, producer runtime.Producer) {
+
+	rw.WriteHeader(404)
+	if o.Payload != nil {
+		payload := o.Payload
+		if err := producer.Produce(rw, payload); err != nil {
+			panic(err) // let the recovery middleware deal with this
+		}
+	}
+}
+
 // PostConfigTunnelVxlanConflictCode is the HTTP code returned for type PostConfigTunnelVxlanConflict
 const PostConfigTunnelVxlanConflictCode int = 409
 

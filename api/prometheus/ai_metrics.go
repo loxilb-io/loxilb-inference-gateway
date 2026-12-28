@@ -601,7 +601,7 @@ var (
 	// aiEppRequestsTotal counts requests a rule handed to its Endpoint
 	// Picker (EPP) by how the request phase ended: ok (a decision with
 	// candidates was applied), immediate (the EPP answered the client),
-	// error (deadline, gRPC error, NOT_SERVING), refused (the submit was
+	// error (deadline, gRPC error), refused (the submit was
 	// refused before a stream opened), no_endpoint (no candidate usable),
 	// body_too_large (decision D5), evicted (shed during the response).
 	aiEppRequestsTotal = promauto.NewCounterVec(
