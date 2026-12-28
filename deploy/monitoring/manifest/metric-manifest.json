@@ -1,8 +1,8 @@
 {
  "schema_version": 1,
  "provenance": {
-  "generated_at": "2026-12-26T07:24:00+00:00",
-  "source_revision": "911a8fac7312738b3e8bfd4f2277a23264685eee"
+  "generated_at": "2026-12-28T05:09:59+00:00",
+  "source_revision": "484c40f31c4d36956e20fd45deddf7f5c681e691"
  },
  "contract": {
   "total": 368,
@@ -7205,7 +7205,7 @@
      "entry_point": "main"
     }
    ],
-   "verification_evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/loxinlp/nlp.go:1983 is the only call site. No test and no bed run has produced a dual-artifact boot; scenario M15 owns that arm."
+   "verification_evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): LbSessionGet in api/loxinlp/nlp.go is the only call site. No test and no bed run has produced a dual-artifact boot; scenario M15 owns that arm."
   },
   {
    "name": "loxilb_boot_legacy_fallback_total",
@@ -7270,7 +7270,7 @@
      "entry_point": "main"
     }
    ],
-   "verification_evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/loxinlp/nlp.go:2037 is the only call site. Needs a legacy-only boot to move; scenario M15 owns that arm."
+   "verification_evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): LbSessionGet in api/loxinlp/nlp.go is the only call site. Needs a legacy-only boot to move; scenario M15 owns that arm."
   },
   {
    "name": "loxilb_client_traffic_packets_total",
@@ -12901,7 +12901,7 @@
      "call_line": 484,
      "calls": "writeThroughWithConfigWritesHeld",
      "entry_point": "http-handler",
-     "note": "also reached from the boot write-through (api/loxinlp/nlp.go:1941), from restore/import commits, and from the auto-persist debouncer (:615)"
+     "note": "WriteThrough is also reached from the boot write-through (bootWriteThrough in api/loxinlp/nlp.go) and from restore/import commits, and writeThroughWithConfigWritesHeld from the auto-persist debouncer (autoPersistFire)"
     }
    ],
    "verification_evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): pkg/snapshot/opstate.go:62-89. The snapshot tests drive Persist but assert opstate records rather than this counter, so it is mapped, not verified; scenario M15 owns its proof."
@@ -17297,7 +17297,7 @@
      "call_line": 348,
      "calls": "Restore",
      "entry_point": "http-handler",
-     "note": "boot replay reaches the same writer through applySnapshotBoot (api/loxinlp/nlp.go:1821)"
+     "note": "boot replay reaches the same writer through applySnapshotBoot (api/loxinlp/nlp.go)"
     }
    ],
    "verification_evidence": "pkg/snapshot/metrics_test.go TestMetricsCommitOKIncrementsRestoreAndSnapshotSeries and TestMetricsParseFailureCountsAsRejected assert exact per-label deltas of 1. Not yet observed on a bed; scenario M15 owns the runtime proof."
@@ -18778,7 +18778,7 @@
      "def_line": 1955,
      "call_line": 1963,
      "calls": "quarantineBootSnapshot",
-     "note": "one of three quarantine sites: unreadable snapshot (:1805), restore-engine construction failure (:1826), and a restore that reported errors (:1854)"
+     "note": "one of four quarantine sites in this function: unreadable snapshot (this one), failed preflight, restore-engine failure, and a restore that reported errors"
     },
     {
      "symbol": "LbSessionGet",

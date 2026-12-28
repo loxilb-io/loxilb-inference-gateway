@@ -1543,7 +1543,7 @@
     "writer_sources": [
      { "symbol": "observeRestore", "kind": "func", "file": "pkg/snapshot/metrics.go", "def_line": 210, "writes": "restoreTotal", "note": "result label comes from restoreResultLabel, which folds a nil result to \"rejected\" and an error to \"error\"; the mode/result children are pre-created in init at :139 so the series exist at 0 from the first scrape" },
      { "symbol": "Restore", "kind": "method", "receiver": "Engine", "file": "pkg/snapshot/restore.go", "def_line": 224, "call_line": 229, "calls": "observeRestore", "note": "deferred, so every Restore outcome is counted once" },
-     { "symbol": "ConfigPostRestore", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 294, "call_line": 348, "calls": "Restore", "entry_point": "http-handler", "note": "boot replay reaches the same writer through applySnapshotBoot (api/loxinlp/nlp.go:1821)" }
+     { "symbol": "ConfigPostRestore", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 294, "call_line": 348, "calls": "Restore", "entry_point": "http-handler", "note": "boot replay reaches the same writer through applySnapshotBoot (api/loxinlp/nlp.go)" }
     ],
     "evidence": "pkg/snapshot/metrics_test.go TestMetricsCommitOKIncrementsRestoreAndSnapshotSeries and TestMetricsParseFailureCountsAsRejected assert exact per-label deltas of 1. Not yet observed on a bed; scenario M15 owns the runtime proof."
    },
@@ -1588,7 +1588,7 @@
      { "symbol": "Persist", "kind": "func", "file": "pkg/snapshot/persist.go", "def_line": 175, "call_line": 189, "calls": "recordPersistSuccess" },
      { "symbol": "WriteThrough", "kind": "func", "file": "pkg/snapshot/persist.go", "def_line": 204, "call_line": 220, "calls": "Persist" },
      { "symbol": "writeThroughWithConfigWritesHeld", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 109, "call_line": 112, "calls": "WriteThrough", "note": "holds configWrites exclusively around the write-through so mutating calls wait for the capture instead of racing it" },
-     { "symbol": "ConfigPostPersist", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 478, "call_line": 484, "calls": "writeThroughWithConfigWritesHeld", "entry_point": "http-handler", "note": "also reached from the boot write-through (api/loxinlp/nlp.go:1941), from restore/import commits, and from the auto-persist debouncer (:615)" }
+     { "symbol": "ConfigPostPersist", "kind": "func", "file": "api/restapi/handler/snapshot.go", "def_line": 478, "call_line": 484, "calls": "writeThroughWithConfigWritesHeld", "entry_point": "http-handler", "note": "WriteThrough is also reached from the boot write-through (bootWriteThrough in api/loxinlp/nlp.go) and from restore/import commits, and writeThroughWithConfigWritesHeld from the auto-persist debouncer (autoPersistFire)" }
     ],
     "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): pkg/snapshot/opstate.go:62-89. The snapshot tests drive Persist but assert opstate records rather than this counter, so it is mapped, not verified; scenario M15 owns its proof."
    },
@@ -1610,7 +1610,7 @@
      { "symbol": "LbSessionGet", "kind": "func", "file": "api/loxinlp/nlp.go", "def_line": 2175, "call_line": 2202, "calls": "BootConfigConflictInc", "note": "boot config replay; increments only when both snapshot.json and legacy *.txt artifacts exist and newest-wins arbitration ran" },
      { "tail": "loxinet-nlp-boot" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/loxinlp/nlp.go:1983 is the only call site. No test and no bed run has produced a dual-artifact boot; scenario M15 owns that arm."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): LbSessionGet in api/loxinlp/nlp.go is the only call site. No test and no bed run has produced a dual-artifact boot; scenario M15 owns that arm."
    },
    "loxilb_boot_legacy_fallback_total": {
     "status": "writer-mapped",
@@ -1619,14 +1619,14 @@
      { "symbol": "LbSessionGet", "kind": "func", "file": "api/loxinlp/nlp.go", "def_line": 2175, "call_line": 2255, "calls": "RecordBootLegacyFallback", "note": "boot replay fell back to the legacy *.txt artifacts because no usable snapshot.json was present" },
      { "tail": "loxinet-nlp-boot" }
     ],
-    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): api/loxinlp/nlp.go:2037 is the only call site. Needs a legacy-only boot to move; scenario M15 owns that arm."
+    "evidence": "source re-verification 2026-09-10 (plan Part E, WP-0 burn-down): LbSessionGet in api/loxinlp/nlp.go is the only call site. Needs a legacy-only boot to move; scenario M15 owns that arm."
    },
    "loxilb_snapshot_quarantine_total": {
     "status": "writer-mapped",
     "writer_sources": [
      { "symbol": "QuarantinePersisted", "kind": "func", "file": "pkg/snapshot/persist.go", "def_line": 240, "writes": "snapshotQuarantineTotal" },
      { "symbol": "quarantineBootSnapshot", "kind": "func", "file": "api/loxinlp/nlp.go", "def_line": 2084, "call_line": 2085, "calls": "QuarantinePersisted" },
-     { "symbol": "applySnapshotBoot", "kind": "func", "file": "api/loxinlp/nlp.go", "def_line": 1955, "call_line": 1963, "calls": "quarantineBootSnapshot", "note": "one of three quarantine sites: unreadable snapshot (:1805), restore-engine construction failure (:1826), and a restore that reported errors (:1854)" },
+     { "symbol": "applySnapshotBoot", "kind": "func", "file": "api/loxinlp/nlp.go", "def_line": 1955, "call_line": 1963, "calls": "quarantineBootSnapshot", "note": "one of four quarantine sites in this function: unreadable snapshot (this one), failed preflight, restore-engine failure, and a restore that reported errors" },
      { "symbol": "LbSessionGet", "kind": "func", "file": "api/loxinlp/nlp.go", "def_line": 2175, "call_line": 2232, "calls": "applySnapshotBoot" },
      { "tail": "loxinet-nlp-boot" }
     ],
