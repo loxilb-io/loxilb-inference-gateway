@@ -770,6 +770,9 @@ rb_leg REFUSED-FWD-PARSE $((RB_PORT + 3)) ffparse-f  "bytes that are no HTTP on 
 rb_leg REFUSED-FWD-HEADS $((RB_PORT + 3)) ffheads-f  "65 request heads in one read on such a rule (closed)"
 keep_logs refused
 
+# ---------------------------------------------------------------- arm gates
+source "$SCN_DIR/gates.sh"
+
 say "legs: $(grep -c ' PASS ' "$LEGS") PASS, $(grep -c ' FAIL ' "$LEGS") FAIL, $(grep -c ' INFO ' "$LEGS") INFO"
 # A failed leg fails the run (CI); the legs file keeps every result.
 ! grep -q ' FAIL ' "$LEGS"

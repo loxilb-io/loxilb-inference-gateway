@@ -50,6 +50,19 @@ every accepted connection is also listed with its peer's address.
 | REFUSED-MODEL | the same for a request that names a model no rule takes (503) |
 | REFUSED-UNFRAMED, REFUSED-MULTI | the same for a request with `Content-Length` and chunked, and for two requests in one read on a routed listener (400) |
 | REFUSED-FWD-PARSE, REFUSED-FWD-HEADS | on a rule with `forwarded_for`: bytes that are no HTTP (400), and 65 request heads in one read (closed with nothing written), with the bytes sent after them: none is in any stream a backend received |
+| GATES-API, GATES-API-COUNT | a listener with a plain rule and an AI-gateway rule, in both orders, rules made by the API: a request to either rule, first on its connection or after one to the other rule, is answered and accounted as on a listener that holds only its rule |
+| GATES-KEY-AI, GATES-KEY-PLAIN, GATES-KEY-COUNT | the same listeners started from a saved rule file in which only the AI-gateway rule asks for a key: no key or a bad key gets 401 at the AI-gateway rule and no backend sees the request, a valid key is served and not relayed, a tenant over its rate gets 429; the plain rule serves all of them and relays the header |
+| GATES-OWED | on those listeners, a request to the other rule written while an answer is owed (the answer waits 1.5 s): the owed answer arrives whole, with the backend's `X-Api-Key` kept by the plain rule and removed by the AI-gateway rule, and is counted as a request of its own rule; what the second request gets is printed, not judged |
+| GATES-KEY-SERVED | counted: 200 requests an order and position to the AI-gateway rule with no key; none at a backend |
+| GATES-2M-API and GATES-2M-API-COUNT | a listener with two AI-gateway rules of one host and path that differ in their model, no credential: a request goes to the rule its model names and is counted under that model, first and after a request to the other rule; `X-Model` routes before the body's model; a model neither rule names gets 503 |
+| GATES-2M-KEY, GATES-2M-KEY-SERVED | the same two rules started from a saved rule file in which only one asks for a key, in both orders: a request to that rule needs the key, a request to the other does not; when `X-Model` and the body name different rules the one that asks for a key decides (401 without a valid key, 400 with one); counted: requests with no key, none at either backend |
+| GATES-2W-API, GATES-2W-API-COUNT, GATES-2W-KEY | the requests of the GATES legs with head and body in two writes 50 ms apart, first on the connection and behind another request, on the same listeners and on three whose AI-gateway rule names no model: answered as in one write; a request to the plain rule is not counted as an AI request without a credential |
+| GATES-KEY-TENANT | a request with no key to a rule that asks for none, behind one served for a tenant on the same connection: counted under no tenant |
+| GATES-LLMD-API, GATES-LLMD-KEY | a listener with a plain rule and an AI-gateway rule that has `fc_llmd_headers` on, in both orders; the tenant is a network-identity binding's (rules made by the API) or the key's (the saved rule file): the AI-gateway rule's backend gets the class and the tenant in the two llm-d headers; behind such a request on the same connection the plain rule's backend gets the client's `x-llm-d-inference-objective` as sent and no `x-llm-d-inference-fairness-id`, in one write and in two |
+| GATES-LIMIT | two rules of one listener with idle timeouts of 60 s and 3 s: an idle connection ends by the timeout of the rule its last request went to |
+| GATES-DEADLINE | a request head begun behind a completed request and never ended: closed at the header deadline |
+| KEYED-401, KEYED-401-F, KEYED-429, KEYED-429-F | REFUSED legs for a request refused by its key and by its tenant's rate, after a served request and as the first bytes, the next request in the same write or 0, 0.2 or 1 ms later |
+| GATES-API-INFLIGHT, GATES-KEY-INFLIGHT, GATES-KEYED-INFLIGHT | at every read of a counter row, at the end of each start of the gateway and after the KEYED legs, each 12 s after the last request: `loxilb_ai_admission_inflight` is 0 for every pool of the listeners and `loxilb_ai_admission_anomalies_total{kind="underflow"}` is 0 |
 
 Every leg also asserts that each answer carries its own request id.
 
@@ -73,6 +86,15 @@ leg reads those streams, not a count of connections. Each leg drives 200
 clients: a served request where the listener has one, the request to be
 refused, then further bytes at once or 0.2 ms later. A leg in which no
 client read the refusal before the further bytes fails: it met nothing.
+
+The GATES and KEYED legs run in an arm of their own (`gates.sh`, `gates.py`,
+`gates_client.py`), one relay worker, with an API-key store: a
+`postgres:18.6` container provisioned by `scripts/aigw-db-bootstrap.sql`,
+without a network of its own and wired to the gateway like a mock. A row
+passes when the listener answers what its control answers, a listener that
+holds only the request's rule; the controls are rows too, and every row is
+in `evidence/gates-rows.txt`. `BP_GATES_N` sets the clients of a counted row
+(default 200).
 
 With the pool on, clients that follow each other at once can leave more than
 one idle connection per worker and endpoint, up to the bound

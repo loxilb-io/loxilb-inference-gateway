@@ -2,7 +2,10 @@
 """mock_backend.py - an HTTP/1.1 backend for the backend-pool scenario.
 
 It numbers the connections it accepts and writes one receipt per request:
-request id, endpoint name, connection number, status. Bytes that are no HTTP
+request id, endpoint name, connection number, status, "key": the first
+12 hex digits of the SHA-256 of an X-Api-Key header that arrived, and
+"objective" and "fairness": the x-llm-d-inference-objective and
+x-llm-d-inference-fairness-id headers that arrived. Bytes that are no HTTP
 request leave a line with "event": "bad" and the request id "-". A second line, with
 "event": "head", is written when a request's head has been read, before its
 body: a request that never completes still shows which connection it came in
@@ -33,6 +36,7 @@ Control (GET, answered on the same port):
                            again: a connect is refused meanwhile, and the
                            connections already accepted go on
 """
+import hashlib
 import json
 import socket
 import ssl
@@ -105,12 +109,14 @@ class Handler(BaseHTTPRequestHandler):
         record({"rid": "-", "ep": NAME, "conn": self.conn_no, "event": "bad"})
         super().send_error(*args, **kwargs)
 
-    def _send(self, code, body, close=False, session=None):
+    def _send(self, code, body, close=False, session=None, key=None):
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         if session:
             self.send_header("X-Session-Id", session)
+        if key:
+            self.send_header("X-Api-Key", key)
         if close:
             self.send_header("Connection", "close")
             self.close_connection = True
@@ -145,6 +151,11 @@ class Handler(BaseHTTPRequestHandler):
         rec = {"rid": rid, "ep": NAME, "conn": self.conn_no}
         if self.pp2 is not None:
             rec["pp2"] = self.pp2
+        if self.headers.get("X-Api-Key") is not None:
+            rec["key"] = hashlib.sha256(self.headers["X-Api-Key"].encode()).hexdigest()[:12]
+        for field, name in (("objective", "x-llm-d-inference-objective"), ("fairness", "x-llm-d-inference-fairness-id")):
+            if self.headers.get(name) is not None:
+                rec[field] = self.headers[name]
         record(dict(rec, event="head"))
         n = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(n) if n else b""
@@ -164,12 +175,16 @@ class Handler(BaseHTTPRequestHandler):
             if close:
                 arms["close"] -= 1
             delay = arms["delay"].pop(0) if arms["delay"] else 0
+        # X-Mock-Delay-Ms: this request's answer waits that long first
+        delay = delay or int(self.headers.get("X-Mock-Delay-Ms", "0") or 0)
         if delay:
             time.sleep(delay / 1000.0)
         try:
-            # X-Issue-Session: the answer names that session (X-Session-Id)
+            # X-Issue-Session: the answer names that session (X-Session-Id);
+            # X-Mock-Answer-Key: the answer carries that value as X-Api-Key
             self._send(200, json.dumps(rec).encode(), close=close,
-                       session=self.headers.get("X-Issue-Session"))
+                       session=self.headers.get("X-Issue-Session"),
+                       key=self.headers.get("X-Mock-Answer-Key"))
             record(dict(rec, status=200))
         except OSError:
             record(dict(rec, status=0))
