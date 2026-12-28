@@ -559,7 +559,8 @@ inference-gateway delta is enumerated in detail.
   described as a VLAN call and its 409 as "not found"; the 409 means that a
   session with this `remoteIp` exists for another instance. `NOT_SERVING` is
   no longer listed as a cause of `eppFailureMode`: the gateway does not read
-  the serving status.
+  the serving status. The 400 of a BFD session without a `sourceIp` now says
+  that a new session needs one; it spoke of the first session of an instance.
 
 ### Known issues
 
