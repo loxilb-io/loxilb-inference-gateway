@@ -34,7 +34,7 @@ func NewPutMaintenance(ctx *middleware.Context, handler PutMaintenanceHandler) *
 
 # Enter or leave operator maintenance
 
-Idempotently enters or leaves maintenance. Repeat enter preserves operation_id, entered_at and the original timeout; changing timeout requires leave then enter. Omitted or zero timeout declares no deadline, and expiry never exits maintenance automatically. The operator gate exempts restore, persist and this endpoint; GETs bypass mutation freezes. Legacy import is not exempt. Independent boot or restore freezes can still reject maintenance changes with 503. Leave reports the ended episode's operation_id.
+Idempotently enters or leaves maintenance. Repeat enter preserves operation_id, entered_at and the original timeout; changing timeout requires leave then enter. Omitted or zero timeout declares no deadline, and expiry never exits maintenance automatically. The operator gate exempts restore, persist and this endpoint; GETs bypass mutation freezes. Legacy import is not exempt. Independent boot or restore freezes can still reject maintenance changes with 503. Leave reports the ended episode's operation_id. A configuration write refused because of maintenance answers 503 without Retry-After, since only an operator ends maintenance; poll GET /maintenance. The result field of that 503 names operator maintenance. The 503 of a boot replay or a snapshot restore has Retry-After.
 */
 type PutMaintenance struct {
 	Context *middleware.Context

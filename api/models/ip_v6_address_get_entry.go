@@ -25,7 +25,7 @@ type IPV6AddressGetEntry struct {
 	// ip address
 	IPAddress []string `json:"ipAddress"`
 
-	// Sync - sync state
+	// Datapath synchronization status: 0 = no error, 1 = create failed, 2 = remove failed, 3 = change failed, 4 = unknown error, 5 = in progress.
 	// Required: true
 	Sync *int64 `json:"sync"`
 }

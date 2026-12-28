@@ -3543,7 +3543,7 @@ paths:
   '/config/ipv4address':
     post:
       summary: Assign IPv4 addresses in the device
-      description: "Assign an address with prefix length to the named interface. Supply IPv4 CIDR notation; the shared mutation helper does not enforce this endpoint's address family. A missing Linux interface can fall back to an internal address object. Backend failure can return HTTP 200 with result set to fail; HTTP status alone does not establish success."
+      description: "Assign an address with prefix length to the named interface. Supply IPv4 CIDR notation; the shared mutation helper does not enforce this endpoint's address family. A missing Linux interface can fall back to an internal address object. An add that fails answers an error status (400, 404 or 500), not 200. An address that the Linux interface already holds answers 200."
       parameters:
         - name: attr
           in: body
@@ -3671,7 +3671,7 @@ paths:
   '/config/ipv6address':
     post:
       summary: Assign IPv6 addresses in the device
-      description: "Assign an address with prefix length to the named interface. Supply IPv6 CIDR notation; the shared mutation helper does not enforce this endpoint's address family. A missing Linux interface can fall back to an internal address object. Backend failure can return HTTP 200 with result set to fail; HTTP status alone does not establish success."
+      description: "Assign an address with prefix length to the named interface. Supply IPv6 CIDR notation; the shared mutation helper does not enforce this endpoint's address family. A missing Linux interface can fall back to an internal address object. An add that fails answers an error status (400, 404 or 500), not 200. An address that the Linux interface already holds answers 200."
       parameters:
         - name: attr
           in: body
@@ -4275,7 +4275,7 @@ paths:
   '/config/tunnel/vxlan':
     post:
       summary: Add a one of vxlan configuration
-      description: "Create interface vxlan<ID> using the first IPv4 address of epIntf, UDP port 8472, MTU 9000, and learning enabled. The endpoint interface must exist and have an IPv4 address. Numeric and peer-family validation are incomplete. Backend failure can return HTTP 200 with result set to fail."
+      description: "Create interface vxlan<ID> using the first IPv4 address of epIntf, UDP port 8472, MTU 9000, and learning enabled. The endpoint interface must exist and have an IPv4 address. Numeric and peer-family validation are incomplete. An add that fails answers an error status, not 200: 409 when vxlan<ID> exists, 404 when epIntf does not, 403 when epIntf has no IPv4 address, 500 otherwise."
       parameters:
         - name: attr
           in: body
@@ -4726,7 +4726,7 @@ paths:
           schema:
             $ref: '#/definitions/Error'
         '403':
-          description: Capacity insufficient
+          description: Not authorized for this operation, or refused by the gateway because it holds 6000 firewall rules, the most it installs, or runs in BGP-only mode. The result field gives the reason.
           schema:
             $ref: '#/definitions/Error'
         '404':
@@ -5227,7 +5227,7 @@ paths:
             $ref: '#/definitions/Error'
     put:
       summary: Enter or leave operator maintenance
-      description: Idempotently enters or leaves maintenance. Repeat enter preserves operation_id, entered_at and the original timeout; changing timeout requires leave then enter. Omitted or zero timeout declares no deadline, and expiry never exits maintenance automatically. The operator gate exempts restore, persist and this endpoint; GETs bypass mutation freezes. Legacy import is not exempt. Independent boot or restore freezes can still reject maintenance changes with 503. Leave reports the ended episode's operation_id.
+      description: Idempotently enters or leaves maintenance. Repeat enter preserves operation_id, entered_at and the original timeout; changing timeout requires leave then enter. Omitted or zero timeout declares no deadline, and expiry never exits maintenance automatically. The operator gate exempts restore, persist and this endpoint; GETs bypass mutation freezes. Legacy import is not exempt. Independent boot or restore freezes can still reject maintenance changes with 503. Leave reports the ended episode's operation_id. A configuration write refused because of maintenance answers 503 without Retry-After, since only an operator ends maintenance; poll GET /maintenance. The result field of that 503 names operator maintenance. The 503 of a boot replay or a snapshot restore has Retry-After.
       parameters:
         - name: attr
           in: body
@@ -7278,7 +7278,7 @@ paths:
   '/config/bfd':
     post:
       summary: Create vlan interface in the device
-      description: "Create or update a BFD session for an existing cluster instance. New sessions require a valid remote address, interval at least 100000 microseconds, and retryCount greater than zero; first setup also validates source IP. Existing-session zero interval/retryCount preserves that value, while unchanged submissions conflict and source-IP changes are not applied. Interval narrows from uint64 to uint32. First creation is asynchronous and can fail after HTTP success. BGP-only mode returns 400; an uninitialized BFD subsystem returns 503."
+      description: "Create or update a BFD session for an existing cluster instance. The remote address must be an IPv4 address. An interval other than zero must be at least 100000 microseconds, for a new session and for an existing one. A new session needs a sourceIp, and an interval and a retryCount greater than zero. On an existing session a zero interval or retryCount keeps the stored value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and a request that changes nothing succeeds. BGP-only mode returns 400; an uninitialized BFD subsystem returns 503."
       parameters:
         - name: attr
           in: body
@@ -12526,11 +12526,12 @@ definitions:
             description: >-
               Read-only, reported on GET for rules with an eppEndpoint: the
               gateway's connection to the EPP. up = the gRPC connection is
-              ready; connecting = dialing or idle, not yet proven; down = the
-              dial fails and gRPC is backing off; unknown = no connection
-              attempted yet. Sampled every 5 seconds whether or not requests
-              flow, so an idle EPP that dies is reported within a few seconds.
-              Ignored on create or replace.
+              ready and the EPP passed the last liveness check, which does not
+              read the serving status in the answer; connecting = dialing,
+              idle, or connected and not yet checked; down = the connection
+              cannot be made, or the last liveness check failed. Checked every
+              5 seconds whether or not requests flow, so an idle EPP that dies
+              is reported within a few seconds. Ignored on create or replace.
           eppStateSince:
             type: string
             x-nullable: false
@@ -12541,9 +12542,11 @@ definitions:
             type: string
             x-nullable: false
             description: >-
-              Read-only: the last request-phase error the gateway got from this
-              EPP (connection refused, deadline, NOT_SERVING, ...); empty once
-              the connection is up again. Ignored on create or replace.
+              Read-only: the last error on the gateway's connection to this EPP,
+              from a request (connection refused, deadline, ...) or from a
+              liveness check (it then begins with "probe:"). Cleared when
+              eppState changes to up; an error recorded while eppState is up
+              stays until the next such change. Ignored on create or replace.
           mcp_protocol_version:
             type: string
             x-nullable: false
@@ -13398,6 +13401,7 @@ definitions:
         description: "Read-only on GET: true only when the policer and every one of its attachment points are programmed in the datapath. False means an attachment is still pending re-drive (for example its rule does not exist yet) and the policer currently shapes nothing."
       policyInfo:
         type: object
+        description: An absent type, committedInfoRate, peakInfoRate, committedBlkSize or excessBlkSize means 0, and a value of 0 is left out of a GET.
         properties:
           type:
             type: integer
@@ -13568,7 +13572,7 @@ definitions:
         description: "True creates a tagged child <interface>.<ID>; false or omission attaches the named interface directly."
         
   IPv4AddressEntry:
-    description: "IPv4 address configuration: supply an interface name and CIDR, not a bare address. The shared mutation helper does not enforce IPv4 family. Missing Linux interfaces may fall back to internal address objects; backend failures can return HTTP 200 with result set to fail."
+    description: "IPv4 address configuration: supply an interface name and CIDR, not a bare address. The shared mutation helper does not enforce IPv4 family. Missing Linux interfaces may fall back to internal address objects."
     type: object
     required:
       - dev
@@ -13598,11 +13602,11 @@ definitions:
         
       sync:
         type: integer
-        description: Sync - sync state
+        description: "Datapath synchronization status: 0 = no error, 1 = create failed, 2 = remove failed, 3 = change failed, 4 = unknown error, 5 = in progress."
 
 
   IPv6AddressEntry:
-    description: "IPv6 address configuration: supply an interface name and CIDR, not a bare address. The shared mutation helper does not enforce IPv6 family and may use internal address objects for missing Linux interfaces. Internal self-route construction has an IPv6 prefix-length limitation. Backend failures can return HTTP 200 with result set to fail."
+    description: "IPv6 address configuration: supply an interface name and CIDR, not a bare address. The shared mutation helper does not enforce IPv6 family and may use internal address objects for missing Linux interfaces. Internal self-route construction has an IPv6 prefix-length limitation."
     type: object
     required:
       - dev
@@ -13632,7 +13636,7 @@ definitions:
 
       sync:
         type: integer
-        description: Sync - sync state
+        description: "Datapath synchronization status: 0 = no error, 1 = create failed, 2 = remove failed, 3 = change failed, 4 = unknown error, 5 = in progress."
 
 
   NeighborEntry:
@@ -15295,7 +15299,7 @@ definitions:
           the token for a field it needs must not send the rule.
 
   BfdEntry:
-    description: "BFD session input for an existing cluster instance. New sessions require interval >= 100000 microseconds and retryCount > 0. An interval above 4294967295 is refused with 400. On an existing session, zero interval/retryCount preserves the current value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and an unchanged request conflicts. Initial setup can return success before asynchronous creation fails."
+    description: "BFD session input for an existing cluster instance. An interval other than zero must be 100000 to 4294967295 microseconds, for a new session and for an existing one. A new session needs a sourceIp, and an interval and a retryCount greater than zero. On an existing session, zero interval/retryCount preserves the current value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and a request that changes nothing succeeds."
     type: object
     properties:
       instance:
@@ -15306,12 +15310,12 @@ definitions:
         description: "Remote IPv4 address. BFD sessions run over IPv4 only; any other value is refused with 400."
       sourceIp:
         type: string
-        description: "Local IPv4 source address; any other value is refused with 400. The first session of an instance requires it. On an existing session, omission keeps the stored source and a different source is refused with 400."
+        description: "Local IPv4 source address; any other value is refused with 400. A new session requires it. On an existing session, omission keeps the stored source and a different source is refused with 400."
       interval:
         type: integer
         format: uint64
         maximum: 4294967295
-        description: "Transmit interval in microseconds. New sessions require at least 100000; existing-session zero preserves the current interval. At most 4294967295."
+        description: "Transmit interval in microseconds, 100000 to 4294967295. Zero is accepted for an existing session only and preserves its current interval."
       retryCount:
         type: integer
         format: uint8
@@ -17432,7 +17436,7 @@ definitions:
         x-omitempty: true
         items:
           type: string
-        description: Services the objective applies to, as "VIP:port" with an IPv4 VIP and a port 1..65535, stored in canonical form (no leading zeros); at most 256. Empty means all
+        description: Services the objective applies to, as "VIP:port" with an IPv4 VIP and a port 1..65535, stored sorted and in canonical form (no leading zeros). At most 256 entries; entries that name the same service count towards that limit and are then merged into one. Empty means all
       priority:
         type: integer
         format: int32
@@ -17748,7 +17752,9 @@ definitions:
   ApiKeySummary:
     type: object
     description: >-
-      Metadata, not effective service-enforcement status. enabled=false is
+      Metadata, not effective service-enforcement status: it does not show
+      whether a service checks keys. Where keys are checked, a key past its
+      expires_at is refused with 401 invalid_api_key. enabled=false is
       explicitly serialized; optional zero metadata can be absent. A list without
       nonempty tenant_id returns all keys; viewer authorization is not tenant
       scoped. DELETE permanently removes the key and returns 204, not reversible

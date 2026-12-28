@@ -187,7 +187,7 @@ func (m *PolicyEntry) UnmarshalBinary(b []byte) error {
 	return nil
 }
 
-// PolicyEntryPolicyInfo policy entry policy info
+// PolicyEntryPolicyInfo An absent type, committedInfoRate, peakInfoRate, committedBlkSize or excessBlkSize means 0, and a value of 0 is left out of a GET.
 //
 // swagger:model PolicyEntryPolicyInfo
 type PolicyEntryPolicyInfo struct {

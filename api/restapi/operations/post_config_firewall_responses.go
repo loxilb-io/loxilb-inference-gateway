@@ -152,7 +152,7 @@ func (o *PostConfigFirewallUnauthorized) WriteResponse(rw http.ResponseWriter, p
 const PostConfigFirewallForbiddenCode int = 403
 
 /*
-PostConfigFirewallForbidden Capacity insufficient
+PostConfigFirewallForbidden Not authorized for this operation, or refused by the gateway because it holds 6000 firewall rules, the most it installs, or runs in BGP-only mode. The result field gives the reason.
 
 swagger:response postConfigFirewallForbidden
 */

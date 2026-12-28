@@ -538,6 +538,21 @@ inference-gateway delta is enumerated in detail.
   now announces its VIPs again, three times over 2 s, once the peer is heard
   below master rank (election reason `vip_reclaim`). Present in v0.9.9.2.
 
+- The API specification and the metric manifest said things the gateway does
+  not do: the code had changed and the text had not, or the text left a rule
+  out. The text now says what the gateway does; no request, answer or metric
+  changes. In the API specification: the interval, the `sourceIp` and the
+  answer of a BFD session add or update; the error statuses of a failed
+  address or VxLAN add; that `PATCH /config/ai/apikey/{key_id}` writes all its
+  fields or none; what `eppState` and `eppLastError` report; that an expired
+  API key is refused where keys are checked; how the services of an objective
+  are counted and stored; the limit of 6000 firewall rules; what an absent
+  policer value means; the values of `sync` of an address; and that the 503 of
+  operator maintenance has no `Retry-After`. In the metric manifest:
+  `loxilb_lb_conn_count_corrections_total` is marked eager, since its value is
+  sent on every scrape, and 69 families no longer show a precondition that
+  named only the native datapath.
+
 ### Known issues
 
 - HTTP/1.1, on a listener whose rules route each request (more than one

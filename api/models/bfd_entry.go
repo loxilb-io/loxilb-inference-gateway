@@ -14,7 +14,7 @@ import (
 	"github.com/go-openapi/validate"
 )
 
-// BfdEntry BFD session input for an existing cluster instance. New sessions require interval >= 100000 microseconds and retryCount > 0. An interval above 4294967295 is refused with 400. On an existing session, zero interval/retryCount preserves the current value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and an unchanged request conflicts. Initial setup can return success before asynchronous creation fails.
+// BfdEntry BFD session input for an existing cluster instance. An interval other than zero must be 100000 to 4294967295 microseconds, for a new session and for an existing one. A new session needs a sourceIp, and an interval and a retryCount greater than zero. On an existing session, zero interval/retryCount preserves the current value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and a request that changes nothing succeeds.
 //
 // swagger:model BfdEntry
 type BfdEntry struct {
@@ -22,7 +22,7 @@ type BfdEntry struct {
 	// Existing cluster instance name; omission does not select an implicit default instance.
 	Instance string `json:"instance,omitempty"`
 
-	// Transmit interval in microseconds. New sessions require at least 100000; existing-session zero preserves the current interval. At most 4294967295.
+	// Transmit interval in microseconds, 100000 to 4294967295. Zero is accepted for an existing session only and preserves its current interval.
 	// Maximum: 4.294967295e+09
 	Interval uint64 `json:"interval,omitempty"`
 
@@ -32,7 +32,7 @@ type BfdEntry struct {
 	// Detection multiplier. New sessions require a positive value; existing-session zero preserves the current multiplier.
 	RetryCount uint8 `json:"retryCount,omitempty"`
 
-	// Local IPv4 source address; any other value is refused with 400. The first session of an instance requires it. On an existing session, omission keeps the stored source and a different source is refused with 400.
+	// Local IPv4 source address; any other value is refused with 400. A new session requires it. On an existing session, omission keeps the stored source and a different source is refused with 400.
 	SourceIP string `json:"sourceIp,omitempty"`
 }
 

@@ -350,13 +350,13 @@ models:
         desc_sha256: 4daf5e2b76541d6bd850a465653ab965e722872368b50c1ce8f97a76cd11afaf
       eppState:
         label: read-back
-        desc_sha256: 4934a460b783caf0f355d2e34686f7cdcdb54cdeb4337dcae058d23596d0a8e4
+        desc_sha256: a3731f697091be3b3a6ba2af3a975f2262fe953948ac3a37dee986ba3f57752f
       eppStateSince:
         label: read-back
         desc_sha256: 948591d770ec43022ff4a33c7699ea56417dc9c3854626e05a626344576eedf6
       eppLastError:
         label: read-back
-        desc_sha256: ae1b2c4ad540f9938317bb3cf1c02d8a077763fba06d17d29e6c1411409d6dbc
+        desc_sha256: 8e9b8646b1fa68dc9802a5fb968d82ccae25ff37f86f74ee02dc9b309b43d825
       mcp_protocol_version:
         label: extra-only
         desc_sha256: 09bb08ce1e9b5aef261bf4f8e13dc7d43e3b83fbdb8fcccee07e1d98d177208e

@@ -94,9 +94,9 @@ that EPP:
 
 | Field | Meaning |
 |---|---|
-| `eppState` | `up` — the gRPC connection to the EPP is ready. `connecting` — dialing, or idle and not yet proven. `down` — the dial fails and gRPC is backing off. `unknown` — no connection attempted yet. |
+| `eppState` | `up` — the gRPC connection to the EPP is ready and the EPP passed the last liveness check. `connecting` — dialing, idle, or connected and not yet checked. `down` — the connection cannot be made, or the last liveness check failed. |
 | `eppStateSince` | RFC3339 time `eppState` last changed. |
-| `eppLastError` | The last request-phase error from this EPP (connection refused, deadline, `NOT_SERVING`, ...). Cleared once the connection is up again. |
+| `eppLastError` | The last error on the connection to this EPP, from a request (connection refused, deadline, ...) or from a liveness check (it then begins with `probe:`). Cleared when `eppState` changes to `up`; an error recorded while it is `up` stays until the next such change. |
 
 Every 5 seconds the gateway re-dials each cached EPP connection if it
 dropped and, when it looks up, sends one standard gRPC health `Check`
@@ -109,8 +109,9 @@ created rule goes `connecting` → `up`/`down` on its own. The connection is
 dropped, and the probing stops, when the last rule naming that EPP address
 is deleted or moved to another address. The fields are ignored on create and replace, so a GET body can be
 re-POSTed unchanged. They describe the connection, not the EPP's own health
-endpoint: an EPP that accepts connections but answers `NOT_SERVING` shows
-`up` with the refusal in `eppLastError` after the next request.
+status: the gateway does not read the serving status in the answer, so an
+EPP that answers the check with `NOT_SERVING` shows `up`, and that answer is
+not put in `eppLastError`; the error of a request that then fails is.
 
 ## A listener kept after its last rule is deleted
 
