@@ -19,7 +19,7 @@ import (
 
 // Health is what the gateway knows about one EPP address: the state of its
 // gRPC connection, sampled every probe interval whether or not requests
-// flow, and the last request-phase outcome seen on it.
+// flow, and the last error and the last answered request seen on it.
 type Health struct {
 	// State is "up" (the connection is ready and the EPP answered the last
 	// liveness ping), "connecting" (dialing, or idle and not yet proven),
@@ -28,8 +28,8 @@ type Health struct {
 	State string
 	// Since is when State last changed.
 	Since time.Time
-	// LastError is the last request-phase error on this connection ("" when
-	// none since the connection came up); LastErrorAt is when it happened.
+	// LastError is the last error on this connection, from a request or a liveness
+	// check ("probe: ..."), cleared when State turns up; LastErrorAt is its time.
 	LastError   string
 	LastErrorAt time.Time
 	// LastOKAt is when the EPP last answered a request on this connection.

@@ -426,8 +426,8 @@ func TestEppDecisionPinsEndpoint(t *testing.T) {
 }
 
 // failure handling the data plane decides after the decision —
-// an EPP that is down (connection refused, the shape of NOT_SERVING and of
-// a restart gap) takes the failure mode, and a request the EPP evicts
+// an EPP that is down (connection refused, as in a restart gap)
+// takes the failure mode, and a request the EPP evicts
 // during its response is cut. M8: the counters explain each run.
 func TestEppFailureHandlingAndMetrics(t *testing.T) {
 	if mh.zr == nil || mh.dpEbpf == nil {

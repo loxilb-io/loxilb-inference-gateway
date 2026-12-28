@@ -135,7 +135,7 @@ func eppConnInUseLocked(cfg epp.RuleCfg) bool {
 }
 
 // eppHealthReport is the read-only EPP view a rule GET carries: connection
-// state, when it changed (RFC3339) and the last request-phase error. The
+// state, when it changed (RFC3339) and the connection's last error. The
 // connection is opened on first ask, so a rule that never sent a request
 // still learns whether its EPP is reachable.
 func eppHealthReport(r *ruleEnt) (state, since, lastErr string) {

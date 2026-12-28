@@ -16,7 +16,7 @@
 
 // This file (wipe.go) covers task G-6: a registry-driven full-config wipe,
 // replacing the per-domain delete logic of the legacy
-// api/restapi/handler/backup.go:302 DeleteAllConfiguration. It is used both
+// DeleteAllConfiguration (since removed). It is used both
 // standalone (a future deprecation-alias wiring, task G-4) and by the
 // restore engine (restore.go, task G-2) for the pre-apply wipe and the
 // rollback path (§5.3).
@@ -44,15 +44,13 @@ type WipeItem struct {
 //
 // Cluster/HA state is never touched: it is not part of Registry at all
 // (§4.1 "Deliberately excluded"), so no components value can cause Wipe to
-// reach it -- this mirrors and makes symmetric the legacy
-// DeleteAllConfiguration's implicit cluster-skip (backup.go:344, "Note :
-// Cluster configurations are not deleted").
+// reach it -- this mirrors the implicit cluster-skip of the legacy
+// DeleteAllConfiguration (since removed).
 //
 // Firewall's SrcChk-mark (0x40000000) exclusion is preserved because Wipe
 // delegates to the registry's deleteFirewall (registry.go), which already
-// filters those rules out before deleting (mirroring backup.go:228's
-// GetFirewallConfig behavior) -- Wipe does not need, and does not
-// duplicate, that filtering itself.
+// filters those rules out before deleting -- Wipe does not need, and does
+// not duplicate, that filtering itself.
 //
 // A wipe must attempt everything: per-item/per-domain delete errors are
 // collected, not fatal mid-wipe. Wipe always calls every selected domain's

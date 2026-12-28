@@ -797,12 +797,12 @@ func deleteL7Policy(hooks Hooks) (int, error) {
 // 3. firewall
 //
 // SrcChk-mark (0x40000000) rules are auto-generated internal plumbing, not
-// user config -- excluded from both capture and delete, mirroring
-// api/restapi/handler/backup.go:228 (GetFirewallConfig). See §4.1 #3.
+// user config -- excluded from both capture and delete.
+// See §4.1 #3.
 // ---------------------------------------------------------------------
 
 // srcChkFwMark is the firewall option Mark value that identifies an
-// auto-generated source-check rule (api/restapi/handler/backup.go:228).
+// auto-generated source-check rule.
 const srcChkFwMark = 0x40000000
 
 func filterSrcChkRules(rules []cmn.FwRuleMod) []cmn.FwRuleMod {
