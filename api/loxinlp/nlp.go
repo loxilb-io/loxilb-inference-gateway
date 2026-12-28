@@ -2428,7 +2428,7 @@ var vlanMemberLinkAdd = nlp.LinkAdd
 var vlanMemberLinkSetUp = nlp.LinkSetUp
 var vlanMemberLinkSetMaster = nlp.LinkSetMaster
 
-// The two calls that take back what a failed attach leaves. Nothing calls
-// them yet.
+// The two calls that take back what a failed attach leaves;
+// AddVLANMemberNoHook calls them.
 var vlanMemberLinkDel = nlp.LinkDel
 var vlanMemberLinkSetDown = nlp.LinkSetDown
