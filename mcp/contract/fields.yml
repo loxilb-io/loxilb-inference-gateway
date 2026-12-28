@@ -339,7 +339,7 @@ models:
       eppFailureMode:
         label: typed
         arg: epp_failure_mode
-        desc_sha256: dc91ab632978a51b3867208b2a609e286a517f265c4f4c187ea322eddf0ad5d0
+        desc_sha256: 1fd9f96f13bef84da0dfb9cff20fe5b15cc58d28c729b2811aa708d081f24efa
       eppTimeoutMs:
         label: typed
         arg: epp_timeout_ms

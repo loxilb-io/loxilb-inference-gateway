@@ -34,7 +34,7 @@ type PostConfigBfdParams struct {
 	// HTTP Request Object
 	HTTPRequest *http.Request `json:"-"`
 
-	/*Attributes for Vlan Interface
+	/*Attributes for the BFD session
 	  Required: true
 	  In: body
 	*/

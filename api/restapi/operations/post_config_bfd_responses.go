@@ -242,7 +242,7 @@ func (o *PostConfigBfdNotFound) WriteResponse(rw http.ResponseWriter, producer r
 const PostConfigBfdConflictCode int = 409
 
 /*
-PostConfigBfdConflict Resource Conflict. BFD session not found
+PostConfigBfdConflict Resource Conflict. A BFD session with this remoteIp exists for another instance
 
 swagger:response postConfigBfdConflict
 */

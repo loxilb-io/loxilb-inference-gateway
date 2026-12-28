@@ -5099,7 +5099,7 @@ func init() {
             },
             "eppFailureMode": {
               "default": "FailClose",
-              "description": "What a request does when the EPP cannot answer (submission refused, timeout, gRPC error, NOT_SERVING, or every candidate it named rejected locally). FailClose (default) answers 503 epp_unavailable or 503 epp_no_endpoint; FailOpen falls back to the rule's own selection ladder. Omitted or empty resolves to FailClose. Only meaningful with eppEndpoint; accepted but inert otherwise.",
+              "description": "What a request does when the EPP cannot answer (submission refused, timeout, gRPC error, or every candidate it named rejected locally). FailClose (default) answers 503 epp_unavailable or 503 epp_no_endpoint; FailOpen falls back to the rule's own selection ladder. Omitted or empty resolves to FailClose. Only meaningful with eppEndpoint; accepted but inert otherwise.",
               "enum": [
                 "FailOpen",
                 "FailClose"
@@ -11564,7 +11564,7 @@ func init() {
         "description": "Create or update a BFD session for an existing cluster instance. The remote address must be an IPv4 address. An interval other than zero must be at least 100000 microseconds, for a new session and for an existing one. A new session needs a sourceIp, and an interval and a retryCount greater than zero. On an existing session a zero interval or retryCount keeps the stored value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and a request that changes nothing succeeds. BGP-only mode returns 400; an uninitialized BFD subsystem returns 503.",
         "parameters": [
           {
-            "description": "Attributes for Vlan Interface",
+            "description": "Attributes for the BFD session",
             "in": "body",
             "name": "attr",
             "required": true,
@@ -11605,7 +11605,7 @@ func init() {
             }
           },
           "409": {
-            "description": "Resource Conflict. BFD session not found",
+            "description": "Resource Conflict. A BFD session with this remoteIp exists for another instance",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -11623,7 +11623,7 @@ func init() {
             }
           }
         },
-        "summary": "Create vlan interface in the device"
+        "summary": "Create or update a BFD session"
       }
     },
     "/config/bfd/all": {
@@ -20321,6 +20321,12 @@ func init() {
           "403": {
             "$ref": "#/responses/ManagementForbidden"
           },
+          "404": {
+            "description": "The endpoint interface epIntf does not exist",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
           "409": {
             "description": "Resource Conflict. VxLAN already exists OR dependency VRF/VNET not found",
             "schema": {
@@ -25307,10 +25313,10 @@ func init() {
     "/config/bfd": {
       "post": {
         "description": "Create or update a BFD session for an existing cluster instance. The remote address must be an IPv4 address. An interval other than zero must be at least 100000 microseconds, for a new session and for an existing one. A new session needs a sourceIp, and an interval and a retryCount greater than zero. On an existing session a zero interval or retryCount keeps the stored value, an omitted sourceIp keeps the stored one, a different sourceIp is refused with 400, and a request that changes nothing succeeds. BGP-only mode returns 400; an uninitialized BFD subsystem returns 503.",
-        "summary": "Create vlan interface in the device",
+        "summary": "Create or update a BFD session",
         "parameters": [
           {
-            "description": "Attributes for Vlan Interface",
+            "description": "Attributes for the BFD session",
             "name": "attr",
             "in": "body",
             "required": true,
@@ -25351,7 +25357,7 @@ func init() {
             }
           },
           "409": {
-            "description": "Resource Conflict. BFD session not found",
+            "description": "Resource Conflict. A BFD session with this remoteIp exists for another instance",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -34596,6 +34602,12 @@ func init() {
               "$ref": "#/definitions/Error"
             }
           },
+          "404": {
+            "description": "The endpoint interface epIntf does not exist",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
           "409": {
             "description": "Resource Conflict. VxLAN already exists OR dependency VRF/VNET not found",
             "schema": {
@@ -42222,7 +42234,7 @@ func init() {
               "x-nullable": false
             },
             "eppFailureMode": {
-              "description": "What a request does when the EPP cannot answer (submission refused, timeout, gRPC error, NOT_SERVING, or every candidate it named rejected locally). FailClose (default) answers 503 epp_unavailable or 503 epp_no_endpoint; FailOpen falls back to the rule's own selection ladder. Omitted or empty resolves to FailClose. Only meaningful with eppEndpoint; accepted but inert otherwise.",
+              "description": "What a request does when the EPP cannot answer (submission refused, timeout, gRPC error, or every candidate it named rejected locally). FailClose (default) answers 503 epp_unavailable or 503 epp_no_endpoint; FailOpen falls back to the rule's own selection ladder. Omitted or empty resolves to FailClose. Only meaningful with eppEndpoint; accepted but inert otherwise.",
               "type": "string",
               "default": "FailClose",
               "enum": [
@@ -43885,7 +43897,7 @@ func init() {
           "x-nullable": false
         },
         "eppFailureMode": {
-          "description": "What a request does when the EPP cannot answer (submission refused, timeout, gRPC error, NOT_SERVING, or every candidate it named rejected locally). FailClose (default) answers 503 epp_unavailable or 503 epp_no_endpoint; FailOpen falls back to the rule's own selection ladder. Omitted or empty resolves to FailClose. Only meaningful with eppEndpoint; accepted but inert otherwise.",
+          "description": "What a request does when the EPP cannot answer (submission refused, timeout, gRPC error, or every candidate it named rejected locally). FailClose (default) answers 503 epp_unavailable or 503 epp_no_endpoint; FailOpen falls back to the rule's own selection ladder. Omitted or empty resolves to FailClose. Only meaningful with eppEndpoint; accepted but inert otherwise.",
           "type": "string",
           "default": "FailClose",
           "enum": [
