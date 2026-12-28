@@ -564,7 +564,7 @@ jobs:
   ai-backend-pool:
     name: ai-backend-pool
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     # Dependabot PRs have no submodule token; the private eBPF checkout fails.
     if: github.actor != 'dependabot[bot]'
     steps:

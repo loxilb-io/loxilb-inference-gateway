@@ -144,6 +144,40 @@ gw_environ() {
     'for p in /proc/[0-9]*; do [ "$(readlink $p/exe 2>/dev/null)" = '"$GW_BIN"' ] && { tr "\0" "\n" < $p/environ; break; }; done'
 }
 
+# The API-key store of arm gates: PostgreSQL provisioned by the script the
+# product ships, in a container without a network of its own like the mocks
+# and wired to the gateway by link_key_store. Its id goes on the run's record
+# and its volume is anonymous, so remove_containers takes both; the volume's
+# name is kept in the run folder. Not capability-dropped: the image's
+# entrypoint changes user.
+IMG_PG=postgres:18.6
+PG_PW=bepool-dp-secret
+KEY_STORE_ARGS="--aikey-db-host 31.31.35.1 --aikey-db-port 5432 --aikey-db-user aigwuser --aikey-db-name loxilb --aikey-db-password-file /etc/loxilb/aikey_password"
+start_key_store() {
+  local i
+  run_d "${P}pg" $COMMON_RUN $LIMITS_SMALL -e POSTGRES_USER=oamuser -e POSTGRES_PASSWORD=oampass \
+    -e POSTGRES_DB=loxilb "$IMG_PG" || return 1
+  docker inspect -f '{{range .Mounts}}{{.Name}} {{end}}' "${P}pg" > "$RUN/pg.volumes"
+  nsx pg ip link set lo up
+  for i in $(seq 1 60); do
+    docker exec "${P}pg" pg_isready -h 127.0.0.1 -U oamuser -d loxilb >/dev/null 2>&1 && break
+    sleep 1
+  done
+  docker cp "$SCN_DIR/../../scripts/aigw-db-bootstrap.sql" "${P}pg:/tmp/aigw-db-bootstrap.sql" >/dev/null &&
+    docker exec -e AIGW_DB_PASSWORD="$PG_PW" -e AIGW_MGMT_DB_PASSWORD="$PG_PW-mgmt" "${P}pg" \
+      psql -h 127.0.0.1 -U oamuser -d loxilb -q -f /tmp/aigw-db-bootstrap.sql
+}
+# link_key_store: the store on a link of the gateway container just started,
+# and the password file KEY_STORE_ARGS names
+link_key_store() {
+  nsx pg ip link del bp0 2>/dev/null   # the link of the gateway container before, if its end is still there
+  link llb1 e5 pg bp0 || return 1
+  nsx llb1 ip addr add 31.31.35.254/24 dev e5
+  nsx pg ip addr add 31.31.35.1/24 dev bp0
+  docker exec "${P}llb1" mkdir -p /etc/loxilb &&
+    printf '%s\n' "$PG_PW" | docker exec -i "${P}llb1" sh -c 'cat > /etc/loxilb/aikey_password'
+}
+
 # add_rule <port> <endpoint number> [<extra-json> [<sel> [<host> [<path>]]]]: one endpoint, fullproxy, host routing
 add_rule() {
   local port=$1 ep=$2 extra=${3:-} sel=${4:-0} host=${5:-$VIP} path=${6:-/} resp
