@@ -23,6 +23,14 @@ Usage: mock_backend.py <name> <port> <receipts-file> [--ppv2] [--tls <crt> <key>
 A GET of any other path than the control's is a request like a POST: it
 leaves receipts and is answered, delayed or cut as one.
 
+A request whose JSON body says "stream": true is answered as a stream
+(text/event-stream, chunked): three events, each with the request id,
+endpoint name and connection number, then a last event and "data: [DONE]".
+Before the last event it waits as long as the X-Mock-Stream-Ms header says,
+and it reports its token usage (11 prompt, 7 completion) in an event of its
+own only when the body that arrived asks for it
+(stream_options.include_usage). Its receipt carries "stream": true.
+
 Control (GET, answered on the same port):
   /health                  200
   /admin/close/<n>         the next <n> answers carry "Connection: close" and
@@ -123,6 +131,31 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _stream(self, rec, hold_ms, usage, close=False):
+        """the answer as a stream of events, each a chunk of its own"""
+        def event(d):
+            ev = b"data: " + (d if isinstance(d, bytes) else json.dumps(d).encode()) + b"\n\n"
+            self.wfile.write(b"%x\r\n%s\r\n" % (len(ev), ev))
+            self.wfile.flush()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Transfer-Encoding", "chunked")
+        if close:
+            self.send_header("Connection", "close")
+            self.close_connection = True
+        self.end_headers()
+        for i in range(3):
+            event(dict(rec, choices=[{"index": 0, "delta": {"content": "t%d" % i}}]))
+        if hold_ms:
+            time.sleep(hold_ms / 1000.0)
+        event({"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]})
+        if usage:
+            event({"choices": [], "usage": {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18}})
+        event(b"[DONE]")
+        self.wfile.write(b"0\r\n\r\n")
+        self.wfile.flush()
+
     def do_GET(self):
         parts = self.path.strip("/").split("/")
         if parts[0] not in ("health", "admin"):
@@ -179,6 +212,21 @@ class Handler(BaseHTTPRequestHandler):
         delay = delay or int(self.headers.get("X-Mock-Delay-Ms", "0") or 0)
         if delay:
             time.sleep(delay / 1000.0)
+        try:
+            asked = json.loads(body) if body else {}
+        except ValueError:
+            asked = {}
+        if isinstance(asked, dict) and asked.get("stream") is True:
+            opts = asked.get("stream_options")
+            rec["stream"] = True
+            try:
+                self._stream(rec, int(self.headers.get("X-Mock-Stream-Ms", "0") or 0),
+                             isinstance(opts, dict) and opts.get("include_usage") is True, close=close)
+                record(dict(rec, status=200))
+            except OSError:
+                record(dict(rec, status=0))
+                self.close_connection = True
+            return
         try:
             # X-Issue-Session: the answer names that session (X-Session-Id);
             # X-Mock-Answer-Key: the answer carries that value as X-Api-Key
