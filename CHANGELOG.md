@@ -262,6 +262,13 @@ inference-gateway delta is enumerated in detail.
 
 ### Fixed
 
+- A model profile whose chat template has a `{% generation %}` block kept
+  every profile of the registry from loading (`unsupported block
+  "generation"`), so no strict chat rule could use one. The gateway's
+  template parser did not know the block, which transformers accepts in
+  every chat template. Such a template now compiles and renders as the
+  engine renders it.
+
 - HTTP/1.1, on a listener (VIP:PORT) with more than one full-proxy rule and
   an AI-gateway rule among them: a request was checked and counted by the
   first rule created on the listener, not by the rule it was routed to. With
