@@ -44,6 +44,12 @@ jobs:
     - name: Embedded CLI identity negative controls
       run: python3 scripts/test_bundled_cli_identity.py
 
+    - name: Supported-models drift gate
+      # The manifest, the page, the committed model profiles, engine manifests and probe fixtures must agree.
+      run: |
+        python3 -m pip install --quiet pyyaml || python3 -m pip install --quiet --break-system-packages pyyaml
+        python3 scripts/models/modelctl.py check
+
     - name: Login to GitHub Container Registry
       uses: docker/login-action@v3
       with:

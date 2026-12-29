@@ -108,6 +108,8 @@ def load_manifest(path=MANIFEST):
             errs.append(f"engine {key} listed twice")
         if e.get("digest") is not None and not DIGEST.match(str(e.get("digest"))):
             errs.append(f"engine {key}: digest is not sha256:<64 hex>")
+        if e.get("supportCatalog") == "none" and not e.get("note"):
+            errs.append(f"engine {key}: supportCatalog: none needs a note, which the page shows")
         engines[key] = e
     seen = set()
     for mod in m.get("models") or []:
@@ -227,6 +229,8 @@ def render(m):
     for (name, ver), e in eng.items():
         img = f"`{e['image']}@{e['digest']}`" if e.get("image") and e.get("digest") else e.get("imageNote", "—")
         out.append(f"| {name} | {ver} | {img} | `{e['contract']}` |")
+    unlisted = [f"- **{name} {ver}** — {e['note']}" for (name, ver), e in eng.items() if e.get("supportCatalog") == "none"]
+    out += [""] + unlisted if unlisted else []
     out += [
         "",
         "llama.cpp has no KV-exact plane (no cache events); it is served by plain load balancing and has no rows here.",
@@ -300,7 +304,9 @@ def render(m):
     out += ["", "Every engine, every model:", ""]
     out += [f"- {x}" for x in m.get("launchAll") or []]
     out += ["", "## Request features a strict rule refuses", "",
-            "These hold for every model on this page; the request is refused with a typed error, never hashed approximately.",
+            "These hold for every model on this page unless a line names an exception. The rule never hashes such a request",
+            "approximately: it counts the request as `unsupported_feature` and serves it through the rule's plain selector,",
+            "without KV-exact routing.",
             ""]
     out += [f"- {x}" for x in m.get("excludedFeatures") or []]
     out += [
@@ -351,6 +357,11 @@ def check(m, doc_path=DOC):
     cat = {(e["engine"], str(e["version"])): e for e in load_yaml(CATALOG)["entries"]}
     for (name, ver), e in m["_engines"].items():
         c = cat.get((name, ver))
+        if e.get("supportCatalog") == "none":
+            # Outside its contract's version range, so the catalog cannot list it. A validated row on it is refused below.
+            if c is not None:
+                errs.append(f"engine {name} {ver}: marked supportCatalog: none, but support-catalog.yaml has an entry")
+            continue
         if c is None:
             errs.append(f"engine {name} {ver}: no entry in support-catalog.yaml")
             continue
@@ -387,6 +398,11 @@ def check(m, doc_path=DOC):
             errs.append(f"{pid}: banked chat template is missing or its sha256 is not templateSha256")
         if not os.path.isdir(os.path.join(FIX, "probefixtures", pid)):
             errs.append(f"{pid}: no committed probe fixtures")
+        for d, _, names in os.walk(os.path.join(FIX, "probefixtures", pid)):
+            for n in sorted(names):  # a request and its expected ids are one probe
+                other = re.sub(r"\.(request|expect)\.json$", lambda x: ".expect.json" if x[1] == "request" else ".request.json", n)
+                if other not in names:
+                    errs.append(f"{pid}: probe fixture {os.path.relpath(os.path.join(d, n), FIX)} has no {other}")
         try:
             ipath, rows = read_index(pid)
             if sha256_file(ipath) != mod["weightsIndexSha256"]:
@@ -678,13 +694,16 @@ def cmd_install(args):
             install_one(mod, m, args, token, work)
             done += 1
     if args.pull_image:
-        e = [e for (name, _), e in m["_engines"].items() if name == args.engine][-1]
-        if not (e.get("image") and e.get("digest")):
-            print(f"image: SKIP_NO_PULLABLE_IMAGE {args.engine}: {e.get('imageNote', 'no registry image')}")
-        elif args.dry_run:
-            print(f"image: would pull {e['image']}@{e['digest']}")
-        else:
-            subprocess.run(["docker", "pull", f"{e['image']}@{e['digest']}"], check=True)
+        # The version each installed row names; with no row to install, the engine's last entry.
+        used = {t["engineVersion"] for _, t, action in picks if action == "install"}
+        entries = [(ver, e) for (name, ver), e in m["_engines"].items() if name == args.engine]
+        for _, e in [x for x in entries if x[0] in used] or entries[-1:]:
+            if not (e.get("image") and e.get("digest")):
+                print(f"image: SKIP_NO_PULLABLE_IMAGE {args.engine}: {e.get('imageNote', 'no registry image')}")
+            elif args.dry_run:
+                print(f"image: would pull {e['image']}@{e['digest']}")
+            else:
+                subprocess.run(["docker", "pull", f"{e['image']}@{e['digest']}"], check=True)
     verb = "would install" if args.dry_run else "installed"
     print(f"{verb} {done} model(s), skipped {skipped}.")
     if done and not args.dry_run:

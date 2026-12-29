@@ -54,6 +54,7 @@ MODELS = [
     ("phi4-mini-instruct-v1", "microsoft__Phi-4-mini-instruct", "string"),
     ("ministral3-3b-v1", "mistralai__Ministral-3-3B-Instruct-2512", "openai"),
     ("gptoss-20b-v1", "openai__gpt-oss-20b", "string"),
+    ("qwen3-32b-fp8-v1", "Qwen__Qwen3-32B-FP8", "string"),
     ("qwen36-27b-fp8-v1", "Qwen__Qwen3.6-27B-FP8", "openai"),
     ("qwen38-27b-fp8-v1", "Qwen__Qwen3.8-27B-FP8", "openai"),
     ("ax31-light-v1", "skt__A.X-3.1-Light", "string"),
@@ -67,6 +68,13 @@ ENGINES = (
     # identity probe checks the KV event contract the engine describes itself with.
     ("manifests-trtllm", "sha256:a867619fd56c85225927dac27e2111ae90ff66e23c59d9c5f8b9f345577cab6d", "1.3.0rc24"),
 )
+# A profile qualified on other engine versions than ENGINES: it gets these manifests instead, and the fixture
+# subsets of these engines only.
+ENGINE_PINS = {
+    "qwen3-32b-fp8-v1": (
+        ("manifests", "sha256:5f5e535216848d0c52159c8c13a0af04be5f6fe1a84e79914300610796f76d40", "0.30.0"),
+    ),
+}
 GOLDENS = "kv_chat_render_candidates.json"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -253,7 +261,8 @@ def main():
             os.makedirs(os.path.join(fixtures, sub), exist_ok=True)
         with open(os.path.join(fixtures, "profiles", pid + ".yaml"), "w") as f:
             f.write(profile_yaml(pid, g, mtype, toksha, tplsha, fmt, clock))
-        for sub, digest, version in ENGINES:
+        engines = ENGINE_PINS.get(pid, ENGINES)
+        for sub, digest, version in engines:
             with open(os.path.join(fixtures, sub, pid + ".yaml"), "w") as f:
                 f.write(f'profileId: {pid}\nimageDigest: "{digest}"\nengineVersion: "{version}"\n'
                         f'modelRevision: "{g["revision"]}"\n')
@@ -266,7 +275,8 @@ def main():
         if r.returncode:
             sys.exit(f"{pid}: chat fixtures refused: {r.stderr.strip()}")
         for name in ("sglang", "trtllm"):
-            engine_subset(out, name)
+            if "manifests-" + name in [e[0] for e in engines]:
+                engine_subset(out, name)
         for contract, quirks in ENGINE_QUIRKS.get(pid, {}).items():
             if quirks.get("completionsBos"):
                 if contract not in BOS_SUBSETS or not g["bos_token"]:

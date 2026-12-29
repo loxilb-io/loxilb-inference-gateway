@@ -20,7 +20,17 @@
 
 schemaVersion: models.loxilb.io/v1alpha1
 
+# supportCatalog: none marks an engine version its contract's range does not cover, so engine-contracts/support-catalog.yaml
+# cannot list it. A row on it can never be `validated`; the entry needs a `note`, which the page shows.
+# An engine's last entry is the image `--pull-image` takes when no row is installed.
 engines:
+  - engine: vllm
+    version: v0.30.0
+    contract: vllm-kv-map-v2
+    image: vllm/vllm-openai
+    digest: sha256:5f5e535216848d0c52159c8c13a0af04be5f6fe1a84e79914300610796f76d40
+    supportCatalog: none
+    note: "vLLM v0.30.0 is outside the contract range, which ends at v0.28.0. It has no entry in the support catalog, so no row on it can be `validated`."
   - engine: vllm
     version: v0.28.0
     contract: vllm-kv-map-v2
@@ -48,8 +58,9 @@ launchAll:
   - "Prefill/decode, every engine: the gateway chooses the decode engine without regard to which one holds a prefix, so a shared prefix is transferred whole once per decode engine, not once per fleet. A conversation whose client sends `X-Conversation-Id` stays on one prefill/decode pair and pays one whole transfer (such a request is routed by the conversation, not by KV-exact selection). Sending each shared prefix once through every decode engine before taking traffic removes the cost."
 
 excludedFeatures:
-  - "Tools: `tools`, `tool_choice`."
-  - "Fields that change the rendered prompt: `chat_template`, `chat_template_kwargs`, `documents`, `reasoning_effort`, `add_generation_prompt` other than the profile's value, `continue_final_message`, `add_special_tokens`, `truncate_prompt_tokens`."
+  - "Tools: `tools`, `tool_choice`. Exception: with `LOXILB_KV_TOOLS_EXACT=1` on the gateway (default off), `qwen3-32b-fp8-v1` on vLLM v0.30.0 hashes them, except `tool_choice: \"none\"`."
+  - "`chat_template_kwargs`. Exception: with the same flag, the same profile and engine hash `enable_thinking` and `preserve_thinking` with boolean values."
+  - "Fields that change the rendered prompt: `chat_template`, `documents`, `reasoning_effort`, `add_generation_prompt` other than the profile's value, `continue_final_message`, `add_special_tokens`, `truncate_prompt_tokens`."
   - "Pre-tokenized or embedded prompts: `prompt_token_ids`, `prompt_embeds`; `cache_salt`."
   - "Multimodal content parts, and a message with more than one text part (the engines join them differently)."
   - "A conversation that ends on an assistant message."
@@ -349,6 +360,24 @@ models:
         lastValidated: "2026-09-30"
         launch:
           - "`--max_batch_size 16`; needs a 48 GB GPU"
+  - profileId: qwen3-32b-fp8-v1
+    repo: Qwen/Qwen3-32B-FP8
+    revision: aa55da1ecc13d006e8b8e4f54579b1ea8c3db2df
+    gated: false
+    tokenizerSha256: aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4
+    templateSha256: a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8
+    weightsIndexSha256: dacb62ebc16112023f8fbecb1cfea6d639d89818f050bf661dc0b3606e9790fd
+    tuples:
+      - engine: vllm
+        engineVersion: v0.30.0
+        state: candidate
+        modes: [converged]
+        apis: [chat]
+        evidence: {renderDifferential: not_run, pdChat: not_run, pdCompletions: not_run, abPerf: not_run}
+        lastValidated: "2026-12-29"
+        launch:
+          - "`--enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3` for requests with tools"
+        detail: "shown on 2026-12-29 on one vLLM 0.30.0 engine: the 44 tools vectors as expected (27 match, 17 refusals), attestation READY on the 13 probes through `/tokenize`, and exact hits on chat with and without tools. The render comparison over the probe corpus was not run."
   - profileId: qwen36-27b-fp8-v1
     repo: Qwen/Qwen3.6-27B-FP8
     revision: e89b16ebf1988b3d6befa7de50abc2d76f26eb09

@@ -24,6 +24,13 @@ inference-gateway delta is enumerated in detail.
 
 ### Added
 
+- `qwen3-32b-fp8-v1` (`Qwen/Qwen3-32B-FP8` on vLLM 0.30.0), the one profile
+  `LOXILB_KV_TOOLS_EXACT=1` applies to, is in the supported-models manifest as
+  a `candidate`: `scripts/models/install-models.sh --include-candidates
+  --models qwen3-32b-fp8-v1` stages it. vLLM 0.30.0 is outside the vLLM
+  contract range, which ends at v0.28.0; the page says so. `--pull-image` now
+  pulls the engine version of the rows it installs.
+
 - `forwarded_for` on a full-proxy rule: every request the rule takes leaves
   with `X-Forwarded-For` set to the client's peer address,
   `X-Forwarded-Proto` to the client connection's scheme and

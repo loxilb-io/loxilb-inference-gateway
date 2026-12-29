@@ -11860,6 +11860,490 @@
     "pad_token": "<|endoftext|>"
    }
   },
+  "Qwen__Qwen3-32B-FP8": {
+   "model": "Qwen/Qwen3-32B-FP8",
+   "revision": "aa55da1ecc13d006e8b8e4f54579b1ea8c3db2df",
+   "template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+   "template": "{%- if tools %}\n    {{- '<|im_start|>system\\n' }}\n    {%- if messages[0].role == 'system' %}\n        {{- messages[0].content + '\\n\\n' }}\n    {%- endif %}\n    {{- \"# Tools\\n\\nYou may call one or more functions to assist with the user query.\\n\\nYou are provided with function signatures within <tools></tools> XML tags:\\n<tools>\" }}\n    {%- for tool in tools %}\n        {{- \"\\n\" }}\n        {{- tool | tojson }}\n    {%- endfor %}\n    {{- \"\\n</tools>\\n\\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\\n<tool_call>\\n{\\\"name\\\": <function-name>, \\\"arguments\\\": <args-json-object>}\\n</tool_call><|im_end|>\\n\" }}\n{%- else %}\n    {%- if messages[0].role == 'system' %}\n        {{- '<|im_start|>system\\n' + messages[0].content + '<|im_end|>\\n' }}\n    {%- endif %}\n{%- endif %}\n{%- set ns = namespace(multi_step_tool=true, last_query_index=messages|length - 1) %}\n{%- for message in messages[::-1] %}\n    {%- set index = (messages|length - 1) - loop.index0 %}\n    {%- if ns.multi_step_tool and message.role == \"user\" and message.content is string and not(message.content.startswith('<tool_response>') and message.content.endswith('</tool_response>')) %}\n        {%- set ns.multi_step_tool = false %}\n        {%- set ns.last_query_index = index %}\n    {%- endif %}\n{%- endfor %}\n{%- for message in messages %}\n    {%- if message.content is string %}\n        {%- set content = message.content %}\n    {%- else %}\n        {%- set content = '' %}\n    {%- endif %}\n    {%- if (message.role == \"user\") or (message.role == \"system\" and not loop.first) %}\n        {{- '<|im_start|>' + message.role + '\\n' + content + '<|im_end|>' + '\\n' }}\n    {%- elif message.role == \"assistant\" %}\n        {%- set reasoning_content = '' %}\n        {%- if message.reasoning_content is string %}\n            {%- set reasoning_content = message.reasoning_content %}\n        {%- else %}\n            {%- if '</think>' in content %}\n                {%- set reasoning_content = content.split('</think>')[0].rstrip('\\n').split('<think>')[-1].lstrip('\\n') %}\n                {%- set content = content.split('</think>')[-1].lstrip('\\n') %}\n            {%- endif %}\n        {%- endif %}\n        {%- if loop.index0 > ns.last_query_index %}\n            {%- if loop.last or (not loop.last and reasoning_content) %}\n                {{- '<|im_start|>' + message.role + '\\n<think>\\n' + reasoning_content.strip('\\n') + '\\n</think>\\n\\n' + content.lstrip('\\n') }}\n            {%- else %}\n                {{- '<|im_start|>' + message.role + '\\n' + content }}\n            {%- endif %}\n        {%- else %}\n            {{- '<|im_start|>' + message.role + '\\n' + content }}\n        {%- endif %}\n        {%- if message.tool_calls %}\n            {%- for tool_call in message.tool_calls %}\n                {%- if (loop.first and content) or (not loop.first) %}\n                    {{- '\\n' }}\n                {%- endif %}\n                {%- if tool_call.function %}\n                    {%- set tool_call = tool_call.function %}\n                {%- endif %}\n                {{- '<tool_call>\\n{\"name\": \"' }}\n                {{- tool_call.name }}\n                {{- '\", \"arguments\": ' }}\n                {%- if tool_call.arguments is string %}\n                    {{- tool_call.arguments }}\n                {%- else %}\n                    {{- tool_call.arguments | tojson }}\n                {%- endif %}\n                {{- '}\\n</tool_call>' }}\n            {%- endfor %}\n        {%- endif %}\n        {{- '<|im_end|>\\n' }}\n    {%- elif message.role == \"tool\" %}\n        {%- if loop.first or (messages[loop.index0 - 1].role != \"tool\") %}\n            {{- '<|im_start|>user' }}\n        {%- endif %}\n        {{- '\\n<tool_response>\\n' }}\n        {{- content }}\n        {{- '\\n</tool_response>' }}\n        {%- if loop.last or (messages[loop.index0 + 1].role != \"tool\") %}\n            {{- '<|im_end|>\\n' }}\n        {%- endif %}\n    {%- endif %}\n{%- endfor %}\n{%- if add_generation_prompt %}\n    {{- '<|im_start|>assistant\\n' }}\n    {%- if enable_thinking is defined and enable_thinking is false %}\n        {{- '<think>\\n\\n</think>\\n\\n' }}\n    {%- endif %}\n{%- endif %}",
+   "bos_token": null,
+   "eos_token": "<|im_end|>",
+   "cases": {
+    "user-only": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "What is the capital of France?"
+      }
+     ],
+     "rendered": "<|im_start|>user\nWhat is the capital of France?<|im_end|>\n<|im_start|>assistant\n",
+     "rendered_sha256": "508a5678e55b35c24ab17035c80fb55f84db59633ac53823ea32e791c6d5f8ed",
+     "templated_ids": [
+      151644,
+      872,
+      198,
+      3838,
+      374,
+      279,
+      6722,
+      315,
+      9625,
+      30,
+      151645,
+      198,
+      151644,
+      77091,
+      198
+     ],
+     "encode_rendered_matches_templated": true
+    },
+    "system-user": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a terse assistant. Answer in one word."
+      },
+      {
+       "role": "user",
+       "content": "What is the capital of France?"
+      }
+     ],
+     "rendered": "<|im_start|>system\nYou are a terse assistant. Answer in one word.<|im_end|>\n<|im_start|>user\nWhat is the capital of France?<|im_end|>\n<|im_start|>assistant\n",
+     "rendered_sha256": "c92bffce6ff317886061f539aa6838ac4ecefdd8d3415ca1e1c70be75df10f90",
+     "templated_ids": [
+      151644,
+      8948,
+      198,
+      2610,
+      525,
+      264,
+      50537,
+      17847,
+      13,
+      21806,
+      304,
+      825,
+      3409,
+      13,
+      151645,
+      198,
+      151644,
+      872,
+      198,
+      3838,
+      374,
+      279,
+      6722,
+      315,
+      9625,
+      30,
+      151645,
+      198,
+      151644,
+      77091,
+      198
+     ],
+     "encode_rendered_matches_templated": true
+    },
+    "multi-turn": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a helpful assistant."
+      },
+      {
+       "role": "user",
+       "content": "Name a prime number."
+      },
+      {
+       "role": "assistant",
+       "content": "Seven."
+      },
+      {
+       "role": "user",
+       "content": "And the next one after it?"
+      }
+     ],
+     "rendered": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\nName a prime number.<|im_end|>\n<|im_start|>assistant\nSeven.<|im_end|>\n<|im_start|>user\nAnd the next one after it?<|im_end|>\n<|im_start|>assistant\n",
+     "rendered_sha256": "55da4d0e7c2849f1caf514855448c8db34002ae3636702ac614d7c0dcc5b3bd9",
+     "templated_ids": [
+      151644,
+      8948,
+      198,
+      2610,
+      525,
+      264,
+      10950,
+      17847,
+      13,
+      151645,
+      198,
+      151644,
+      872,
+      198,
+      675,
+      264,
+      10250,
+      1372,
+      13,
+      151645,
+      198,
+      151644,
+      77091,
+      198,
+      59528,
+      13,
+      151645,
+      198,
+      151644,
+      872,
+      198,
+      3036,
+      279,
+      1790,
+      825,
+      1283,
+      432,
+      30,
+      151645,
+      198,
+      151644,
+      77091,
+      198
+     ],
+     "encode_rendered_matches_templated": true
+    },
+    "assistant-think": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Is 9 prime?"
+      },
+      {
+       "role": "assistant",
+       "content": "<think>\n9 = 3*3, not prime.\n</think>\n\nNo, 9 is composite."
+      },
+      {
+       "role": "user",
+       "content": "And 11?"
+      }
+     ],
+     "rendered": "<|im_start|>user\nIs 9 prime?<|im_end|>\n<|im_start|>assistant\nNo, 9 is composite.<|im_end|>\n<|im_start|>user\nAnd 11?<|im_end|>\n<|im_start|>assistant\n",
+     "rendered_sha256": "50da4bc7e087705e1dee89b256ddb18df6964385782ad002dc5980ddc863a698",
+     "templated_ids": [
+      151644,
+      872,
+      198,
+      3872,
+      220,
+      24,
+      10250,
+      30,
+      151645,
+      198,
+      151644,
+      77091,
+      198,
+      2753,
+      11,
+      220,
+      24,
+      374,
+      27714,
+      13,
+      151645,
+      198,
+      151644,
+      872,
+      198,
+      3036,
+      220,
+      16,
+      16,
+      30,
+      151645,
+      198,
+      151644,
+      77091,
+      198
+     ],
+     "encode_rendered_matches_templated": true
+    },
+    "whitespace-edges": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "  leading and trailing spaces  "
+      },
+      {
+       "role": "assistant",
+       "content": "\nnewline-wrapped reply\n"
+      },
+      {
+       "role": "user",
+       "content": "final\nmulti-line\nquestion"
+      }
+     ],
+     "rendered": "<|im_start|>user\n  leading and trailing spaces  <|im_end|>\n<|im_start|>assistant\n\nnewline-wrapped reply\n<|im_end|>\n<|im_start|>user\nfinal\nmulti-line\nquestion<|im_end|>\n<|im_start|>assistant\n",
+     "rendered_sha256": "75542be2261c0b23b290a3147cea1ec0008a2223fb910658cd226235e2f78406",
+     "templated_ids": [
+      151644,
+      872,
+      198,
+      220,
+      6388,
+      323,
+      27748,
+      12621,
+      256,
+      151645,
+      198,
+      151644,
+      77091,
+      271,
+      89202,
+      2630,
+      56289,
+      9851,
+      198,
+      151645,
+      198,
+      151644,
+      872,
+      198,
+      11822,
+      198,
+      26268,
+      8447,
+      198,
+      7841,
+      151645,
+      198,
+      151644,
+      77091,
+      198
+     ],
+     "encode_rendered_matches_templated": true
+    },
+    "unicode-mix": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Tokenizer parity check: café naïve 안녕하세요 你好 こんにちは."
+      }
+     ],
+     "rendered": "<|im_start|>user\nTokenizer parity check: café naïve 안녕하세요 你好 こんにちは.<|im_end|>\n<|im_start|>assistant\n",
+     "rendered_sha256": "b36ed4b50177aef2157777abe5d757e3187594e6ba84a02d42e41e7ddf596c6a",
+     "templated_ids": [
+      151644,
+      872,
+      198,
+      37434,
+      49615,
+      1779,
+      25,
+      51950,
+      94880,
+      586,
+      95170,
+      144370,
+      91145,
+      220,
+      108386,
+      220,
+      89015,
+      13,
+      151645,
+      198,
+      151644,
+      77091,
+      198
+     ],
+     "encode_rendered_matches_templated": true
+    },
+    "assistant-last": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hi"
+      },
+      {
+       "role": "assistant",
+       "content": "Hello! How can I help?"
+      }
+     ],
+     "rendered": "<|im_start|>user\nHi<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\nHello! How can I help?<|im_end|>\n<|im_start|>assistant\n",
+     "rendered_sha256": "86b62d43d9cf55b4a87c79e4767b167a782c77d66c96782f26b0aee7ef71c87e",
+     "templated_ids": [
+      151644,
+      872,
+      198,
+      13048,
+      151645,
+      198,
+      151644,
+      77091,
+      198,
+      151667,
+      271,
+      151668,
+      271,
+      9707,
+      0,
+      2585,
+      646,
+      358,
+      1492,
+      30,
+      151645,
+      198,
+      151644,
+      77091,
+      198
+     ],
+     "encode_rendered_matches_templated": true
+    },
+    "system-mid": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "One"
+      },
+      {
+       "role": "system",
+       "content": "Late system."
+      },
+      {
+       "role": "user",
+       "content": "Two"
+      }
+     ],
+     "rendered": "<|im_start|>user\nOne<|im_end|>\n<|im_start|>system\nLate system.<|im_end|>\n<|im_start|>user\nTwo<|im_end|>\n<|im_start|>assistant\n",
+     "rendered_sha256": "868976dc86add7706d4647b5ff64bcc90d482a062f02756cc9378e0e197c27a7",
+     "templated_ids": [
+      151644,
+      872,
+      198,
+      3966,
+      151645,
+      198,
+      151644,
+      8948,
+      198,
+      61457,
+      1849,
+      13,
+      151645,
+      198,
+      151644,
+      872,
+      198,
+      11613,
+      151645,
+      198,
+      151644,
+      77091,
+      198
+     ],
+     "encode_rendered_matches_templated": true
+    },
+    "tool-role": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Weather in Seoul?"
+      },
+      {
+       "role": "assistant",
+       "content": "Checking."
+      },
+      {
+       "role": "tool",
+       "content": "{\"temp\": 21}"
+      },
+      {
+       "role": "user",
+       "content": "Thanks"
+      }
+     ],
+     "rendered": "<|im_start|>user\nWeather in Seoul?<|im_end|>\n<|im_start|>assistant\nChecking.<|im_end|>\n<|im_start|>user\n<tool_response>\n{\"temp\": 21}\n</tool_response><|im_end|>\n<|im_start|>user\nThanks<|im_end|>\n<|im_start|>assistant\n",
+     "rendered_sha256": "ddaf9467f8ea4a8fc12fa55b00645522797d18d6b53bd63737549ee46df08052",
+     "templated_ids": [
+      151644,
+      872,
+      198,
+      28981,
+      304,
+      50189,
+      30,
+      151645,
+      198,
+      151644,
+      77091,
+      198,
+      40129,
+      13,
+      151645,
+      198,
+      151644,
+      872,
+      198,
+      151665,
+      198,
+      4913,
+      3888,
+      788,
+      220,
+      17,
+      16,
+      532,
+      151666,
+      151645,
+      198,
+      151644,
+      872,
+      198,
+      12658,
+      151645,
+      198,
+      151644,
+      77091,
+      198
+     ],
+     "encode_rendered_matches_templated": true
+    },
+    "system-only": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a helpful assistant."
+      }
+     ],
+     "rendered": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>assistant\n",
+     "rendered_sha256": "a4091604e0a15dac779dbe4f9ceb8f3a268648f450c793c712f53c35d9f9d0aa",
+     "templated_ids": [
+      151644,
+      8948,
+      198,
+      2610,
+      525,
+      264,
+      10950,
+      17847,
+      13,
+      151645,
+      198,
+      151644,
+      77091,
+      198
+     ],
+     "encode_rendered_matches_templated": true
+    }
+   },
+   "special_tokens": {
+    "eos_token": "<|im_end|>",
+    "pad_token": "<|endoftext|>"
+   }
+  },
   "Qwen__Qwen3.6-27B-FP8": {
    "model": "Qwen/Qwen3.6-27B-FP8",
    "revision": "e89b16ebf1988b3d6befa7de50abc2d76f26eb09",

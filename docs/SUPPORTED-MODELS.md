@@ -16,9 +16,12 @@ guessing a tokenizer or a chat template. Engines other than the versions listed 
 
 | Engine | Version | Image (digest-pinned) | Contract profile |
 |---|---|---|---|
+| vllm | v0.30.0 | `vllm/vllm-openai@sha256:5f5e535216848d0c52159c8c13a0af04be5f6fe1a84e79914300610796f76d40` | `vllm-kv-map-v2` |
 | vllm | v0.28.0 | `vllm/vllm-openai@sha256:61fc8a896b0a4fbbbdc063bc4b0dbc25ce98e02b5050c24aeb7830ac02039b14` | `vllm-kv-map-v2` |
 | sglang | v0.5.18 | `lmsysorg/sglang@sha256:9e148f5ac788e856a06166bd6347a831831eb9fcfab4d1770874823a7c29a1a1` | `sglang-kv-rank-v1` |
 | trtllm | 1.3.0rc24 | locally built from the release wheel (no registry image) | `trtllm-kv-http-preview-v1` |
+
+- **vllm v0.30.0** — vLLM v0.30.0 is outside the contract range, which ends at v0.28.0. It has no entry in the support catalog, so no row on it can be `validated`.
 
 llama.cpp has no KV-exact plane (no cache events); it is served by plain load balancing and has no rows here.
 
@@ -36,6 +39,7 @@ llama.cpp has no KV-exact plane (no cache events); it is served by plain load ba
 | [ibm-granite/granite-4.2-3b](https://huggingface.co/ibm-granite/granite-4.2-3b/tree/e459acceac81e5fe67c07d9cfc72329a332e7eb1) | `e459acceac81` | `granite42-3b-v1` | no | 7.3 GB |
 | [mistralai/Ministral-3-3B-Instruct-2512](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512/tree/b35d4dfe56c142746f54dbd64f579faab2744308) | `b35d4dfe56c1` | `ministral3-3b-v1` | no | 9.4 GB |
 | [skt/A.X-3.1-Light](https://huggingface.co/skt/A.X-3.1-Light/tree/9b41bb2406472634d8812c0b8931fa40fa9a6c3a) | `9b41bb240647` | `ax31-light-v1` | no | 14.5 GB |
+| [Qwen/Qwen3-32B-FP8](https://huggingface.co/Qwen/Qwen3-32B-FP8/tree/aa55da1ecc13d006e8b8e4f54579b1ea8c3db2df) | `aa55da1ecc13` | `qwen3-32b-fp8-v1` | no | 34.3 GB |
 | [Qwen/Qwen3.6-27B-FP8](https://huggingface.co/Qwen/Qwen3.6-27B-FP8/tree/e89b16ebf1988b3d6befa7de50abc2d76f26eb09) | `e89b16ebf198` | `qwen36-27b-fp8-v1` | no | 30.9 GB |
 | [Qwen/Qwen3.8-27B-FP8](https://huggingface.co/Qwen/Qwen3.8-27B-FP8/tree/017b9c7af6b5689d5dd426a76e0bc077eb5ca20a) | `017b9c7af6b5` | `qwen38-27b-fp8-v1` | no | 30.9 GB |
 | [openai/gpt-oss-20b](https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee) | `6cee5e81ee83` | `gptoss-20b-v1` | no | 13.8 GB |
@@ -80,6 +84,7 @@ same fleet (see below). `not run` is not a pass, and a row is not promoted witho
 | A.X-3.1-Light | vllm v0.28.0 | candidate | converged, pd | completions, chat | pass | pass | not run | not run | 2026-10-01 |
 | A.X-3.1-Light | sglang v0.5.18 | candidate | converged, pd | completions, chat | pass | pass | not run | not run | 2026-10-01 |
 | A.X-3.1-Light | trtllm 1.3.0rc24 | candidate | converged | chat | pass | not run | not run | not run | 2026-09-30 |
+| Qwen3-32B-FP8 | vllm v0.30.0 | candidate | converged | chat | not run | not run | not run | not run | 2026-12-29 |
 | Qwen3.6-27B-FP8 | vllm v0.28.0 | candidate | converged, pd | completions, chat | pass | pass | not run | not run | 2026-10-01 |
 | Qwen3.6-27B-FP8 | sglang v0.5.18 | candidate | converged, pd | completions, chat | pass | pass | not run | not run | 2026-10-01 |
 | Qwen3.6-27B-FP8 | trtllm 1.3.0rc24 | candidate | converged | chat | pass | not run | not run | not run | 2026-09-30 |
@@ -99,6 +104,7 @@ same fleet (see below). `not run` is not a pass, and a row is not promoted witho
 - **Ministral-3-3B-Instruct-2512 × vllm v0.28.0** — the engine renders chat for this repository with its own Mistral encoder, not the chat template; a strict chat rule is refused at admission.
 - **Ministral-3-3B-Instruct-2512 × sglang v0.5.18** — the engine's tokenizer backend for this repository ignores the chat template and adds a second BOS; a strict chat rule is refused at admission.
 - **Ministral-3-3B-Instruct-2512 × trtllm 1.3.0rc24** — the official checkpoint is per-tensor FP8; the engine's loader accepts block FP8 only.
+- **Qwen3-32B-FP8 × vllm v0.30.0** — shown on 2026-12-29 on one vLLM 0.30.0 engine: the 44 tools vectors as expected (27 match, 17 refusals), attestation READY on the 13 probes through `/tokenize`, and exact hits on chat with and without tools. The render comparison over the probe corpus was not run.
 - **Qwen3.6-27B-FP8 × vllm v0.28.0** — hybrid model: the engine caches block boundaries of its 784-token attention block plus the prompt's last full block; the profile records it (`challengeLastBlock`).
 - **Qwen3.6-27B-FP8 × sglang v0.5.18** — hybrid model: the engine caches a prompt in 64-token chunks; the profile records it (`cacheChunk: 64`).
 - **Qwen3.8-27B-FP8 × vllm v0.28.0** — hybrid model: the engine caches block boundaries of its 784-token attention block plus the prompt's last full block; the profile records it (`challengeLastBlock`).
@@ -130,6 +136,7 @@ Arguments beyond the engine's usual KV-event settings. A row without an entry ne
 | granite-4.2-3b | sglang v0.5.18 | SGLang 0.5.12–0.5.18 answer `/v1/tokenize` with HTTP 500 for this model (`model_max_length` beyond 64 bits): mount the fixed `serving_tokenize.py` from `cicd/kv-model-compat-pd/sglang-tokenize-fix/` (0.5.19 and later need nothing) |
 | granite-4.2-3b | sglang v0.5.18 | on a 24 GB GPU run it alone with `--mem-fraction-static` above 0.5 |
 | A.X-3.1-Light | trtllm 1.3.0rc24 | `--max_batch_size 16`; needs a 48 GB GPU |
+| Qwen3-32B-FP8 | vllm v0.30.0 | `--enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3` for requests with tools |
 | Qwen3.6-27B-FP8 | vllm v0.28.0 | `--max-num-seqs 64` on one 48 GB GPU |
 | Qwen3.6-27B-FP8 | vllm v0.28.0 | `VLLM_SSM_CONV_STATE_LAYOUT=DS` on both members of a prefill/decode pair |
 | Qwen3.6-27B-FP8 | trtllm 1.3.0rc24 | `--max_batch_size 16` on one 48 GB GPU |
@@ -154,10 +161,13 @@ Every engine, every model:
 
 ## Request features a strict rule refuses
 
-These hold for every model on this page; the request is refused with a typed error, never hashed approximately.
+These hold for every model on this page unless a line names an exception. The rule never hashes such a request
+approximately: it counts the request as `unsupported_feature` and serves it through the rule's plain selector,
+without KV-exact routing.
 
-- Tools: `tools`, `tool_choice`.
-- Fields that change the rendered prompt: `chat_template`, `chat_template_kwargs`, `documents`, `reasoning_effort`, `add_generation_prompt` other than the profile's value, `continue_final_message`, `add_special_tokens`, `truncate_prompt_tokens`.
+- Tools: `tools`, `tool_choice`. Exception: with `LOXILB_KV_TOOLS_EXACT=1` on the gateway (default off), `qwen3-32b-fp8-v1` on vLLM v0.30.0 hashes them, except `tool_choice: "none"`.
+- `chat_template_kwargs`. Exception: with the same flag, the same profile and engine hash `enable_thinking` and `preserve_thinking` with boolean values.
+- Fields that change the rendered prompt: `chat_template`, `documents`, `reasoning_effort`, `add_generation_prompt` other than the profile's value, `continue_final_message`, `add_special_tokens`, `truncate_prompt_tokens`.
 - Pre-tokenized or embedded prompts: `prompt_token_ids`, `prompt_embeds`; `cache_salt`.
 - Multimodal content parts, and a message with more than one text part (the engines join them differently).
 - A conversation that ends on an assistant message.
