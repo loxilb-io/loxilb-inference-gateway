@@ -34,6 +34,7 @@ var kvJjCandidateExact = map[string]bool{
 	"NousResearch__Meta-Llama-3.1-8B-Instruct":   true,
 	"Qwen__Qwen2.5-7B-Instruct":                  true,
 	"Qwen__Qwen3-0.6B":                           true,
+	"Qwen__Qwen3-32B-FP8":                        true,
 	"Qwen__Qwen3.6-27B-FP8":                      true,
 	"Qwen__Qwen3.8-27B-FP8":                      true,
 	"allenai__OLMo-2-0425-1B-Instruct":           true,

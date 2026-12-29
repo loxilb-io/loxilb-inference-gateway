@@ -1,0 +1,1 @@
+{"model": "Qwen/Qwen3-32B-FP8", "messages": [{"role": "user", "content": "Weather in Seoul?"}, {"role": "assistant", "content": "Checking."}, {"role": "tool", "content": "{\"temp\": 21}"}, {"role": "user", "content": "Thanks"}]}

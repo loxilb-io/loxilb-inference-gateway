@@ -1,0 +1,4 @@
+profileId: qwen3-32b-fp8-v1
+imageDigest: "sha256:5f5e535216848d0c52159c8c13a0af04be5f6fe1a84e79914300610796f76d40"
+engineVersion: "0.30.0"
+modelRevision: "aa55da1ecc13d006e8b8e4f54579b1ea8c3db2df"

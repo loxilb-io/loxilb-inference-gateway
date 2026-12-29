@@ -1,0 +1,1 @@
+{"model": "Qwen/Qwen3-32B-FP8", "messages": [{"role": "system", "content": "You are a helpful assistant."}, {"role": "user", "content": "Name a prime number."}, {"role": "assistant", "content": "Seven."}, {"role": "user", "content": "And the next one after it?"}]}

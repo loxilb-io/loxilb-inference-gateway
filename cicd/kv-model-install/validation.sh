@@ -5,9 +5,10 @@
 #   D2..   drift-gate red twins, each one edit on a scratch copy of the tree: hand-edited page, moved revision,
 #          edited template, edited weights index, edited engine digest, a profile dropped from the manifest,
 #          a row promoted with a gate that did not run, a row promoted on an engine the catalog has not
-#          validated — every one must be reported, by name
+#          validated, a row promoted on an engine entry marked `supportCatalog: none`, that mark without its note
+#          or beside a catalog entry, half of a probe fixture pair — every one must be reported, by name
 #   I1..   installer against a local hub stand-in (hf_stub.py): --list; default run installs no candidate;
-#          --dry-run writes nothing; an install stages the registry with verified digests and 0644 files and
+#          --dry-run writes nothing; --pull-image names the engine version of the row; an install stages the registry with verified digests and 0644 files and
 #          verifies the weights; a re-run with the hub DOWN succeeds without a download; a partial download
 #          resumes with a Range request
 #   N1..   installer red twins: tampered tokenizer, tampered weight file, symlinked and relative install
@@ -23,6 +24,7 @@ set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 PID_OK=r1-distill-qwen-15b-v1        # ungated, a candidate row on vllm
+PID_UNLISTED=qwen3-32b-fp8-v1         # a candidate row on an engine entry marked `supportCatalog: none`
 PID_GATED=gemma3-1b-it-v1
 PID_BLOCKED=ministral3-3b-v1
 REAL=${REAL:-1}
@@ -120,6 +122,27 @@ open(sys.argv[1], "w").write(c[:k] + "promotion: candidate" + c[k + len("promoti
 PY
 run "D10 promoted on an engine the catalog has not validated" 1 "$PID_OK x vllm v0.28.0: validated on an engine entry the catalog has not validated" -- ctl check
 grep -c "^DRIFT" <<<"$OUT" | grep -qx 1 && ok "D10b and that is the only disagreement" || bad "D10b other drift reported"
+fresh_tree; python3 - "$MAN" $PID_UNLISTED <<'PY'
+import re, sys
+s = open(sys.argv[1]).read()
+i = s.index("profileId: " + sys.argv[2]); j = s.index("  - profileId:", i)
+row = s[i:j].replace("state: candidate", "state: validated").replace("not_run", "pass")
+point = ("        perf:\n          - {topology: pd-3p2d, surface: chat, corpus: long, rateRps: 6, requestsPerArm: 100,"
+         " exactTtftP95Ms: 100, baselineTtftP95Ms: 200, exactTtftP50Ms: 90, baselineTtftP50Ms: 95, date: \"2026-01-01\"}\n")
+row = re.sub(r"(        lastValidated:.*\n)", lambda m: m[1] + point, row)
+open(sys.argv[1], "w").write(s[:i] + row + s[j:])
+PY
+ctl render >/dev/null
+run "D11 promoted on an engine entry marked supportCatalog: none" 1 "$PID_UNLISTED x vllm v0.30.0: validated on an engine entry the catalog has not validated" -- ctl check
+grep -c "^DRIFT" <<<"$OUT" | grep -qx 1 && ok "D11b and that is the only disagreement" || bad "D11b other drift reported"
+fresh_tree; sed -i '/supportCatalog: none$/,/note:/{/note:/d}' "$MAN"
+run "D12 the mark without its note" 2 "MANIFEST_INVALID.*supportCatalog: none needs a note" -- ctl check
+fresh_tree; sed -i '/^    supportCatalog: none$/d' "$MAN"
+run "D12b the entry without the mark" 1 "engine vllm v0.30.0: no entry in support-catalog.yaml" -- ctl check
+fresh_tree; sed -i 's/version: v0.28.0/version: v0.30.0/' "$T/engine-contracts/support-catalog.yaml"
+run "D12c the mark beside a catalog entry" 1 "engine vllm v0.30.0: marked supportCatalog: none, but support-catalog.yaml has an entry" -- ctl check
+fresh_tree; rm "$FIXT/probefixtures/$PID_UNLISTED/chat-user-only.expect.json"
+run "D13 a probe request without its expected ids" 1 "$PID_UNLISTED: probe fixture .*chat-user-only.request.json has no chat-user-only.expect.json" -- ctl check
 
 echo "=== I. installer against the local hub stand-in ==="
 # The stand-in serves made-up files, so the scratch tree's pins are moved to them (profile, manifest, index).
@@ -151,6 +174,9 @@ run "I2 default run installs no candidate" 0 "$PID_OK: SKIP_CANDIDATE" -- inst -
 grep -q "installed 0 model" <<<"$OUT" && [ ! -e "$REG" ] && ok "I2b nothing staged, and it says so" || bad "I2b"
 run "I3 --dry-run" 0 "would install 1 model" -- inst --dry-run --include-candidates --models $PID_OK --weights-dir "$WD"
 [ ! -e "$REG" ] && [ ! -e "$TOK" ] && [ ! -e "$WD" ] && ok "I3b dry run wrote nothing" || bad "I3b dry run wrote files"
+img() { sed -n "/^    version: $1\$/,/digest:/s/.*digest: //p" "$MAN" | head -1; }
+run "I3c --pull-image names the engine version of the row" 0 "would pull vllm/vllm-openai@$(img v0.30.0)" -- inst --dry-run --include-candidates --pull-image --models $PID_UNLISTED
+run "I3d and v0.28.0 for a row on v0.28.0" 0 "would pull vllm/vllm-openai@$(img v0.28.0)" -- inst --dry-run --include-candidates --pull-image --models $PID_OK
 run "I4 install with weights" 0 "installed 1 model" -- inst --include-candidates --models $PID_OK --weights-dir "$WD"
 W="$WD/${REPO_ID//\//__}/$REV"; TPLSHA=$(field $PID_OK templateSha256)
 [ "$(sha256sum < "$REG/artifacts/sha256/$NEWTOK" | cut -c1-64)" = "$NEWTOK" ] \

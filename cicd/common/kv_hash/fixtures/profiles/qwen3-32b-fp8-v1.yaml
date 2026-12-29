@@ -1,0 +1,16 @@
+profileId: qwen3-32b-fp8-v1
+baseModel: Qwen/Qwen3-32B-FP8
+modelType: qwen3
+tokenizerRevision: aa55da1ecc13d006e8b8e4f54579b1ea8c3db2df
+tokenizerArtifact: sha256/aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4
+tokenizerSha256: aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4
+templateArtifact: sha256/a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8
+templateSha256: a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8
+templateContentFormat: string
+renderPolicy:
+  addGenerationPrompt: true
+  eosToken: "<|im_end|>"
+supportedApis:
+  - completions
+  - chat
+aliasPolicy: base_model_only

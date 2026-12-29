@@ -36,6 +36,13 @@
    "bos_token": null,
    "eos_token": "<|im_end|>"
   },
+  "Qwen__Qwen3-32B-FP8": {
+   "model": "Qwen/Qwen3-32B-FP8",
+   "revision": "aa55da1ecc13d006e8b8e4f54579b1ea8c3db2df",
+   "sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+   "bos_token": null,
+   "eos_token": "<|im_end|>"
+  },
   "Qwen__Qwen3.6-27B-FP8": {
    "model": "Qwen/Qwen3.6-27B-FP8",
    "revision": "e89b16ebf1988b3d6befa7de50abc2d76f26eb09",
