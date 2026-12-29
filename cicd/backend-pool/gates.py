@@ -23,6 +23,10 @@ listener with those that moved for the control.
             legs of both: an AI-gateway rule with fc_llmd_headers on.
   keyed     after gates.sh's KEYED legs: one read (see held).
 
+The GATES-SSE legs of api and restored send requests whose answer is a
+stream: whether the gateway has it open as one (srow) and whose tokens it
+counts at its end (trow) are the request's own rule's too.
+
 At every read of a counter row and at each phase's end no pool holds a
 capacity unit and none was given back twice (held). One line per row in <run dir>/evidence/gates-rows.txt, one LEG line per group
 in the legs file."""
@@ -31,6 +35,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 
 PHASE, P, RUN, LEGS = sys.argv[1:5]
@@ -283,6 +288,88 @@ def counters(leg, name, sends, control, flat=False):
         note(leg, "%s:%d" % (name, port), got == want, ",".join(got) or "none", ",".join(want) or "none")
 
 
+def S_(st, **kw):
+    """the same request asking for a streamed answer; the backend waits 2.5 s before the stream's end"""
+    return dict(st, stream=True, headers=dict(st.get("headers", {}), **{"X-Mock-Stream-Ms": "2500"}), **kw)
+
+
+def open_streams(m, port):
+    """the models a stream is open under (loxilb_ai_active_streams), the listener's own named as such"""
+    out = []
+    for k, v in sorted(m.items()):
+        if k.startswith("loxilb_ai_active_streams{") and v != 0:
+            model = k.split('model="')[1].split('"')[0] if 'model="' in k else k
+            out.append("%s %g" % ("its model" if model == "m%d" % port else "model '%s'" % model, v))
+    return ", ".join(out) or "none"
+
+
+def srow(leg, name, port, steps, want, n=2):
+    """A row with streamed answers. While its client runs, the streams the
+    gateway has open are read (the gauge is on /metrics at once). A read
+    counts for a stream when it began and ended between 0.3 s after the
+    client read the stream's head and 0.3 s before it read the stream's end.
+    After the client one more read: no stream is open."""
+    for i in range(1, n + 1):
+        st = [dict(s, rid="g%ss-%s-%d-%d-%d" % (PHASE[0], name, port, i, j)) for j, s in enumerate(steps)]
+        res, reads = [], []
+        t = threading.Thread(target=lambda: res.extend(client(port, st, tail_ms=200)))
+        t.start()
+        while t.is_alive():
+            a = time.time()
+            m = metrics()
+            reads.append((a, time.time(), open_streams(m, port)))
+            time.sleep(0.1)
+        t.join()
+        time.sleep(0.3)
+        rc = receipts()
+        o = res[0] if res else {"answers": [], "end": "client-error"}
+        got, counted = [], []
+        for q, a in zip(st, o["answers"]):
+            g = seen(q, a, rc)
+            if q.get("stream"):
+                x = a.get("stream")
+                if x:
+                    mean = [r for b, e, r in reads if b >= x["t0"] + 0.3 and e <= x["t1"] - 0.3]
+                    counted.append("%d in %.1f s" % (len(mean), x["t1"] - x["t0"]))
+                    g += "[%s stream, meanwhile open: %s]" % ("whole" if x["whole"] else "cut", " | ".join(sorted(set(mean))) or "not read")
+                else:
+                    g += "[no stream]"
+            got.append(g)
+        got = " ".join(got) + "; open after: " + open_streams(metrics(), port)
+        with open(ROWS, "a") as f:
+            f.write("INFO %s %s:%d#%d reads that count for each stream: %s\n" % (leg, name, port, i, ", ".join(counted) or "none"))
+        note(leg, "%s:%d#%d" % (name, port, i), got == want, got, want)
+
+
+TOKENS = ("loxilb_ai_tokens_consumed_total", "loxilb_ai_tokens_estimated_total", "loxilb_ai_tokens_missing_total")
+
+
+def tokens(m0, m1, port):
+    """the token series that moved between two reads, the listener's model named as such"""
+    out = []
+    for k in sorted(m1):
+        if k.split("{")[0] in TOKENS and m1[k] != m0.get(k, 0):
+            out.append("%s %+g" % (k[len("loxilb_ai_tokens_"):].replace("_total{", "{").replace('"m%d"' % port, '"its model"'),
+                                   m1[k] - m0.get(k, 0)))
+    return "; ".join(out) or "none"
+
+
+def trow(leg, name, port, steps, want, tok, n=2):
+    """srow, and the token series that moved by its n clients"""
+    m0 = metrics()
+    srow(leg, name, port, steps, want, n=n)
+    time.sleep(1)
+    got = tokens(m0, metrics(), port)
+    note(leg, "%s-tokens:%d" % (name, port), got == tok, got, tok)
+
+
+# What a streamed answer is on a listener that holds only the request's rule:
+# the AI-gateway rule (sse_mode on) has a stream open under its model while it
+# runs, the plain rule relays it and has none.
+S_AI = "[whole stream, meanwhile open: its model 1]"
+S_PL = "[whole stream, meanwhile open: none]"
+S_END = "; open after: none"
+
 PL = dict(host=HOST, path_prefix="/p", path_match_mode="prefix")
 def AIR(port):
     return dict(host=HOST, path_prefix="/v1", path_match_mode="prefix", sse_mode=True, fc_mode="observe", model_name="m%d" % port)
@@ -482,6 +569,23 @@ if PHASE == "api":
                           cp(lai[0], RLB, "gates-rlb-ai", True), cp(pl[0], RLB, "gates-rlb-plain", False),
                           cp(lai[0], RLC, "gates-rlc-ai", True)]},
               open(SAVED, "w"), indent=1)
+
+    # A streamed answer is handled as the request's own rule says (sse_mode):
+    # a stream is open under the AI-gateway rule's model while it runs, and
+    # none for the plain rule's, whichever rule the listener got first and
+    # whatever the connection carried before.
+    for port in (PA, AP, CA):
+        srow("GATES-SSE-API", "ai-stream", port, [S_(V_())], "200@ep2" + S_AI + S_END)
+    for port in (PA, AP, CP):
+        srow("GATES-SSE-API", "plain-stream", port, [S_(P_())], "200@ep1" + S_PL + S_END)
+    for port in (PA, AP):
+        srow("GATES-SSE-API", "ai-stream-after-plain", port, [P_(), S_(V_())], "200@ep1 200@ep2" + S_AI + S_END, n=1)
+        srow("GATES-SSE-API", "plain-after-ai-stream", port, [S_(V_()), P_()], "200@ep2" + S_AI + " 200@ep1" + S_END, n=1)
+        srow("GATES-SSE-API", "plain-stream-after-ai", port, [V_(), S_(P_())], "200@ep2 200@ep1" + S_PL + S_END, n=1)
+        srow("GATES-SSE-API", "ai-stream-after-plain-stream", port, [S_(P_()), S_(V_())],
+             "200@ep1" + S_PL + " 200@ep2" + S_AI + S_END, n=1)
+        srow("GATES-SSE-API", "plain-stream-after-ai-stream", port, [S_(V_()), S_(P_())],
+             "200@ep2" + S_AI + " 200@ep1" + S_PL + S_END, n=1)
     end_read((PA, AP, CP, CA, LQ, LCQ, LP, LCP, DL, MA, MCA, MCB, LA, LB, LC))
 
 if PHASE == "restored":
@@ -670,6 +774,25 @@ if PHASE == "restored":
         want = "b answered 200 3 times, counted +3 under no tenant, +0 under a's"
         note("GATES-KEY-TENANT", "b-after-a:%d" % port, got == want, got, want)
     llmd_rows("GATES-LLMD-KEY", (RLA, RLB), RCP, RLC, "gates-t", ok)
+
+    # The tokens of a streamed answer are counted for the tenant of the key
+    # under the AI-gateway rule's model, as the backend reports them at the
+    # stream's end (it reports them because the gateway asks: the client does
+    # not). Nothing is counted for a stream of the plain rule, which reports
+    # its usage because the client asks.
+    used = lambda k: 'consumed{kind="completion",model="its model",tenant="gates-t"} %+d; ' \
+        'consumed{kind="prompt",model="its model",tenant="gates-t"} %+d' % (7 * k, 11 * k)
+    for port in (RPA, RAP, RCA):
+        trow("GATES-SSE-KEY", "ai-stream", port, [S_(V_(ok))], "200@ep2[key stripped]" + S_AI + S_END, used(2))
+    for port in (RPA, RAP, RCP):
+        trow("GATES-SSE-KEY", "plain-stream", port, [S_(P_(ok), usage=True)], "200@ep1[key relayed]" + S_PL + S_END, "none")
+    for port in (RPA, RAP):
+        trow("GATES-SSE-KEY", "ai-stream-after-plain", port, [P_(), S_(V_(ok))],
+             "200@ep1 200@ep2[key stripped]" + S_AI + S_END, used(1), n=1)
+        trow("GATES-SSE-KEY", "ai-stream-after-plain-stream", port, [S_(P_(ok), usage=True), S_(V_(ok))],
+             "200@ep1[key relayed]" + S_PL + " 200@ep2[key stripped]" + S_AI + S_END, used(1), n=1)
+        trow("GATES-SSE-KEY", "plain-stream-after-ai-stream", port, [S_(V_(ok)), S_(P_(ok), usage=True)],
+             "200@ep2[key stripped]" + S_AI + " 200@ep1[key relayed]" + S_PL + S_END, used(1), n=1)
     end_read((RPA, RAP, RCP, RCA, RMA, RMB, RMCA, RMCB, NPA, NAP, NCA, RLA, RLB, RLC))
 
 leg_lines()

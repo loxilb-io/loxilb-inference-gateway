@@ -9,7 +9,9 @@ next step), "split_ms": 0 (the head in one write and the body in another,
 that much later), "ahead": false (written now; its answer is read after the
 next step is written, so that step arrives while this answer is owed), "raw":
 "<text>" (instead of a request: bytes written with the step before them and
-never answered, such as a head that is begun and not ended).
+never answered, such as a head that is begun and not ended), "stream": true
+(the body asks for a streamed answer), "usage": true (and for the usage in
+it: stream_options.include_usage).
 After the last answer the connection is watched for idle_s seconds (tail_ms
 when idle_s is 0).
 
@@ -17,8 +19,11 @@ Prints one JSON line: per request its status (0: no answer), the endpoint,
 connection number and request id of the backend's answer, the answer's error
 code, whether it carried Connection: close and whether it carried an
 X-Api-Key ("akey"); "end": kept or closed; and
-"closed_ms": the time from the last write to the close, when it closed. No
-body is printed."""
+"closed_ms": the time from the last write to the close, when it closed. A
+streamed answer (text/event-stream) is read to its end and has "stream" too:
+the number of its events, whether "data: [DONE]" and the end of the body
+arrived ("whole"), and the times its head and its end were read ("t0", "t1",
+seconds since the epoch). No body is printed."""
 import json
 import socket
 import sys
@@ -32,6 +37,10 @@ def req(st):
     d = {"messages": [{"role": "user", "content": "hello"}]}
     if "model" in st:
         d["model"] = st["model"]
+    if st.get("stream"):
+        d["stream"] = True
+    if st.get("usage"):
+        d["stream_options"] = {"include_usage": True}
     body = json.dumps(d).encode()
     h = ["POST %s HTTP/1.1" % st.get("path", "/v1/chat/completions")]
     if st.get("host") is not None:
@@ -41,6 +50,25 @@ def req(st):
         h.append("%s: %s" % (k, v))
     h.append("Content-Length: %d" % len(body))
     return ("\r\n".join(h) + "\r\n\r\n").encode() + body
+
+
+def dechunk(b):
+    """the body of a chunked answer read so far, and whether its last chunk is in"""
+    out, pos = b"", 0
+    while True:
+        e = b.find(b"\r\n", pos)
+        if e < 0:
+            return out, False
+        try:
+            n = int(b[pos:e].split(b";")[0], 16)
+        except ValueError:
+            return out, False
+        if n == 0:
+            return out, b.find(b"\r\n\r\n", e) >= 0
+        out += b[e + 2:e + 2 + n]
+        pos = e + 2 + n + 2
+        if pos > len(b):
+            return out, False
 
 
 class Reader:
@@ -75,6 +103,8 @@ class Reader:
         n = 0
         close = False
         akey = False
+        sse = False
+        t0 = time.time()
         for l in lines[1:]:
             k, _, v = l.partition(":")
             k = k.strip().lower()
@@ -86,6 +116,25 @@ class Reader:
                 close = True
             if k == "transfer-encoding":
                 n = -1
+            if k == "content-type" and v.lower().startswith("text/event-stream"):
+                sse = True
+        if n < 0 and sse:
+            # a stream pauses: it is read until its last chunk, not until it is quiet
+            while not dechunk(self.buf)[1] and not self.closed and time.time() < end:
+                self.fill(max(0.05, min(1.0, end - time.time())))
+            body, whole = dechunk(self.buf)
+            self.buf = b""
+            ev = [l[5:].strip() for l in body.split(b"\n") if l.startswith(b"data:")]
+            try:
+                j = json.loads(ev[0]) if ev else {}
+            except ValueError:
+                j = {}
+            if not isinstance(j, dict):
+                j = {}
+            return {"status": int(lines[0].split()[1]), "ep": j.get("ep"), "conn": j.get("conn"),
+                    "echo": j.get("rid"), "key": j.get("key"), "code": None, "close": close, "akey": akey,
+                    "stream": {"events": sum(1 for e in ev if e[:1] == b"{"), "whole": whole and b"[DONE]" in ev,
+                               "t0": t0, "t1": time.time()}}
         if n < 0:
             while b"0\r\n\r\n" not in self.buf and self.fill(1.0):
                 pass

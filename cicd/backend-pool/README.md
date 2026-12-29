@@ -51,6 +51,8 @@ every accepted connection is also listed with its peer's address.
 | REFUSED-UNFRAMED, REFUSED-MULTI | the same for a request with `Content-Length` and chunked, and for two requests in one read on a routed listener (400) |
 | REFUSED-FWD-PARSE, REFUSED-FWD-HEADS | on a rule with `forwarded_for`: bytes that are no HTTP (400), and 65 request heads in one read (closed with nothing written), with the bytes sent after them: none is in any stream a backend received |
 | GATES-API, GATES-API-COUNT | a listener with a plain rule and an AI-gateway rule, in both orders, rules made by the API: a request to either rule, first on its connection or after one to the other rule, is answered and accounted as on a listener that holds only its rule |
+| GATES-SSE-API | on those listeners, a request whose answer is a stream (`text/event-stream`): while it runs the gateway has a stream open under the AI-gateway rule's model (`loxilb_ai_active_streams`) and none for a stream the plain rule relays, in both orders of the rules, first on its connection and after a request or a stream of the other rule |
+| GATES-SSE-KEY | the same from the saved rule file, with a key: the tokens the backend reports at the end of a stream are counted for the key's tenant under the AI-gateway rule's model (`loxilb_ai_tokens_consumed_total`), also behind a request or a stream of the plain rule on the connection; for a stream of the plain rule nothing is counted |
 | GATES-KEY-AI, GATES-KEY-PLAIN, GATES-KEY-COUNT | the same listeners started from a saved rule file in which only the AI-gateway rule asks for a key: no key or a bad key gets 401 at the AI-gateway rule and no backend sees the request, a valid key is served and not relayed, a tenant over its rate gets 429; the plain rule serves all of them and relays the header |
 | GATES-OWED | on those listeners, a request to the other rule written while an answer is owed (the answer waits 1.5 s): the owed answer arrives whole, with the backend's `X-Api-Key` kept by the plain rule and removed by the AI-gateway rule, and is counted as a request of its own rule; what the second request gets is printed, not judged |
 | GATES-KEY-SERVED | counted: 200 requests an order and position to the AI-gateway rule with no key; none at a backend |
@@ -95,6 +97,14 @@ passes when the listener answers what its control answers, a listener that
 holds only the request's rule; the controls are rows too, and every row is
 in `evidence/gates-rows.txt`. `BP_GATES_N` sets the clients of a counted row
 (default 200).
+
+For the GATES-SSE legs the mock answers a request that asks for a stream
+with one that lasts 2.5 s, and the row reads `loxilb_ai_active_streams`
+while its client reads the stream: the gauge is on `/metrics` at once. The
+mock reports its token usage at the stream's end only when the body that
+arrived asks for it. The client of an AI-gateway rule's row does not ask, so
+the counted tokens show that the gateway did; the client of a plain rule's
+row asks itself. They add about three minutes to a run.
 
 With the pool on, clients that follow each other at once can leave more than
 one idle connection per worker and endpoint, up to the bound
