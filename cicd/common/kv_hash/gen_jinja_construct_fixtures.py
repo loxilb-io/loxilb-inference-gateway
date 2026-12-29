@@ -241,6 +241,11 @@ CASES = [
     ("gen-end-with-arg", "{% generation %}a{% endgeneration x %}", {"x": 1}),
     ("gen-missing-end", "{% generation %}a", {}),
     ("gen-stray-end", "a{% endgeneration %}", {}),
+    ("gen-macro-reads-block-var", "{% set v = 'o' %}{% generation %}{% set v = 'i' %}{% macro f() %}{{ v }}{% endmacro %}[{{ f() }}]{% endgeneration %}", {}),
+    ("gen-macro-reads-message-var", "{% for m in messages %}{% if m.role == 'assistant' %}{% generation %}{% set text = m.content %}{% macro emit() %}{{ text }}{% endmacro %}A:{{ emit() }};{% endgeneration %}{% else %}U:{{ m.content }};{% endif %}{% endfor %}", {"messages": MSGS}),
+    ("gen-top-macro-does-not-read-block-var", "{% macro f() %}[{{ w }}]{% endmacro %}{% generation %}{% set w = 'i' %}{{ f() }}{% endgeneration %}", {}),
+    ("gen-plus-trim-marker", "A{% generation +%}\nhi{% endgeneration %}B", {}),
+    ("gen-end-plus-trim-marker", "A{% generation %}hi{% endgeneration +%}\nB", {}),
     # --- raise / globals ----------------------------------------------------------
     ("raise-exception", "a{{ raise_exception('bad role') }}b", {}),
     ("raise-exception-untaken", "{% if false %}{{ raise_exception('x') }}{% endif %}ok", {}),

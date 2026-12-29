@@ -1453,6 +1453,55 @@
    "error": "TemplateSyntaxError: Encountered unknown tag 'endgeneration'."
   },
   {
+   "name": "gen-macro-reads-block-var",
+   "template": "{% set v = 'o' %}{% generation %}{% set v = 'i' %}{% macro f() %}{{ v }}{% endmacro %}[{{ f() }}]{% endgeneration %}",
+   "context": {},
+   "rendered": "[i]"
+  },
+  {
+   "name": "gen-macro-reads-message-var",
+   "template": "{% for m in messages %}{% if m.role == 'assistant' %}{% generation %}{% set text = m.content %}{% macro emit() %}{{ text }}{% endmacro %}A:{{ emit() }};{% endgeneration %}{% else %}U:{{ m.content }};{% endif %}{% endfor %}",
+   "context": {
+    "messages": [
+     {
+      "role": "system",
+      "content": "sys"
+     },
+     {
+      "role": "user",
+      "content": "hi"
+     },
+     {
+      "role": "assistant",
+      "content": "<think>\nr\n</think>\n\nans"
+     },
+     {
+      "role": "user",
+      "content": "bye"
+     }
+    ]
+   },
+   "rendered": "U:sys;U:hi;A:<think>\nr\n</think>\n\nans;U:bye;"
+  },
+  {
+   "name": "gen-top-macro-does-not-read-block-var",
+   "template": "{% macro f() %}[{{ w }}]{% endmacro %}{% generation %}{% set w = 'i' %}{{ f() }}{% endgeneration %}",
+   "context": {},
+   "rendered": "[]"
+  },
+  {
+   "name": "gen-plus-trim-marker",
+   "template": "A{% generation +%}\nhi{% endgeneration %}B",
+   "context": {},
+   "rendered": "A\nhiB"
+  },
+  {
+   "name": "gen-end-plus-trim-marker",
+   "template": "A{% generation %}hi{% endgeneration +%}\nB",
+   "context": {},
+   "rendered": "Ahi\nB"
+  },
+  {
    "name": "raise-exception",
    "template": "a{{ raise_exception('bad role') }}b",
    "context": {},

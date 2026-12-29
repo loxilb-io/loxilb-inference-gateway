@@ -262,6 +262,13 @@ func TestKvJinjaCompileRefusals(t *testing.T) {
 		"{% if x %}unterminated",
 		"{{ messages",
 		"{% for m messages %}{% endfor %}",
+		"{% generation x %}a{% endgeneration %}",
+		"{% generation %}a{% endgeneration x %}",
+		"{% generation %}a",
+		"a{% endgeneration %}",
+		"{% for m in ms %}{% generation %}{% break %}{% endgeneration %}{% endfor %}",
+		"{% generation %}{% macro f() %}x{% endmacro %}{% endgeneration %}",
+		"{% generation %}{{ messages | bogusfilter }}{% endgeneration %}",
 	} {
 		if _, err := kvJinjaCompile(src); err == nil {
 			t.Errorf("compile accepted unsupported template %q", src)

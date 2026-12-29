@@ -266,8 +266,10 @@ inference-gateway delta is enumerated in detail.
   every profile of the registry from loading (`unsupported block
   "generation"`), so no strict chat rule could use one. The gateway's
   template parser did not know the block, which transformers accepts in
-  every chat template. Such a template now compiles and renders as the
-  engine renders it.
+  every chat template. The block is now parsed and its body rendered as
+  the engine renders it. A template is still refused when it defines a
+  macro inside the block, or uses a construct the parser does not have
+  (the filters `sort`, `selectattr` and `format` among them).
 
 - HTTP/1.1, on a listener (VIP:PORT) with more than one full-proxy rule and
   an AI-gateway rule among them: a request was checked and counted by the

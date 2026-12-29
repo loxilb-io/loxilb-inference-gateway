@@ -29,7 +29,8 @@
  *   statements  if/elif/else, for (tuple targets, inline if-filter, else,
  *               loop.* incl. previtem/nextitem), set (name, namespace
  *               attribute, tuple, block set), macro + call, continue, break,
- *               generation (transformers' assistant-span marker)
+ *               generation (transformers' assistant-span marker; a macro
+ *               defined inside it is refused)
  *   expressions literals (str with Python escapes, int, bool, none, list,
  *               tuple, dict), conditional a if c else b, and/or/not,
  *               comparisons, in / not in, + - * // % ~, attribute,
@@ -371,6 +372,7 @@ type kvJjSegParser struct {
 	segs            []kvJjSeg
 	i               int
 	loopDepth       int
+	genDepth        int // inside this many generation blocks
 	names           map[string]bool
 	iteratesContent bool
 }
@@ -497,7 +499,9 @@ func (p *kvJjSegParser) parseGeneration(rest string, pos int) (kvJjNode, error) 
 	}
 	saved := p.loopDepth
 	p.loopDepth = 0
+	p.genDepth++
 	body, err := p.parseBody([]string{"endgeneration"})
+	p.genDepth--
 	p.loopDepth = saved
 	if err != nil {
 		return nil, err
@@ -678,6 +682,13 @@ func (p *kvJjSegParser) parseSet(src string, pos int) (kvJjNode, error) {
 }
 
 func (p *kvJjSegParser) parseMacro(src string, pos int) (kvJjNode, error) {
+	// A macro body sees the top-level frame only (kvJjMacro.call). Jinja lets
+	// a macro defined inside a generation block read the block's own
+	// variables, so such a macro would render other bytes than the engine:
+	// refuse it at compile.
+	if p.genDepth > 0 {
+		return nil, kvJjErrf(pos, "macro inside a generation block is not supported")
+	}
 	ep, err := p.exprParser(src, pos)
 	if err != nil {
 		return nil, err
