@@ -41,7 +41,7 @@ func NewGetConfigMirrorAll(ctx *middleware.Context, handler GetConfigMirrorAllHa
 
 # Get
 
-Return mirror configuration and mirror-object synchronization state. The reported state does not establish successful attachment or active traffic mirroring.
+Return the configured mirrors and their synchronization state. sync covers the mirror and its destination port. It does not cover the attachment to targetObject: a target port that does not exist is not shown.
 */
 type GetConfigMirrorAll struct {
 	Context *middleware.Context

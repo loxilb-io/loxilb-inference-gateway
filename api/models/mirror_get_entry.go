@@ -14,7 +14,7 @@ import (
 	"github.com/go-openapi/validate"
 )
 
-// MirrorGetEntry Stored mirror configuration and mirror-object sync status. This does not report attachment synchronization independently and can describe unsupported or incompletely programmed configurations; do not infer active mirroring from this object.
+// MirrorGetEntry A configured mirror and its synchronization status. A mirror restored from a configuration that an earlier release saved can carry remoteIP, sourceIP or tunnelID, or an empty port; these fields have no effect, and a mirror without a port copies nothing.
 //
 // swagger:model MirrorGetEntry
 type MirrorGetEntry struct {
@@ -25,7 +25,7 @@ type MirrorGetEntry struct {
 	// mirror info
 	MirrorInfo *MirrorGetEntryMirrorInfo `json:"mirrorInfo,omitempty"`
 
-	// Mirror-object synchronization status only; attachment synchronization and actual traffic mirroring are not established by this field.
+	// Datapath synchronization status of the mirror: 0 = no error, 1 = create failed, 2 = remove failed, 3 = change failed, 4 = unknown error, 5 = in progress. It is 1 while the destination port does not exist, and the create is tried again. It does not cover the attachment to targetObject.
 	// Required: true
 	Sync *int64 `json:"sync"`
 
@@ -178,19 +178,19 @@ type MirrorGetEntryMirrorInfo struct {
 	// Port where mirrored traffic needs to be sent
 	Port string `json:"port,omitempty"`
 
-	// For ERSPAN we may need to send tunnelled mirror traffic
+	// No effect. A tunnelled copy is not supported.
 	RemoteIP string `json:"remoteIP,omitempty"`
 
-	// For ERSPAN we may need to send tunnelled mirror traffic
+	// No effect. A tunnelled copy is not supported.
 	SourceIP string `json:"sourceIP,omitempty"`
 
-	// mirror tunnel-id. For ERSPAN we may need to send tunnelled mirror traffic
+	// No effect. A tunnelled copy is not supported.
 	TunnelID int64 `json:"tunnelID,omitempty"`
 
-	// One of MirrTypeSpan, MirrTypeRspan or MirrTypeErspan
+	// Mirror type, 0 SPAN
 	Type int64 `json:"type,omitempty"`
 
-	// For RSPAN we may need to send tagged mirror traffic
+	// Always 0. A tagged copy is not supported.
 	Vlan int64 `json:"vlan,omitempty"`
 }
 
@@ -227,10 +227,10 @@ func (m *MirrorGetEntryMirrorInfo) UnmarshalBinary(b []byte) error {
 // swagger:model MirrorGetEntryTargetObject
 type MirrorGetEntryTargetObject struct {
 
-	// Target Attachment
+	// What the mirror is attached to, 1 port
 	Attachment int64 `json:"attachment,omitempty"`
 
-	// Target Names
+	// Name of the port whose packets are copied
 	MirrObjName string `json:"mirrObjName,omitempty"`
 }
 

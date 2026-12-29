@@ -19,6 +19,8 @@ package snapshot
 import (
 	"fmt"
 	"strings"
+
+	cmn "github.com/loxilb-io/loxilb/common"
 )
 
 // dropRetiredLbFields brings the loadbalancer rules of a document written by
@@ -39,5 +41,36 @@ func dropRetiredLbFields(doc *Document) []string {
 			warns = append(warns, rule+": mtls_backend.verify_server_cert names no backend_ca_cert_id and was reset to false; it had no effect")
 		}
 	}
+	return warns
+}
+
+// convertUnsupportedMirrors brings the mirrors of a document written by an
+// earlier release to what this release adds. An RSPAN copied packets exactly
+// as a SPAN does and becomes one. An ERSPAN and a mirror attached to a rule
+// never copied a packet, and the copies of a SPAN with a VLAN had another tag
+// than the one asked for; these are left out. It returns one warning per
+// change, which names the mirror.
+func convertUnsupportedMirrors(doc *Document) []string {
+	var warns []string
+	var kept []cmn.MirrGetMod
+	for _, m := range doc.Domains.Mirror {
+		mirror := fmt.Sprintf("mirror %q: ", m.Ident)
+		switch {
+		case m.Target.AttachMent == cmn.MirrAttachRule:
+			warns = append(warns, mirror+"attachment to a rule is not supported; the mirror was left out")
+			continue
+		case m.Info.MirrType == cmn.MirrTypeErspan:
+			warns = append(warns, mirror+"ERSPAN is not supported; the mirror was left out")
+			continue
+		case m.Info.MirrVlan != 0:
+			warns = append(warns, mirror+"a tagged mirror copy is not supported; the mirror was left out")
+			continue
+		case m.Info.MirrType == cmn.MirrTypeRspan:
+			m.Info.MirrType = cmn.MirrTypeSpan
+			warns = append(warns, mirror+"RSPAN is not supported; the mirror was restored as SPAN, which copies the same packets")
+		}
+		kept = append(kept, m)
+	}
+	doc.Domains.Mirror = kept
 	return warns
 }

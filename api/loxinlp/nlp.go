@@ -2018,6 +2018,12 @@ func applySnapshotBoot() snapshotBootOutcome {
 			return bootUnhandled
 		}
 		if result.Result == snapshot.ResultOK {
+			// Tolerated anomalies (e.g. duplicate document entries skipped
+			// as already-existing) still deserve a loud trace: the snapshot
+			// should not normally contain duplicates.
+			for _, w := range result.Warnings {
+				tk.LogIt(tk.LogWarning, "nlp: boot snapshot: %s\n", w)
+			}
 			if len(bgp) != 0 {
 				snapshot.RecordBootRestoreState(snapshot.BootRestoreState{
 					Profile: opt.Opts.ConfigBootProfile, SnapshotFound: true, Degraded: true,
@@ -2031,12 +2037,6 @@ func applySnapshotBoot() snapshotBootOutcome {
 
 			tk.LogIt(tk.LogInfo, "nlp: boot snapshot: %s applied (%d domains planned, attempt %d, generation %d)\n",
 				snapshot.PersistFileName, len(result.Plan), attempt, result.SnapshotGeneration)
-			// Tolerated anomalies (e.g. duplicate document entries skipped
-			// as already-existing) still deserve a loud trace: the snapshot
-			// should not normally contain duplicates.
-			for _, w := range result.Warnings {
-				tk.LogIt(tk.LogWarning, "nlp: boot snapshot: %s\n", w)
-			}
 			snapshot.RecordBootRestoreState(snapshot.BootRestoreState{
 				Profile:       opt.Opts.ConfigBootProfile,
 				SnapshotFound: true,

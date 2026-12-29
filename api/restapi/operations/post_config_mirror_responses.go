@@ -242,7 +242,7 @@ func (o *PostConfigMirrorNotFound) WriteResponse(rw http.ResponseWriter, produce
 const PostConfigMirrorConflictCode int = 409
 
 /*
-PostConfigMirrorConflict Resource Conflict. VLAN already exists OR dependency VRF/VNET not found
+PostConfigMirrorConflict Resource Conflict. A mirror with this name exists
 
 swagger:response postConfigMirrorConflict
 */
@@ -275,6 +275,51 @@ func (o *PostConfigMirrorConflict) SetPayload(payload *models.Error) {
 func (o *PostConfigMirrorConflict) WriteResponse(rw http.ResponseWriter, producer runtime.Producer) {
 
 	rw.WriteHeader(409)
+	if o.Payload != nil {
+		payload := o.Payload
+		if err := producer.Produce(rw, payload); err != nil {
+			panic(err) // let the recovery middleware deal with this
+		}
+	}
+}
+
+// PostConfigMirrorUnprocessableEntityCode is the HTTP code returned for type PostConfigMirrorUnprocessableEntity
+const PostConfigMirrorUnprocessableEntityCode int = 422
+
+/*
+PostConfigMirrorUnprocessableEntity The body does not match the schema: a required field is missing, port is empty, or type or attachment has a value that is not supported. Emitted by request validation before the handler runs; the body code field carries a validation code, not an HTTP status.
+
+swagger:response postConfigMirrorUnprocessableEntity
+*/
+type PostConfigMirrorUnprocessableEntity struct {
+
+	/*
+	  In: Body
+	*/
+	Payload *models.Error `json:"body,omitempty"`
+}
+
+// NewPostConfigMirrorUnprocessableEntity creates PostConfigMirrorUnprocessableEntity with default headers values
+func NewPostConfigMirrorUnprocessableEntity() *PostConfigMirrorUnprocessableEntity {
+
+	return &PostConfigMirrorUnprocessableEntity{}
+}
+
+// WithPayload adds the payload to the post config mirror unprocessable entity response
+func (o *PostConfigMirrorUnprocessableEntity) WithPayload(payload *models.Error) *PostConfigMirrorUnprocessableEntity {
+	o.Payload = payload
+	return o
+}
+
+// SetPayload sets the payload to the post config mirror unprocessable entity response
+func (o *PostConfigMirrorUnprocessableEntity) SetPayload(payload *models.Error) {
+	o.Payload = payload
+}
+
+// WriteResponse to the client
+func (o *PostConfigMirrorUnprocessableEntity) WriteResponse(rw http.ResponseWriter, producer runtime.Producer) {
+
+	rw.WriteHeader(422)
 	if o.Payload != nil {
 		payload := o.Payload
 		if err := producer.Produce(rw, payload); err != nil {
