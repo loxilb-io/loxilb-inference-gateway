@@ -15,7 +15,7 @@ import (
 	"github.com/go-openapi/validate"
 )
 
-// MirrorEntry Mirror configuration, not proof of active mirroring. Port-attached SPAN has an implementation path; rule attachment and ERSPAN are not implemented end-to-end. The attachment enum is not translated correctly for rule attachment, nonzero RSPAN VLAN is rejected, and tunnel IDs narrow without bounds checks. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs.
+// MirrorEntry A mirror to create: a SPAN attached to a port. RSPAN, ERSPAN, attachment to a load-balancer rule, a tagged copy and a tunnelled copy are not supported and are refused. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs.
 //
 // swagger:model MirrorEntry
 type MirrorEntry struct {
@@ -25,7 +25,8 @@ type MirrorEntry struct {
 	MirrorIdent *string `json:"mirrorIdent"`
 
 	// mirror info
-	MirrorInfo *MirrorEntryMirrorInfo `json:"mirrorInfo,omitempty"`
+	// Required: true
+	MirrorInfo *MirrorEntryMirrorInfo `json:"mirrorInfo"`
 
 	// target object
 	// Required: true
@@ -64,8 +65,9 @@ func (m *MirrorEntry) validateMirrorIdent(formats strfmt.Registry) error {
 }
 
 func (m *MirrorEntry) validateMirrorInfo(formats strfmt.Registry) error {
-	if swag.IsZero(m.MirrorInfo) { // not required
-		return nil
+
+	if err := validate.Required("mirrorInfo", "body", m.MirrorInfo); err != nil {
+		return err
 	}
 
 	if m.MirrorInfo != nil {
@@ -175,29 +177,35 @@ func (m *MirrorEntry) UnmarshalBinary(b []byte) error {
 // swagger:model MirrorEntryMirrorInfo
 type MirrorEntryMirrorInfo struct {
 
-	// Port where mirrored traffic needs to be sent
-	Port string `json:"port,omitempty"`
+	// Port where mirrored traffic needs to be sent. It may not exist yet.
+	// Required: true
+	// Min Length: 1
+	Port *string `json:"port"`
 
-	// Requested literal ERSPAN remote IP. ERSPAN datapath programming is not implemented and IP validation is incomplete.
+	// Not supported: leave it out or empty. Another value answers 400.
 	RemoteIP string `json:"remoteIP,omitempty"`
 
-	// Requested literal ERSPAN source IP. ERSPAN datapath programming is not implemented and IP validation is incomplete.
+	// Not supported: leave it out or empty. Another value answers 400.
 	SourceIP string `json:"sourceIP,omitempty"`
 
-	// Requested ERSPAN tunnel identifier, narrowed to uint32 without bounds checking. ERSPAN is not implemented end-to-end.
+	// Not supported: leave it out or 0. Another value answers 400.
 	TunnelID int64 `json:"tunnelID,omitempty"`
 
-	// Requested mirror type, 0 SPAN, 1 RSPAN, 2 ERSPAN. ERSPAN is not implemented end-to-end; RSPAN has inconsistent VLAN validation.
-	// Enum: [0 1 2]
+	// Mirror type, 0 SPAN. Omitted means 0. RSPAN and ERSPAN are not supported.
+	// Enum: [0]
 	Type int64 `json:"type,omitempty"`
 
-	// Requested mirror VLAN. Nonzero VLAN is currently rejected for RSPAN; do not interpret this defect as a supported tagging contract.
+	// Not supported: leave it out or 0. Another value answers 400.
 	Vlan int64 `json:"vlan,omitempty"`
 }
 
 // Validate validates this mirror entry mirror info
 func (m *MirrorEntryMirrorInfo) Validate(formats strfmt.Registry) error {
 	var res []error
+
+	if err := m.validatePort(formats); err != nil {
+		res = append(res, err)
+	}
 
 	if err := m.validateType(formats); err != nil {
 		res = append(res, err)
@@ -209,11 +217,24 @@ func (m *MirrorEntryMirrorInfo) Validate(formats strfmt.Registry) error {
 	return nil
 }
 
+func (m *MirrorEntryMirrorInfo) validatePort(formats strfmt.Registry) error {
+
+	if err := validate.Required("mirrorInfo"+"."+"port", "body", m.Port); err != nil {
+		return err
+	}
+
+	if err := validate.MinLength("mirrorInfo"+"."+"port", "body", *m.Port, 1); err != nil {
+		return err
+	}
+
+	return nil
+}
+
 var mirrorEntryMirrorInfoTypeTypePropEnum []interface{}
 
 func init() {
 	var res []int64
-	if err := json.Unmarshal([]byte(`[0,1,2]`), &res); err != nil {
+	if err := json.Unmarshal([]byte(`[0]`), &res); err != nil {
 		panic(err)
 	}
 	for _, v := range res {
@@ -270,12 +291,12 @@ func (m *MirrorEntryMirrorInfo) UnmarshalBinary(b []byte) error {
 // swagger:model MirrorEntryTargetObject
 type MirrorEntryTargetObject struct {
 
-	// Requested selector, 0 rule or 1 port. The handler does not translate rule 0 to the internal constant; only port attachment has an implemented consumer.
+	// What the mirror is attached to, 1 port. Attachment to a load-balancer rule is not supported.
 	// Required: true
-	// Enum: [0 1]
+	// Enum: [1]
 	Attachment *int64 `json:"attachment"`
 
-	// Target Names
+	// Name of the port whose packets are copied. It may not exist yet.
 	// Required: true
 	MirrObjName *string `json:"mirrObjName"`
 }
@@ -302,7 +323,7 @@ var mirrorEntryTargetObjectTypeAttachmentPropEnum []interface{}
 
 func init() {
 	var res []int64
-	if err := json.Unmarshal([]byte(`[0,1]`), &res); err != nil {
+	if err := json.Unmarshal([]byte(`[1]`), &res); err != nil {
 		panic(err)
 	}
 	for _, v := range res {

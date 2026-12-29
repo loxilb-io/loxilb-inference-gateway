@@ -6767,7 +6767,7 @@ func init() {
       "type": "object"
     },
     "MirrorEntry": {
-      "description": "Mirror configuration, not proof of active mirroring. Port-attached SPAN has an implementation path; rule attachment and ERSPAN are not implemented end-to-end. The attachment enum is not translated correctly for rule attachment, nonzero RSPAN VLAN is rejected, and tunnel IDs narrow without bounds checks. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs.",
+      "description": "A mirror to create: a SPAN attached to a port. RSPAN, ERSPAN, attachment to a load-balancer rule, a tagged copy and a tunnelled copy are not supported and are refused. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs.",
       "properties": {
         "mirrorIdent": {
           "description": "Mirror name",
@@ -6776,49 +6776,50 @@ func init() {
         "mirrorInfo": {
           "properties": {
             "port": {
-              "description": "Port where mirrored traffic needs to be sent",
+              "description": "Port where mirrored traffic needs to be sent. It may not exist yet.",
+              "minLength": 1,
               "type": "string"
             },
             "remoteIP": {
-              "description": "Requested literal ERSPAN remote IP. ERSPAN datapath programming is not implemented and IP validation is incomplete.",
+              "description": "Not supported: leave it out or empty. Another value answers 400.",
               "type": "string"
             },
             "sourceIP": {
-              "description": "Requested literal ERSPAN source IP. ERSPAN datapath programming is not implemented and IP validation is incomplete.",
+              "description": "Not supported: leave it out or empty. Another value answers 400.",
               "type": "string"
             },
             "tunnelID": {
-              "description": "Requested ERSPAN tunnel identifier, narrowed to uint32 without bounds checking. ERSPAN is not implemented end-to-end.",
+              "description": "Not supported: leave it out or 0. Another value answers 400.",
               "type": "integer"
             },
             "type": {
-              "description": "Requested mirror type, 0 SPAN, 1 RSPAN, 2 ERSPAN. ERSPAN is not implemented end-to-end; RSPAN has inconsistent VLAN validation.",
+              "description": "Mirror type, 0 SPAN. Omitted means 0. RSPAN and ERSPAN are not supported.",
               "enum": [
-                0,
-                1,
-                2
+                0
               ],
               "type": "integer"
             },
             "vlan": {
-              "description": "Requested mirror VLAN. Nonzero VLAN is currently rejected for RSPAN; do not interpret this defect as a supported tagging contract.",
+              "description": "Not supported: leave it out or 0. Another value answers 400.",
               "type": "integer"
             }
           },
+          "required": [
+            "port"
+          ],
           "type": "object"
         },
         "targetObject": {
           "properties": {
             "attachment": {
-              "description": "Requested selector, 0 rule or 1 port. The handler does not translate rule 0 to the internal constant; only port attachment has an implemented consumer.",
+              "description": "What the mirror is attached to, 1 port. Attachment to a load-balancer rule is not supported.",
               "enum": [
-                0,
                 1
               ],
               "type": "integer"
             },
             "mirrObjName": {
-              "description": "Target Names",
+              "description": "Name of the port whose packets are copied. It may not exist yet.",
               "type": "string"
             }
           },
@@ -6831,12 +6832,13 @@ func init() {
       },
       "required": [
         "mirrorIdent",
+        "mirrorInfo",
         "targetObject"
       ],
       "type": "object"
     },
     "MirrorGetEntry": {
-      "description": "Stored mirror configuration and mirror-object sync status. This does not report attachment synchronization independently and can describe unsupported or incompletely programmed configurations; do not infer active mirroring from this object.",
+      "description": "A configured mirror and its synchronization status. A mirror restored from a configuration that an earlier release saved can carry remoteIP, sourceIP or tunnelID, or an empty port; these fields have no effect, and a mirror without a port copies nothing.",
       "properties": {
         "mirrorIdent": {
           "description": "Mirror name",
@@ -6849,40 +6851,40 @@ func init() {
               "type": "string"
             },
             "remoteIP": {
-              "description": "For ERSPAN we may need to send tunnelled mirror traffic",
+              "description": "No effect. A tunnelled copy is not supported.",
               "type": "string"
             },
             "sourceIP": {
-              "description": "For ERSPAN we may need to send tunnelled mirror traffic",
+              "description": "No effect. A tunnelled copy is not supported.",
               "type": "string"
             },
             "tunnelID": {
-              "description": "mirror tunnel-id. For ERSPAN we may need to send tunnelled mirror traffic",
+              "description": "No effect. A tunnelled copy is not supported.",
               "type": "integer"
             },
             "type": {
-              "description": "One of MirrTypeSpan, MirrTypeRspan or MirrTypeErspan",
+              "description": "Mirror type, 0 SPAN",
               "type": "integer"
             },
             "vlan": {
-              "description": "For RSPAN we may need to send tagged mirror traffic",
+              "description": "Always 0. A tagged copy is not supported.",
               "type": "integer"
             }
           },
           "type": "object"
         },
         "sync": {
-          "description": "Mirror-object synchronization status only; attachment synchronization and actual traffic mirroring are not established by this field.",
+          "description": "Datapath synchronization status of the mirror: 0 = no error, 1 = create failed, 2 = remove failed, 3 = change failed, 4 = unknown error, 5 = in progress. It is 1 while the destination port does not exist, and the create is tried again. It does not cover the attachment to targetObject.",
           "type": "integer"
         },
         "targetObject": {
           "properties": {
             "attachment": {
-              "description": "Target Attachment",
+              "description": "What the mirror is attached to, 1 port",
               "type": "integer"
             },
             "mirrObjName": {
-              "description": "Target Names",
+              "description": "Name of the port whose packets are copied",
               "type": "string"
             }
           },
@@ -17718,7 +17720,7 @@ func init() {
     },
     "/config/mirror": {
       "post": {
-        "description": "Configure a mirror object. The inspected implementation provides a port-attached SPAN programming path; rule attachment and ERSPAN are not implemented end-to-end. RSPAN currently rejects nonzero VLAN IDs. Datapath failures can be ignored during creation. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs; delete the mirror and create it again to change it.",
+        "description": "Create a mirror. A mirror is a SPAN (type 0) attached to a port (attachment 1): packets of the port mirrObjName are copied to the port mirrorInfo.port, without a VLAN tag. RSPAN, ERSPAN, attachment to a load-balancer rule, a tagged copy and a tunnelled copy are not supported; a request for one is refused and nothing is stored. A body that the schema does not allow answers 422. A vlan or tunnelID other than 0 and a remoteIP or sourceIP that is not empty answer 400. Ports that do not exist yet are accepted, and the mirror is programmed when they appear. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs; delete the mirror and create it again to change it.",
         "parameters": [
           {
             "description": "Attributes for Mirror",
@@ -17762,7 +17764,13 @@ func init() {
             }
           },
           "409": {
-            "description": "Resource Conflict. VLAN already exists OR dependency VRF/VNET not found",
+            "description": "Resource Conflict. A mirror with this name exists",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "422": {
+            "description": "The body does not match the schema: a required field is missing, port is empty, or type or attachment has a value that is not supported. Emitted by request validation before the handler runs; the body code field carries a validation code, not an HTTP status.",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -17785,7 +17793,7 @@ func init() {
     },
     "/config/mirror/all": {
       "get": {
-        "description": "Return mirror configuration and mirror-object synchronization state. The reported state does not establish successful attachment or active traffic mirroring.",
+        "description": "Return the configured mirrors and their synchronization state. sync covers the mirror and its destination port. It does not cover the attachment to targetObject: a target port that does not exist is not shown.",
         "responses": {
           "200": {
             "description": "OK",
@@ -17828,7 +17836,7 @@ func init() {
     },
     "/config/mirror/ident/{ident}": {
       "delete": {
-        "description": "Delete the mirror object identified by ident. Successful control-plane deletion does not independently verify datapath cleanup.",
+        "description": "Delete the mirror named ident. An unknown name answers 404.",
         "parameters": [
           {
             "description": "Attributes of Mirror Ident.",
@@ -17865,12 +17873,6 @@ func init() {
           },
           "404": {
             "description": "Resource not found",
-            "schema": {
-              "$ref": "#/definitions/Error"
-            }
-          },
-          "409": {
-            "description": "Resource Conflict. VLAN already exists OR dependency VRF/VNET not found",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -31842,7 +31844,7 @@ func init() {
     },
     "/config/mirror": {
       "post": {
-        "description": "Configure a mirror object. The inspected implementation provides a port-attached SPAN programming path; rule attachment and ERSPAN are not implemented end-to-end. RSPAN currently rejects nonzero VLAN IDs. Datapath failures can be ignored during creation. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs; delete the mirror and create it again to change it.",
+        "description": "Create a mirror. A mirror is a SPAN (type 0) attached to a port (attachment 1): packets of the port mirrObjName are copied to the port mirrorInfo.port, without a VLAN tag. RSPAN, ERSPAN, attachment to a load-balancer rule, a tagged copy and a tunnelled copy are not supported; a request for one is refused and nothing is stored. A body that the schema does not allow answers 422. A vlan or tunnelID other than 0 and a remoteIP or sourceIP that is not empty answer 400. Ports that do not exist yet are accepted, and the mirror is programmed when they appear. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs; delete the mirror and create it again to change it.",
         "summary": "Create a new Mirror config",
         "parameters": [
           {
@@ -31887,7 +31889,13 @@ func init() {
             }
           },
           "409": {
-            "description": "Resource Conflict. VLAN already exists OR dependency VRF/VNET not found",
+            "description": "Resource Conflict. A mirror with this name exists",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "422": {
+            "description": "The body does not match the schema: a required field is missing, port is empty, or type or attachment has a value that is not supported. Emitted by request validation before the handler runs; the body code field carries a validation code, not an HTTP status.",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -31909,7 +31917,7 @@ func init() {
     },
     "/config/mirror/all": {
       "get": {
-        "description": "Return mirror configuration and mirror-object synchronization state. The reported state does not establish successful attachment or active traffic mirroring.",
+        "description": "Return the configured mirrors and their synchronization state. sync covers the mirror and its destination port. It does not cover the attachment to targetObject: a target port that does not exist is not shown.",
         "summary": "Get",
         "responses": {
           "200": {
@@ -31955,7 +31963,7 @@ func init() {
     },
     "/config/mirror/ident/{ident}": {
       "delete": {
-        "description": "Delete the mirror object identified by ident. Successful control-plane deletion does not independently verify datapath cleanup.",
+        "description": "Delete the mirror named ident. An unknown name answers 404.",
         "summary": "Delete a Mirror service",
         "parameters": [
           {
@@ -31993,12 +32001,6 @@ func init() {
           },
           "404": {
             "description": "Resource not found",
-            "schema": {
-              "$ref": "#/definitions/Error"
-            }
-          },
-          "409": {
-            "description": "Resource Conflict. VLAN already exists OR dependency VRF/VNET not found",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -46493,10 +46495,11 @@ func init() {
       }
     },
     "MirrorEntry": {
-      "description": "Mirror configuration, not proof of active mirroring. Port-attached SPAN has an implementation path; rule attachment and ERSPAN are not implemented end-to-end. The attachment enum is not translated correctly for rule attachment, nonzero RSPAN VLAN is rejected, and tunnel IDs narrow without bounds checks. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs.",
+      "description": "A mirror to create: a SPAN attached to a port. RSPAN, ERSPAN, attachment to a load-balancer rule, a tagged copy and a tunnelled copy are not supported and are refused. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs.",
       "type": "object",
       "required": [
         "mirrorIdent",
+        "mirrorInfo",
         "targetObject"
       ],
       "properties": {
@@ -46506,34 +46509,36 @@ func init() {
         },
         "mirrorInfo": {
           "type": "object",
+          "required": [
+            "port"
+          ],
           "properties": {
             "port": {
-              "description": "Port where mirrored traffic needs to be sent",
-              "type": "string"
+              "description": "Port where mirrored traffic needs to be sent. It may not exist yet.",
+              "type": "string",
+              "minLength": 1
             },
             "remoteIP": {
-              "description": "Requested literal ERSPAN remote IP. ERSPAN datapath programming is not implemented and IP validation is incomplete.",
+              "description": "Not supported: leave it out or empty. Another value answers 400.",
               "type": "string"
             },
             "sourceIP": {
-              "description": "Requested literal ERSPAN source IP. ERSPAN datapath programming is not implemented and IP validation is incomplete.",
+              "description": "Not supported: leave it out or empty. Another value answers 400.",
               "type": "string"
             },
             "tunnelID": {
-              "description": "Requested ERSPAN tunnel identifier, narrowed to uint32 without bounds checking. ERSPAN is not implemented end-to-end.",
+              "description": "Not supported: leave it out or 0. Another value answers 400.",
               "type": "integer"
             },
             "type": {
-              "description": "Requested mirror type, 0 SPAN, 1 RSPAN, 2 ERSPAN. ERSPAN is not implemented end-to-end; RSPAN has inconsistent VLAN validation.",
+              "description": "Mirror type, 0 SPAN. Omitted means 0. RSPAN and ERSPAN are not supported.",
               "type": "integer",
               "enum": [
-                0,
-                1,
-                2
+                0
               ]
             },
             "vlan": {
-              "description": "Requested mirror VLAN. Nonzero VLAN is currently rejected for RSPAN; do not interpret this defect as a supported tagging contract.",
+              "description": "Not supported: leave it out or 0. Another value answers 400.",
               "type": "integer"
             }
           }
@@ -46546,15 +46551,14 @@ func init() {
           ],
           "properties": {
             "attachment": {
-              "description": "Requested selector, 0 rule or 1 port. The handler does not translate rule 0 to the internal constant; only port attachment has an implemented consumer.",
+              "description": "What the mirror is attached to, 1 port. Attachment to a load-balancer rule is not supported.",
               "type": "integer",
               "enum": [
-                0,
                 1
               ]
             },
             "mirrObjName": {
-              "description": "Target Names",
+              "description": "Name of the port whose packets are copied. It may not exist yet.",
               "type": "string"
             }
           }
@@ -46563,34 +46567,36 @@ func init() {
     },
     "MirrorEntryMirrorInfo": {
       "type": "object",
+      "required": [
+        "port"
+      ],
       "properties": {
         "port": {
-          "description": "Port where mirrored traffic needs to be sent",
-          "type": "string"
+          "description": "Port where mirrored traffic needs to be sent. It may not exist yet.",
+          "type": "string",
+          "minLength": 1
         },
         "remoteIP": {
-          "description": "Requested literal ERSPAN remote IP. ERSPAN datapath programming is not implemented and IP validation is incomplete.",
+          "description": "Not supported: leave it out or empty. Another value answers 400.",
           "type": "string"
         },
         "sourceIP": {
-          "description": "Requested literal ERSPAN source IP. ERSPAN datapath programming is not implemented and IP validation is incomplete.",
+          "description": "Not supported: leave it out or empty. Another value answers 400.",
           "type": "string"
         },
         "tunnelID": {
-          "description": "Requested ERSPAN tunnel identifier, narrowed to uint32 without bounds checking. ERSPAN is not implemented end-to-end.",
+          "description": "Not supported: leave it out or 0. Another value answers 400.",
           "type": "integer"
         },
         "type": {
-          "description": "Requested mirror type, 0 SPAN, 1 RSPAN, 2 ERSPAN. ERSPAN is not implemented end-to-end; RSPAN has inconsistent VLAN validation.",
+          "description": "Mirror type, 0 SPAN. Omitted means 0. RSPAN and ERSPAN are not supported.",
           "type": "integer",
           "enum": [
-            0,
-            1,
-            2
+            0
           ]
         },
         "vlan": {
-          "description": "Requested mirror VLAN. Nonzero VLAN is currently rejected for RSPAN; do not interpret this defect as a supported tagging contract.",
+          "description": "Not supported: leave it out or 0. Another value answers 400.",
           "type": "integer"
         }
       }
@@ -46603,21 +46609,20 @@ func init() {
       ],
       "properties": {
         "attachment": {
-          "description": "Requested selector, 0 rule or 1 port. The handler does not translate rule 0 to the internal constant; only port attachment has an implemented consumer.",
+          "description": "What the mirror is attached to, 1 port. Attachment to a load-balancer rule is not supported.",
           "type": "integer",
           "enum": [
-            0,
             1
           ]
         },
         "mirrObjName": {
-          "description": "Target Names",
+          "description": "Name of the port whose packets are copied. It may not exist yet.",
           "type": "string"
         }
       }
     },
     "MirrorGetEntry": {
-      "description": "Stored mirror configuration and mirror-object sync status. This does not report attachment synchronization independently and can describe unsupported or incompletely programmed configurations; do not infer active mirroring from this object.",
+      "description": "A configured mirror and its synchronization status. A mirror restored from a configuration that an earlier release saved can carry remoteIP, sourceIP or tunnelID, or an empty port; these fields have no effect, and a mirror without a port copies nothing.",
       "type": "object",
       "required": [
         "sync"
@@ -46635,40 +46640,40 @@ func init() {
               "type": "string"
             },
             "remoteIP": {
-              "description": "For ERSPAN we may need to send tunnelled mirror traffic",
+              "description": "No effect. A tunnelled copy is not supported.",
               "type": "string"
             },
             "sourceIP": {
-              "description": "For ERSPAN we may need to send tunnelled mirror traffic",
+              "description": "No effect. A tunnelled copy is not supported.",
               "type": "string"
             },
             "tunnelID": {
-              "description": "mirror tunnel-id. For ERSPAN we may need to send tunnelled mirror traffic",
+              "description": "No effect. A tunnelled copy is not supported.",
               "type": "integer"
             },
             "type": {
-              "description": "One of MirrTypeSpan, MirrTypeRspan or MirrTypeErspan",
+              "description": "Mirror type, 0 SPAN",
               "type": "integer"
             },
             "vlan": {
-              "description": "For RSPAN we may need to send tagged mirror traffic",
+              "description": "Always 0. A tagged copy is not supported.",
               "type": "integer"
             }
           }
         },
         "sync": {
-          "description": "Mirror-object synchronization status only; attachment synchronization and actual traffic mirroring are not established by this field.",
+          "description": "Datapath synchronization status of the mirror: 0 = no error, 1 = create failed, 2 = remove failed, 3 = change failed, 4 = unknown error, 5 = in progress. It is 1 while the destination port does not exist, and the create is tried again. It does not cover the attachment to targetObject.",
           "type": "integer"
         },
         "targetObject": {
           "type": "object",
           "properties": {
             "attachment": {
-              "description": "Target Attachment",
+              "description": "What the mirror is attached to, 1 port",
               "type": "integer"
             },
             "mirrObjName": {
-              "description": "Target Names",
+              "description": "Name of the port whose packets are copied",
               "type": "string"
             }
           }
@@ -46683,23 +46688,23 @@ func init() {
           "type": "string"
         },
         "remoteIP": {
-          "description": "For ERSPAN we may need to send tunnelled mirror traffic",
+          "description": "No effect. A tunnelled copy is not supported.",
           "type": "string"
         },
         "sourceIP": {
-          "description": "For ERSPAN we may need to send tunnelled mirror traffic",
+          "description": "No effect. A tunnelled copy is not supported.",
           "type": "string"
         },
         "tunnelID": {
-          "description": "mirror tunnel-id. For ERSPAN we may need to send tunnelled mirror traffic",
+          "description": "No effect. A tunnelled copy is not supported.",
           "type": "integer"
         },
         "type": {
-          "description": "One of MirrTypeSpan, MirrTypeRspan or MirrTypeErspan",
+          "description": "Mirror type, 0 SPAN",
           "type": "integer"
         },
         "vlan": {
-          "description": "For RSPAN we may need to send tagged mirror traffic",
+          "description": "Always 0. A tagged copy is not supported.",
           "type": "integer"
         }
       }
@@ -46708,11 +46713,11 @@ func init() {
       "type": "object",
       "properties": {
         "attachment": {
-          "description": "Target Attachment",
+          "description": "What the mirror is attached to, 1 port",
           "type": "integer"
         },
         "mirrObjName": {
-          "description": "Target Names",
+          "description": "Name of the port whose packets are copied",
           "type": "string"
         }
       }

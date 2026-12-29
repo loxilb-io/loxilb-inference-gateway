@@ -102,6 +102,23 @@ inference-gateway delta is enumerated in detail.
   saved configuration lists such a rule, and a restore adds it again with
   the mark it was saved with.
 
+- `POST /config/mirror` creates what the gateway can program, a SPAN
+  attached to a port, and refuses the rest with nothing stored. An ERSPAN
+  mirror, an RSPAN mirror and a SPAN with a VLAN, an address or a tunnel ID
+  were answered 200: the ERSPAN copied nothing, the RSPAN worked as a SPAN,
+  the VLAN tag on the copies was a wrong one, and the address and the tunnel
+  ID had no effect. Now `type` 1 or 2, `attachment` 0, a missing
+  `mirrorInfo` and a missing or empty `port` answer 422, and a `vlan` or
+  `tunnelID` other than 0 and a `remoteIP` or `sourceIP` that is not empty
+  answer 400 with the field named. **At the upgrade**, mirrors in a saved
+  configuration are brought to the same set when it is restored, each with a
+  warning that names the mirror: an RSPAN becomes a SPAN and copies the same
+  packets; an ERSPAN and a SPAN with a VLAN are left out and are gone from
+  `snapshot.json` after the next persist. Create such a mirror again as a
+  SPAN without a VLAN if its copies are needed. The specification states the
+  supported mirror, the 422 and the codes of `sync`, and no longer lists a
+  409 for the DELETE, which never answered one.
+
 - Management API answers that name their cause. Adding an address the
   interface already holds succeeds; a missing device answers 404 with its
   reason, a malformed address 400, and any other failure 500 with a log

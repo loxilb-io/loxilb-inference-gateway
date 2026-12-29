@@ -16,8 +16,6 @@
 package handler
 
 import (
-	"net"
-
 	"github.com/loxilb-io/loxilb/api/models"
 	"github.com/loxilb-io/loxilb/api/restapi/operations"
 	cmn "github.com/loxilb-io/loxilb/common"
@@ -38,10 +36,11 @@ func ConfigPostMirror(params operations.PostConfigMirrorParams, principal interf
 
 	// Info Setting
 	if params.Attr.MirrorInfo != nil {
-		MirrMod.Info.MirrPort = params.Attr.MirrorInfo.Port
-		MirrMod.Info.MirrRip = net.ParseIP(params.Attr.MirrorInfo.RemoteIP)
-		MirrMod.Info.MirrSip = net.ParseIP(params.Attr.MirrorInfo.SourceIP)
-		MirrMod.Info.MirrTid = uint32(params.Attr.MirrorInfo.TunnelID)
+		if err := mirrorTunnelFieldsUnset(params.Attr.MirrorInfo); err != nil {
+			tk.LogIt(tk.LogDebug, "api: Error occur : %v\n", err)
+			return &ErrorResponse{Payload: ResultErrorResponseError(err)}
+		}
+		MirrMod.Info.MirrPort = *params.Attr.MirrorInfo.Port
 		MirrMod.Info.MirrType = int(params.Attr.MirrorInfo.Type)
 		MirrMod.Info.MirrVlan = int(params.Attr.MirrorInfo.Vlan)
 	}
@@ -56,9 +55,25 @@ func ConfigPostMirror(params operations.PostConfigMirrorParams, principal interf
 	_, err := ApiHooks.NetMirrorAdd(&MirrMod)
 	if err != nil {
 		tk.LogIt(tk.LogDebug, "api: Error occur : %v\n", err)
-		return &ErrorResponse{Payload: ResultErrorResponseErrorMessage(err.Error())}
+		return &ErrorResponse{Payload: ResultErrorResponseError(err)}
 	}
 	return &ResultResponse{Result: "Success"}
+}
+
+// mirrorTunnelFieldsUnset refuses a mirror that asks for a tunnelled copy.
+// It reads the request itself: an address that does not parse and a tunnel
+// ID past 32 bits are lost in the internal form.
+func mirrorTunnelFieldsUnset(info *models.MirrorEntryMirrorInfo) error {
+	if info.RemoteIP != "" {
+		return cmn.NewValidationError("mirrorInfo.remoteIP", "mirrorInfo.remoteIP is not supported: leave it empty")
+	}
+	if info.SourceIP != "" {
+		return cmn.NewValidationError("mirrorInfo.sourceIP", "mirrorInfo.sourceIP is not supported: leave it empty")
+	}
+	if info.TunnelID != 0 {
+		return cmn.NewValidationError("mirrorInfo.tunnelID", "mirrorInfo.tunnelID is not supported: leave it out or 0")
+	}
+	return nil
 }
 
 func ConfigDeleteMirror(params operations.DeleteConfigMirrorIdentIdentParams, principal interface{}) middleware.Responder {

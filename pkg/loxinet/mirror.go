@@ -90,38 +90,28 @@ func MirrInit(zone *Zone) *MirrH {
 	return nMh
 }
 
-// MirrInfoValidate - validate mirror information
-func MirrInfoValidate(mInfo *cmn.MirrInfo) bool {
-	if mInfo.MirrType != cmn.MirrTypeSpan &&
-		mInfo.MirrType != cmn.MirrTypeRspan &&
-		mInfo.MirrType != cmn.MirrTypeErspan {
-		return false
+// MirrInfoValidate - validate mirror information. The datapath programs an
+// untagged SPAN only
+func MirrInfoValidate(mInfo *cmn.MirrInfo) error {
+	if mInfo.MirrType != cmn.MirrTypeSpan {
+		return cmn.NewValidationError("mirrorInfo.type", "mirrorInfo.type must be 0 (SPAN): RSPAN and ERSPAN are not supported")
 	}
 
-	if mInfo.MirrType == cmn.MirrTypeRspan &&
-		mInfo.MirrVlan != 0 {
-		return false
+	if mInfo.MirrVlan != 0 {
+		return cmn.NewValidationError("mirrorInfo.vlan", "mirrorInfo.vlan must be 0: a tagged mirror copy is not supported")
 	}
 
-	if mInfo.MirrType == cmn.MirrTypeErspan {
-		if mInfo.MirrRip.IsUnspecified() ||
-			mInfo.MirrSip.IsUnspecified() ||
-			mInfo.MirrTid == 0 {
-			return false
-		}
-	}
-
-	return true
+	return nil
 }
 
 // MirrObjValidate - validate object to be attached
-func MirrObjValidate(mObj *cmn.MirrObj) bool {
+func MirrObjValidate(mObj *cmn.MirrObj) error {
 
-	if mObj.AttachMent != cmn.MirrAttachPort && mObj.AttachMent != cmn.MirrAttachRule {
-		return false
+	if mObj.AttachMent != cmn.MirrAttachPort {
+		return cmn.NewValidationError("targetObject.attachment", "targetObject.attachment must be 1 (port): attachment to a rule is not supported")
 	}
 
-	return true
+	return nil
 }
 
 // MirrInfoCmp - compare mirror information in two MirrInfo variables
@@ -157,14 +147,14 @@ func (M *MirrH) MirrGet() ([]cmn.MirrGetMod, error) {
 // MirrAdd - Add a mirror in loxinet
 func (M *MirrH) MirrAdd(name string, mInfo cmn.MirrInfo, mObjArgs cmn.MirrObj) (int, error) {
 
-	if MirrObjValidate(&mObjArgs) == false {
+	if err := MirrObjValidate(&mObjArgs); err != nil {
 		tk.LogIt(tk.LogError, "mirror add - %s: bad attach point\n", name)
-		return MirrAttachErr, errors.New("mirr-attachpoint error")
+		return MirrAttachErr, err
 	}
 
-	if MirrInfoValidate(&mInfo) == false {
+	if err := MirrInfoValidate(&mInfo); err != nil {
 		tk.LogIt(tk.LogError, "mirror add - %s: info error\n", name)
-		return MirrInfoErr, errors.New("mirr-info error")
+		return MirrInfoErr, err
 	}
 
 	key := MirrKey{name}
