@@ -238,51 +238,6 @@ func (o *DeleteConfigMirrorIdentIdentNotFound) WriteResponse(rw http.ResponseWri
 	}
 }
 
-// DeleteConfigMirrorIdentIdentConflictCode is the HTTP code returned for type DeleteConfigMirrorIdentIdentConflict
-const DeleteConfigMirrorIdentIdentConflictCode int = 409
-
-/*
-DeleteConfigMirrorIdentIdentConflict Resource Conflict. VLAN already exists OR dependency VRF/VNET not found
-
-swagger:response deleteConfigMirrorIdentIdentConflict
-*/
-type DeleteConfigMirrorIdentIdentConflict struct {
-
-	/*
-	  In: Body
-	*/
-	Payload *models.Error `json:"body,omitempty"`
-}
-
-// NewDeleteConfigMirrorIdentIdentConflict creates DeleteConfigMirrorIdentIdentConflict with default headers values
-func NewDeleteConfigMirrorIdentIdentConflict() *DeleteConfigMirrorIdentIdentConflict {
-
-	return &DeleteConfigMirrorIdentIdentConflict{}
-}
-
-// WithPayload adds the payload to the delete config mirror ident ident conflict response
-func (o *DeleteConfigMirrorIdentIdentConflict) WithPayload(payload *models.Error) *DeleteConfigMirrorIdentIdentConflict {
-	o.Payload = payload
-	return o
-}
-
-// SetPayload sets the payload to the delete config mirror ident ident conflict response
-func (o *DeleteConfigMirrorIdentIdentConflict) SetPayload(payload *models.Error) {
-	o.Payload = payload
-}
-
-// WriteResponse to the client
-func (o *DeleteConfigMirrorIdentIdentConflict) WriteResponse(rw http.ResponseWriter, producer runtime.Producer) {
-
-	rw.WriteHeader(409)
-	if o.Payload != nil {
-		payload := o.Payload
-		if err := producer.Produce(rw, payload); err != nil {
-			panic(err) // let the recovery middleware deal with this
-		}
-	}
-}
-
 // DeleteConfigMirrorIdentIdentInternalServerErrorCode is the HTTP code returned for type DeleteConfigMirrorIdentIdentInternalServerError
 const DeleteConfigMirrorIdentIdentInternalServerErrorCode int = 500
 

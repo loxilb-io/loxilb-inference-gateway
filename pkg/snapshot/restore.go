@@ -252,6 +252,7 @@ func (e *Engine) restore(raw []byte, opts RestoreOptions) (*Result, error) {
 	// longer carries are dropped here, before any stage can apply, digest or
 	// re-encode them.
 	result.Warnings = append(result.Warnings, dropRetiredLbFields(doc)...)
+	result.Warnings = append(result.Warnings, convertUnsupportedMirrors(doc)...)
 
 	// 2. VALIDATE -- schema-version gate + migrations + coverage checks.
 	// Stage gating: a VALIDATE failure returns here and never reaches

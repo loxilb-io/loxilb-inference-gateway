@@ -34,7 +34,7 @@ func NewPostConfigMirror(ctx *middleware.Context, handler PostConfigMirrorHandle
 
 # Create a new Mirror config
 
-Configure a mirror object. The inspected implementation provides a port-attached SPAN programming path; rule attachment and ERSPAN are not implemented end-to-end. RSPAN currently rejects nonzero VLAN IDs. Datapath failures can be ignored during creation. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs; delete the mirror and create it again to change it.
+Create a mirror. A mirror is a SPAN (type 0) attached to a port (attachment 1): packets of the port mirrObjName are copied to the port mirrorInfo.port, without a VLAN tag. RSPAN, ERSPAN, attachment to a load-balancer rule, a tagged copy and a tunnelled copy are not supported; a request for one is refused and nothing is stored. A body that the schema does not allow answers 422. A vlan or tunnelID other than 0 and a remoteIP or sourceIP that is not empty answer 400. Ports that do not exist yet are accepted, and the mirror is programmed when they appear. A POST under a listed name answers 409 and changes nothing, whether the information or only the target differs; delete the mirror and create it again to change it.
 */
 type PostConfigMirror struct {
 	Context *middleware.Context
