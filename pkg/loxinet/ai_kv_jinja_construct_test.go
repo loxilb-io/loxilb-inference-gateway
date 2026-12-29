@@ -35,6 +35,12 @@ var kvJjConstructRefused = map[string]string{
 	"safe-concat-plus":  "Markup + str HTML-escapes the plain operand",
 	"ws-raw-block":      "raw blocks are not implemented",
 	"filter-int":        "int filter is not implemented",
+
+	"gen-macro-inside":            "a macro defined inside a generation block is refused",
+	"gen-macro-reads-block-var":   "a macro defined inside a generation block is refused",
+	"gen-macro-reads-message-var": "a macro defined inside a generation block is refused",
+	"gen-plus-trim-marker":        "the + marker before %} is not implemented",
+	"gen-end-plus-trim-marker":    "the + marker before %} is not implemented",
 }
 
 type kvJjConstructRow struct {

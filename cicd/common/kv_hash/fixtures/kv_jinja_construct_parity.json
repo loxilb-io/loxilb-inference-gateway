@@ -1291,6 +1291,217 @@
    "error": "UndefinedError: 'nosuch' is undefined"
   },
   {
+   "name": "gen-basic",
+   "template": "a{% generation %}b{{ x }}{% endgeneration %}c",
+   "context": {
+    "x": 1
+   },
+   "rendered": "ab1c"
+  },
+  {
+   "name": "gen-trim-blocks",
+   "template": "x\n{% generation %}\n  y\n{% endgeneration %}\nz\n",
+   "context": {},
+   "rendered": "x\n  y\nz"
+  },
+  {
+   "name": "gen-lstrip",
+   "template": "x\n    {% generation %}\n  y {{ x }}\n    {% endgeneration %}\nz",
+   "context": {
+    "x": 1
+   },
+   "rendered": "x\n  y 1\nz"
+  },
+  {
+   "name": "gen-ws-control",
+   "template": "x  {%- generation -%}  y  {%- endgeneration -%}  z",
+   "context": {},
+   "rendered": "xyz"
+  },
+  {
+   "name": "gen-reads-outer",
+   "template": "{% set v = 'o' %}{% generation %}{{ v }}{{ x }}{% endgeneration %}",
+   "context": {
+    "x": 1
+   },
+   "rendered": "o1"
+  },
+  {
+   "name": "gen-set-does-not-leak",
+   "template": "{% set v = 'o' %}{% generation %}{% set v = 'i' %}{{ v }}{% endgeneration %}{{ v }}",
+   "context": {},
+   "rendered": "io"
+  },
+  {
+   "name": "gen-set-new-name-does-not-leak",
+   "template": "{% generation %}{% set w = 'i' %}{{ w }}{% endgeneration %}[{{ w }}]",
+   "context": {},
+   "rendered": "i[]"
+  },
+  {
+   "name": "gen-namespace-persists",
+   "template": "{% set ns = namespace(v='o') %}{% generation %}{% set ns.v = 'i' %}{% endgeneration %}{{ ns.v }}",
+   "context": {},
+   "rendered": "i"
+  },
+  {
+   "name": "gen-in-loop",
+   "template": "{% for m in ms %}{% generation %}{{ m }}{{ loop.index }}{{ loop.last }}{% endgeneration %},{% endfor %}",
+   "context": {
+    "ms": [
+     "a",
+     "b",
+     "c"
+    ]
+   },
+   "rendered": "a1False,b2False,c3True,"
+  },
+  {
+   "name": "gen-for-inside",
+   "template": "{% generation %}{% for m in ms %}{{ m }}{% if loop.first %}{% continue %}{% endif %}-{% endfor %}{% endgeneration %}",
+   "context": {
+    "ms": [
+     "a",
+     "b",
+     "c"
+    ]
+   },
+   "rendered": "ab-c-"
+  },
+  {
+   "name": "gen-nested",
+   "template": "{% generation %}a{% generation %}b{% endgeneration %}c{% endgeneration %}",
+   "context": {},
+   "rendered": "abc"
+  },
+  {
+   "name": "gen-macro-inside",
+   "template": "{% generation %}{% macro f(a) %}<{{ a }}>{% endmacro %}{{ f(x) }}{% endgeneration %}",
+   "context": {
+    "x": 1
+   },
+   "rendered": "<1>"
+  },
+  {
+   "name": "gen-macro-defined-inside-called-outside",
+   "template": "{% generation %}{% macro f(a) %}<{{ a }}>{% endmacro %}{% endgeneration %}{{ f(1) }}",
+   "context": {},
+   "error": "UndefinedError: 'f' is undefined"
+  },
+  {
+   "name": "gen-in-macro",
+   "template": "{% macro f(a) %}{% generation %}<{{ a }}>{% endgeneration %}{% endmacro %}{{ f(1) }}",
+   "context": {},
+   "rendered": "<1>"
+  },
+  {
+   "name": "gen-top-macro-keeps-top-value",
+   "template": "{% set v = 'o' %}{% macro f() %}{{ v }}{% endmacro %}{% generation %}{% set v = 'i' %}{{ f() }}{{ v }}{% endgeneration %}",
+   "context": {},
+   "rendered": "oi"
+  },
+  {
+   "name": "gen-break-crosses",
+   "template": "{% for m in ms %}{% generation %}{% break %}{% endgeneration %}{% endfor %}",
+   "context": {
+    "ms": [
+     "a",
+     "b",
+     "c"
+    ]
+   },
+   "error": "SyntaxError: 'break' outside loop (<template>, line 18)"
+  },
+  {
+   "name": "gen-continue-crosses",
+   "template": "{% for m in ms %}{% generation %}{% continue %}{% endgeneration %}{% endfor %}",
+   "context": {
+    "ms": [
+     "a",
+     "b",
+     "c"
+    ]
+   },
+   "error": "SyntaxError: 'continue' not properly in loop (<template>, line 18)"
+  },
+  {
+   "name": "gen-with-arg",
+   "template": "{% generation x %}a{% endgeneration %}",
+   "context": {
+    "x": 1
+   },
+   "error": "TemplateSyntaxError: expected token 'end of statement block', got 'x'"
+  },
+  {
+   "name": "gen-end-with-arg",
+   "template": "{% generation %}a{% endgeneration x %}",
+   "context": {
+    "x": 1
+   },
+   "error": "TemplateSyntaxError: expected token 'end of statement block', got 'x'"
+  },
+  {
+   "name": "gen-missing-end",
+   "template": "{% generation %}a",
+   "context": {},
+   "error": "TemplateSyntaxError: Unexpected end of template. Jinja was looking for the following tags: 'endgeneration'. The innermost block that needs to be closed is 'generation'."
+  },
+  {
+   "name": "gen-stray-end",
+   "template": "a{% endgeneration %}",
+   "context": {},
+   "error": "TemplateSyntaxError: Encountered unknown tag 'endgeneration'."
+  },
+  {
+   "name": "gen-macro-reads-block-var",
+   "template": "{% set v = 'o' %}{% generation %}{% set v = 'i' %}{% macro f() %}{{ v }}{% endmacro %}[{{ f() }}]{% endgeneration %}",
+   "context": {},
+   "rendered": "[i]"
+  },
+  {
+   "name": "gen-macro-reads-message-var",
+   "template": "{% for m in messages %}{% if m.role == 'assistant' %}{% generation %}{% set text = m.content %}{% macro emit() %}{{ text }}{% endmacro %}A:{{ emit() }};{% endgeneration %}{% else %}U:{{ m.content }};{% endif %}{% endfor %}",
+   "context": {
+    "messages": [
+     {
+      "role": "system",
+      "content": "sys"
+     },
+     {
+      "role": "user",
+      "content": "hi"
+     },
+     {
+      "role": "assistant",
+      "content": "<think>\nr\n</think>\n\nans"
+     },
+     {
+      "role": "user",
+      "content": "bye"
+     }
+    ]
+   },
+   "rendered": "U:sys;U:hi;A:<think>\nr\n</think>\n\nans;U:bye;"
+  },
+  {
+   "name": "gen-top-macro-does-not-read-block-var",
+   "template": "{% macro f() %}[{{ w }}]{% endmacro %}{% generation %}{% set w = 'i' %}{{ f() }}{% endgeneration %}",
+   "context": {},
+   "rendered": "[]"
+  },
+  {
+   "name": "gen-plus-trim-marker",
+   "template": "A{% generation +%}\nhi{% endgeneration %}B",
+   "context": {},
+   "rendered": "A\nhiB"
+  },
+  {
+   "name": "gen-end-plus-trim-marker",
+   "template": "A{% generation %}hi{% endgeneration +%}\nB",
+   "context": {},
+   "rendered": "Ahi\nB"
+  },
+  {
    "name": "raise-exception",
    "template": "a{{ raise_exception('bad role') }}b",
    "context": {},
