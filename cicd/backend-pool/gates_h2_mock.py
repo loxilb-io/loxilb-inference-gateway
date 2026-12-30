@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""gates_h2_mock.py <name> <port> <receipts-file> - an h2c (HTTP/2, prior
-knowledge) backend for the HTTP/2 rows of arm gates.
+"""gates_h2_mock.py <name> <port>[-<last port>],... <receipts-file> - an h2c
+(HTTP/2, prior knowledge) backend for the HTTP/2 rows of arm gates.
 
 One receipt per request, written when its stream has ended: request id,
 endpoint name, "key" and "bearer" (the first 12 hex digits of the SHA-256 of
 an X-Api-Key and of an Authorization header that arrived) and "body" (the same
 of the request body). It records no other request text. The answer is 200
-{"ep": <name>, "rid": <request id>}; X-Mock-Delay-Ms makes it wait first."""
+{"ep": <name>, "rid": <request id>}; X-Mock-Delay-Ms makes it wait first.
+X-Mock-Hold: <file> sends the head and half of the body, and the rest when that
+file is in the folder of the receipts (after 120 s at the latest)."""
 import hashlib
 import json
+import os
 import socket
 import sys
 import threading
@@ -19,7 +22,7 @@ import h2.connection
 import h2.events
 import h2.exceptions
 
-NAME, PORT, RECEIPTS = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+NAME, PORTS, RECEIPTS = sys.argv[1:4]
 lock = threading.Lock()
 
 
@@ -54,10 +57,21 @@ class Conn:
             try:
                 self.c.send_headers(sid, [(":status", "200"), ("content-type", "application/json"),
                                           ("content-length", str(len(doc)))])
-                self.c.send_data(sid, doc, end_stream=True)
+                hold = hdrs.get("x-mock-hold")
+                self.c.send_data(sid, doc[:len(doc) // 2] if hold else doc, end_stream=not hold)
                 self.flush()
             except (h2.exceptions.ProtocolError, OSError):
-                pass
+                return
+        if hold:
+            end = time.time() + 120
+            while time.time() < end and not os.path.exists(os.path.join(os.path.dirname(RECEIPTS), hold)):
+                time.sleep(0.05)
+            with self.wl:
+                try:
+                    self.c.send_data(sid, doc[len(doc) // 2:], end_stream=True)
+                    self.flush()
+                except (h2.exceptions.ProtocolError, OSError):
+                    pass
 
     def run(self):
         try:
@@ -87,11 +101,18 @@ class Conn:
         self.sock.close()
 
 
-s = socket.socket()
-s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-s.bind(("0.0.0.0", PORT))
-s.listen(256)
-while True:
-    k, _ = s.accept()
-    k.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-    threading.Thread(target=Conn(k).run, daemon=True).start()
+def serve(port):
+    s = socket.socket()
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("0.0.0.0", port))
+    s.listen(256)
+    while True:
+        k, _ = s.accept()
+        k.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        threading.Thread(target=Conn(k).run, daemon=True).start()
+
+
+for part in PORTS.split(","):
+    first, _, last = part.partition("-")
+    for p in range(int(first), int(last or first) + 1):
+        threading.Thread(target=serve, args=(p,)).start()

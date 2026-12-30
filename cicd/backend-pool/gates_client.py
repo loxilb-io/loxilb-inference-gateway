@@ -3,7 +3,7 @@
 connection, the plan's requests in order.
 
 Plan: {"port": n, "steps": [...], "tail_ms": 600, "idle_s": 0, "repeat": 0}
-A step: "rid", "host", "path", "model" (absent: a JSON body with no model),
+A step: "rid", "host", "path", "method" (POST), "model" (absent: a JSON body with no model),
 "headers": {}, "gap_ms": 0, "with_next": false (written in one send with the
 next step), "body" (text sent as it is, instead of that JSON body), "ctype"
 (the Content-Type with it; null: none is sent), "split_ms": 0 (the head in one write and the body in another,
@@ -44,7 +44,7 @@ def req(st):
     if st.get("usage"):
         d["stream_options"] = {"include_usage": True}
     body = st["body"].encode() if "body" in st else json.dumps(d).encode()
-    h = ["POST %s HTTP/1.1" % st.get("path", "/v1/chat/completions")]
+    h = ["%s %s HTTP/1.1" % (st.get("method", "POST"), st.get("path", "/v1/chat/completions"))]
     if st.get("host") is not None:
         h.append("Host: %s" % st["host"])
     if st.get("ctype", "application/json"):

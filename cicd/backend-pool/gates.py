@@ -415,8 +415,9 @@ MA, MCA, MCB = 4251, 4252, 4253                  # api: two AI-gateway rules by 
 RMA, RMB, RMCA, RMCB = 4261, 4262, 4263, 4264    # restored: a with a credential first, b first, a only, b only
 NPA, NAP, NCA = 4271, 4272, 4273                 # restored: as RPA, RAP and RCA, the AI rule naming no model
 LA, LB, LC = 4281, 4282, 4283                    # api: as PA, AP and CA, the AI rule with fc_llmd_headers on
+UN = 4286                                        # api: one AI-gateway rule with no host and no model: it takes several requests a read
 RLA, RLB, RLC = 4291, 4292, 4293                 # restored: the same, the AI rule with a credential
-AIPOOLS = {LA: 1, LB: 1, LC: 1, RLA: 1, RLB: 1, RLC: 1, PA: 1, AP: 1, CP: 0, CA: 1, RPA: 1, RAP: 1, RCP: 0, RCA: 1, LQ: 0, LCQ: 0, LP: 0, LCP: 0, DL: 0, KP: 1,
+AIPOOLS = {UN: 1, LA: 1, LB: 1, LC: 1, RLA: 1, RLB: 1, RLC: 1, PA: 1, AP: 1, CP: 0, CA: 1, RPA: 1, RAP: 1, RCP: 0, RCA: 1, LQ: 0, LCQ: 0, LP: 0, LCP: 0, DL: 0, KP: 1,
            MA: 2, MCA: 1, MCB: 1, RMA: 2, RMB: 2, RMCA: 1, RMCB: 1, NPA: 1, NAP: 1, NCA: 1}
 
 
@@ -451,7 +452,7 @@ if PHASE == "api":
             rule(LCP, 1, **dict(PL, inactiveTimeOut=60)), rule(DL, 1, timeoutTcpInspect=3000),
             rule(MA, 1, **AIM(MA, "a")), rule(MA, 2, **AIM(MA, "b")), rule(MCA, 1, **AIM(MCA, "a")), rule(MCB, 2, **AIM(MCB, "b")),
             rule(LA, 1, **PL), rule(LA, 2, fc_llmd_headers="on", **AIR(LA)), rule(LB, 2, fc_llmd_headers="on", **AIR(LB)), rule(LB, 1, **PL),
-            rule(LC, 2, fc_llmd_headers="on", **AIR(LC)),
+            rule(LC, 2, fc_llmd_headers="on", **AIR(LC)), rule(UN, 2, sse_mode=True, fc_mode="observe"),
             # the tenant of a request with no credential there: the client's network
             api("POST", "/config/ai/netidentity", {"name": "gates-net", "tenant": "gates-net", "match": {"cidr": ["10.10.10.1/32"]},
                                                    "services": ["%s:%d" % (VIP, port) for port in (LA, LB, LC)]})]
@@ -575,6 +576,18 @@ if PHASE == "api":
         owed_model("GATES-API-OWED", "plain-during-plain", port, P_(), dict(P_(), model="@z"), kept1)
     owed_model("GATES-API-OWED", "b-during-a", MA, M_("@a"), M_("@b"), kept1)
     owed_model("GATES-API-OWED", "a-during-b", MA, M_("@b"), M_("@a"), kept2)
+
+    # Two requests in one read behind an answered one: neither was sent, so
+    # no answer is owed to the first, whatever the last asks for. Behind an
+    # answer that is owed neither is relayed, and the connection ends after it.
+    a, b = M_("@a"), M_("@b")
+    pair = lambda last: [a, dict(a, with_next=True), last]
+    for name, last, want in (("same-model", a, "200@ep2 200@ep2 200@ep2"), ("other-model", b, "200@ep2 200@ep2 200@ep2"),
+                             ("get", dict(host=HOST, path="/v1/models", method="GET", body="", ctype=None), "200@ep2 200@ep2 200@ep2"),
+                             ("second-host", dict(a, headers={"Host": "b.example"}), "200@ep2 400 0")):
+        row("GATES-API-UNSENT", name, UN, pair(last), want)
+    row("GATES-API-UNSENT", "behind-an-owed-answer", UN, [a, owed_first(a), dict(a, gap_ms=300, with_next=True), b], "200@ep2 200@ep2 0 0 closed",
+        show=lambda o, asked, rc: " ".join(seen(s, x, rc) for s, x in zip(asked, o["answers"])) + " " + o["end"])
 
     llmd_rows("GATES-LLMD-API", (LA, LB), CP, LC, "gates-net")
     lai = rules_on(LC)

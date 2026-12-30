@@ -67,10 +67,11 @@ rm -f "$RUN/h1/gates-keys.json"
 keep_logs gates-restored
 
 # The HTTP/2 rows, and the rows for the model a request names (gates_h2.py):
-# h2c backends on ep1 and ep2, and on ep1 the JWKS of a signing key made here.
+# h2c backends on ep1 and ep2 (port 8003, and twenty more for the SLOTS rows),
+# and on ep1 the JWKS of a signing key made here.
 gates_gw gates-h2
 for e in ep1 ep2; do
-  docker exec -d "$P$e" python3 /opt/bepool/gates_h2_mock.py $e 8003 /opt/out/receipts-h2.jsonl
+  docker exec -d "$P$e" python3 /opt/bepool/gates_h2_mock.py $e 8003,8021-8040 /opt/out/receipts-h2.jsonl
 done
 docker cp "$SCN_DIR/../l7-security/jwt_local.py" "${P}ep1:/tmp/jwt_local.py" >/dev/null &&
   docker exec "${P}ep1" python3 /tmp/jwt_local.py key /tmp &&
