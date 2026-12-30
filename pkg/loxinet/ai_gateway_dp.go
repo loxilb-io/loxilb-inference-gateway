@@ -506,11 +506,11 @@ func cCopyStr(dst *C.char, src string, maxLen int) {
 	C.free(unsafe.Pointer(cs))
 }
 
-// llb_ai_validate_key validates the X-API-Key header for an incoming AI Gateway request.
+// llb_ai_validate_key validates the API key of an incoming AI Gateway request.
 //
 // Parameters:
 //
-//	rawKey    – value from the X-API-Key HTTP header
+//	rawKey    – the X-Api-Key value the gateway keeps, else the Authorization Bearer value; empty when neither
 //	modelName – model name parsed from the request body (empty string if absent)
 //	result    – output decision structure filled by this function
 //
