@@ -331,7 +331,8 @@ does a rule that declares `api_key_auth` in these cases:
 - the rule forwards network identity, or has `fc_llmd_headers` on;
 - the rule is an AI-gateway rule and request objectives or classes are configured;
 - with `required`, an `Authorization: Bearer` value was the API key of one of the requests, or the body
-  of the last request has not all arrived in that read.
+  of the last request has not all arrived in that read. A request of the read that the gate itself
+  refuses gets that answer first, such as `401` or `403`.
 
 On a rule that declares `api_key_auth`, a read with more than 64 requests is not forwarded and the
 connection is closed without an answer.

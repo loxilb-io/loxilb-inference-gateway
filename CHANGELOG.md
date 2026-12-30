@@ -95,7 +95,9 @@ inference-gateway delta is enumerated in detail.
   key from `X-Api-Key` only. HTTP/1.1: a read that carries more than one
   request (pipelining) is refused `400`, and the connection closed, when the
   Bearer value was the key of one of them; such a client sends its next
-  request after the answer. Requires the datapath with
+  request after the answer. A request of the read that the gate itself
+  refuses gets that answer first, such as `401` or `403`. Requires the
+  datapath with
   loxilb-ebpf-inference-gateway#215.
 
 - HTTP/1.1, on a rule that declares `api_key_auth`: a read that carries more
@@ -104,7 +106,8 @@ inference-gateway delta is enumerated in detail.
   identity or has `fc_llmd_headers` on; and on an AI-gateway rule while
   request objectives or classes are configured. With `required` it is also
   refused when the body of the last request has not all arrived in that read,
-  so the answer depends on how the requests arrive. v0.9.9.2 served these
+  so the answer depends on how the requests arrive; a request of the read
+  that the gate itself refuses gets that answer first. v0.9.9.2 served these
   reads. One request at a time is served as before; such a client sends its
   next request after the answer. Requires the datapath with
   loxilb-ebpf-inference-gateway#215.
@@ -340,7 +343,9 @@ inference-gateway delta is enumerated in detail.
   frame, or for a read with several, named the tenant, key and user of the
   connection's earlier request, and for a read with several its request ID
   too. The refused request had not replaced them yet. The record now names
-  only the connection. Requires the datapath with
+  only the connection when the refusal comes before the gateway parses a
+  request of the read. A read with several that is refused later, on
+  `required`, is not covered: see Known issues. Requires the datapath with
   loxilb-ebpf-inference-gateway#215.
 
 - HTTP/1.1, on a rule that declares `api_key_auth`: when one read carried
@@ -745,6 +750,11 @@ inference-gateway delta is enumerated in detail.
   requests to its log, a caller's full API key among them, sent as
   `X-Api-Key` or as `Authorization: Bearer`. The default level is `info`;
   treat a debug log as a secret.
+- HTTP/1.1, on a rule with `api_key_auth: required`: the audit record of the
+  `400` for a read with several requests names one of them, not only the
+  connection. It holds the tenant, key and user of the last request; when the
+  body of that one had not all arrived, it holds the tenant of the request
+  before it, and no key or user.
 
 - HTTP/1.1, on a listener whose rules route each request (more than one
   full-proxy rule on the VIP:PORT, or a rule with a `host`, `path_prefix`

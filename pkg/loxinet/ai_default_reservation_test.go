@@ -514,8 +514,8 @@ func TestQuotaRefusalAgreesWithTheLimiter(t *testing.T) {
 func TestQuotaRefusalTemporaryHintIsNeverZero(t *testing.T) {
 	const tpm = 60000 // 1000 tokens a second: one token refills in a millisecond
 	store := rl.New()
-	svc := &mockRateLimitService{tenantTPM: tpm}
-	if ok, _, _ := store.ReserveTokens("t1", tpm, tpm, 0); !ok {
+	svc := &mockRateLimitService{tenantTPM: tpm, tenantBurst: 100}
+	if ok, _, _ := store.ReserveTokens("t1", tpm, tpm, 100); !ok {
 		t.Fatal("fixture: the whole bucket was expected to be free")
 	}
 	allowed, retry, _ := tokenQuotaReserveInternal(svc, store, "t1", "", "", "", "", 1)
@@ -552,8 +552,8 @@ func TestQuotaRefusalMixedLadder(t *testing.T) {
 		for _, elastic := range []int{0, 512} {
 			t.Run(fmt.Sprintf("%s/elastic%d", tc.name, elastic), func(t *testing.T) {
 				store := rl.New()
-				svc := &mockRateLimitService{tenantTPM: tc.tenantTPM, modelTPM: map[string]int{"m": tc.modelTPM}}
-				if ok, _, _ := store.ReserveTokens(tc.busyKey, busy, 1000, 0); !ok {
+				svc := &mockRateLimitService{tenantTPM: tc.tenantTPM, tenantBurst: 100, modelTPM: map[string]int{"m": tc.modelTPM}}
+				if ok, _, _ := store.ReserveTokens(tc.busyKey, busy, 1000, 100); !ok {
 					t.Fatal("fixture: the busy bucket did not take its claim")
 				}
 

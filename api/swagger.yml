@@ -11281,7 +11281,9 @@ definitions:
               AI-gateway service while request objectives or classes are
               configured. On "required" it is also refused when a Bearer value
               was the key of one of the requests, or when the body of the last
-              one has not all arrived in that read. Both JWT modes
+              one has not all arrived in that read; a request of the read that
+              the gate itself refuses gets that answer first, such as 401 or
+              403. Both JWT modes
               require jwt_auth_profile to name a configured profile. Reading a
               service back preserves the declaration exactly: an omitted
               policy reads back with this field absent, never resolved to a
