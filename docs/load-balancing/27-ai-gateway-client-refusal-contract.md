@@ -209,6 +209,15 @@ was asked for ([below](#admission-metadata-on-responses)).
 | `429` | `token_quota_exceeded` | ratelimit | policy gate | none | cond. — a token budget is already spent; it refills over the minute | `60` | `retry_after` | none | closed | as above | reason `quota` | `ai-jwtauth`, `audit-data` |
 | `503` | `policy_store_unavailable` | ratelimit | policy gate | none | yes, after `Retry-After`; the limits could not be read — not congestion | `5` | `retry_after` | none | closed | as above | reason `ratelimit` | none that names the stage |
 | `429` | `token_quota_would_exceed` | reserve | policy gate | none | cond. — this request's own size (prompt estimate plus `max_tokens`) does not fit what is left of the token budget; a smaller request may pass at once | present | `retry_after` | none | closed | as above | reason `quota` | `ai-apikey`, `ai-jwtauth` |
+| `429` | `token_reservation_too_large` | reserve | policy gate | none | no — the prompt estimate plus `max_tokens` is larger than a token budget can ever hold (`tokens_per_min` with its burst percent); send a smaller request or have the limit raised | absent | `message` | none | closed | same | reason `quota` | `ai-apikey`, `ai-jwtauth` |
+
+`token_reservation_too_large` is `429` like every other budget refusal, so a client library that retries each `429`
+on its own still repeats it; stop on the code. An earlier gateway answers this case `token_quota_would_exceed` with
+`Retry-After: 60`.
+
+**The metrics do not separate the two reserve refusals.** Both count in `loxilb_ai_token_quota_denied_total` and in
+`loxilb_ai_rate_limit_hits_total` under `reason="token_quota_would_exceed"`, so an operator cannot count the
+requests that can never fit from metrics. The refusal's audit record carries the code.
 
 `policy_store_unavailable` is written by two stages with two body shapes (`message` at `auth`, `retry_after` at
 `ratelimit`). The code and the status are the same; so is what a client should do.

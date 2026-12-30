@@ -109,6 +109,17 @@ inference-gateway delta is enumerated in detail.
   next request after the answer. Requires the datapath with
   loxilb-ebpf-inference-gateway#215.
 
+- A request whose token reservation (prompt estimate plus `max_tokens`) is
+  larger than a token quota can ever hold is answered
+  `429 token_reservation_too_large` with a `message` and no `Retry-After`,
+  over HTTP/1.1 and HTTP/2. It was `429 token_quota_would_exceed` with
+  `Retry-After: 60`, although the same request can never pass. A client that
+  matches the old code for this case must accept the new one. A shortfall
+  that passes as the quota refills is answered as before. The metrics count
+  both under `reason="token_quota_would_exceed"`, so requests that can never
+  fit cannot be counted from metrics; the audit record carries the code.
+  Requires the datapath with loxilb-ebpf-inference-gateway#214.
+
 - HTTP/1.1, on a listener with more than one full-proxy rule: the maximum
   stream duration, the inactive timeout and the backend keep-alive of the
   rule a request is routed to apply to its connection from that request on.

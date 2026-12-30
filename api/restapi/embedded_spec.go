@@ -248,7 +248,7 @@ func init() {
           "type": "string"
         },
         "tokens_per_min": {
-          "description": "Per-key token quota in the supported token-accounting data plane. Positive values participate in admission reservation and usage settlement; nonpositive values leave this dimension unlimited. Insufficient reservation capacity returns 429 token_quota_would_exceed with Retry-After before backend delivery. Tenant, model, user and service quotas are separate dimensions. Readback alone does not prove effective enforcement for a particular service or protocol.",
+          "description": "Per-key token quota in the supported token-accounting data plane. Positive values participate in admission reservation and usage settlement; nonpositive values leave this dimension unlimited. Insufficient reservation capacity returns 429 token_quota_would_exceed with Retry-After before backend delivery; a reservation larger than the quota can ever hold returns 429 token_reservation_too_large without Retry-After. Tenant, model, user and service quotas are separate dimensions. Readback alone does not prove effective enforcement for a particular service or protocol.",
           "format": "int64",
           "type": "integer"
         }
@@ -36906,7 +36906,7 @@ func init() {
           "type": "string"
         },
         "tokens_per_min": {
-          "description": "Per-key token quota in the supported token-accounting data plane. Positive values participate in admission reservation and usage settlement; nonpositive values leave this dimension unlimited. Insufficient reservation capacity returns 429 token_quota_would_exceed with Retry-After before backend delivery. Tenant, model, user and service quotas are separate dimensions. Readback alone does not prove effective enforcement for a particular service or protocol.",
+          "description": "Per-key token quota in the supported token-accounting data plane. Positive values participate in admission reservation and usage settlement; nonpositive values leave this dimension unlimited. Insufficient reservation capacity returns 429 token_quota_would_exceed with Retry-After before backend delivery; a reservation larger than the quota can ever hold returns 429 token_reservation_too_large without Retry-After. Tenant, model, user and service quotas are separate dimensions. Readback alone does not prove effective enforcement for a particular service or protocol.",
           "type": "integer",
           "format": "int64"
         }

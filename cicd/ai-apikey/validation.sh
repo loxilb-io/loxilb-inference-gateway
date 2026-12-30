@@ -1810,13 +1810,17 @@ fccheck_eq "FC-T3 backend accepted no connection" "0" "$(( $(fc_accepts) - a0 ))
 fccheck_eq "FC-T3 backend never saw the nonce" "0" "$(fc_nonce_hits "$N3")"
 
 # ── FC-T4: the reservation is sized from the declared length → 429 on a
-# 1000-token budget (900 KiB implies ~230k tokens), zero backend bytes
+# 1000-token budget (900 KiB implies ~230k tokens), zero backend bytes. The
+# bucket can never hold that claim, so the answer advises no retry.
 echo ""
 echo "FC-T4: streamed JSON against a 1000 tokens/min budget → 429 before dispatch"
 a0=$(fc_accepts)
-rc=$(fc_post "$FC_DIR/mf_quota.json" application/json -H "X-Api-Key: $FC_QUOTA_KEY"); fc_settle
+rm -f "$FC_DIR/hdrs"
+rc=$(fc_post "$FC_DIR/mf_quota.json" application/json -H "X-Api-Key: $FC_QUOTA_KEY" -D "$FC_DIR/hdrs"); fc_settle
 fccheck    "FC-T4 byte-sized reservation over budget → 429" "429" "$rc"
-fccheck    "FC-T4 error code" "token_quota_would_exceed" "$(cat "$FC_DIR/resp")"
+fccheck    "FC-T4 error code" '"error":"token_reservation_too_large","message":' "$(cat "$FC_DIR/resp")"
+fccheck    "FC-T4 response headers were read" "HTTP/1.1 429" "$(cat "$FC_DIR/hdrs")"
+fccheck_eq "FC-T4 no Retry-After for a claim that can never fit" "0" "$(grep -ci '^retry-after:' "$FC_DIR/hdrs")"
 fccheck_eq "FC-T4 backend accepted no connection" "0" "$(( $(fc_accepts) - a0 ))"
 fccheck_eq "FC-T4 backend never saw the nonce" "0" "$(fc_nonce_hits "$N4")"
 

@@ -222,8 +222,9 @@ values outside it are clamped rather than rejected. The server-wide default can 
 with the `LLB_AI_QUOTA_BURST_PCT` environment variable.
 
 Note that a single request larger than the bucket can never be admitted — the pre-admission
-check refuses it outright rather than letting it queue — so `burst_pct` must leave room for
-the largest prompt-plus-`max_tokens` a tenant legitimately sends.
+check refuses it outright rather than letting it queue, with `429 token_reservation_too_large`
+and no `Retry-After` — so `burst_pct` must leave room for the largest prompt-plus-`max_tokens`
+a tenant legitimately sends.
 
 ### Requests without `max_tokens`: the default reservation
 

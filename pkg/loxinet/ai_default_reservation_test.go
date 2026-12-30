@@ -17,6 +17,7 @@
 package loxinet
 
 import (
+	"fmt"
 	"net"
 	"testing"
 
@@ -449,6 +450,156 @@ func TestAIDefaultResvInForce(t *testing.T) {
 			if eff.DefaultReservation != wantWord || eff.DefaultMaxTokens != c.wantTokens ||
 				eff.Source.DefaultReservation != c.wantModeSrc || eff.Source.DefaultMaxTokens != c.wantTokSrc {
 				t.Fatalf("read-back %+v / %+v", eff, eff.Source)
+			}
+		})
+	}
+}
+
+// TestQuotaRefusalAgreesWithTheLimiter holds tokenQuotaRefusal to the
+// limiter at the boundary: a claim below or equal to the bucket's capacity
+// is admitted on an idle bucket and is never called too large, and one token
+// above it is refused and is. The capacity is tokens_per_min with the burst
+// percent applied, clamped values included. A refusal that passes with time
+// never has hint 0, which the data plane reads as "can never fit".
+func TestQuotaRefusalAgreesWithTheLimiter(t *testing.T) {
+	const tpm = 1000
+	for _, pct := range []int{0, 1, 50, 250, 5000} {
+		capacity := int(rl.BurstTokens(tpm, pct))
+		for _, firm := range []int{capacity - 1, capacity, capacity + 1} {
+			for _, elastic := range []int{0, 512} {
+				t.Run(fmt.Sprintf("burst%d/firm%d/elastic%d", pct, firm, elastic), func(t *testing.T) {
+					store := rl.New()
+					svc := &mockRateLimitService{tenantTPM: tpm, tenantBurst: pct}
+
+					allowed, retry, _, granted, _ := tokenQuotaReserveElasticReason(svc, store, "t1", "", "", "", "", firm, elastic)
+					if allowed != (firm <= capacity) {
+						t.Fatalf("idle bucket of %d: allowed=%v for a firm claim of %d", capacity, allowed, firm)
+					}
+					code, hint := tokenQuotaRefusal(svc, "t1", "", "", "", "", firm, retry)
+					if !allowed {
+						if code != "token_reservation_too_large" || hint != 0 {
+							t.Fatalf("code=%q hint=%d, want token_reservation_too_large with no hint", code, hint)
+						}
+						if got := store.ReservedTokens("t1"); got != 0 {
+							t.Fatalf("the refused claim left %d on the bucket", got)
+						}
+						return
+					}
+					if code != "token_quota_would_exceed" || hint < 1 {
+						t.Fatalf("code=%q hint=%d for a claim the idle bucket admits", code, hint)
+					}
+
+					// The same request again, with the first one's claim held:
+					// refused for now, not for good.
+					allowed, retry, _, _, _ = tokenQuotaReserveElasticReason(svc, store, "t1", "", "", "", "", firm, elastic)
+					if allowed {
+						t.Fatal("fixture: the held claim was expected to refuse the second request")
+					}
+					code, hint = tokenQuotaRefusal(svc, "t1", "", "", "", "", firm, retry)
+					if code != "token_quota_would_exceed" || hint < 1 || hint != retry {
+						t.Fatalf("code=%q hint=%d, want token_quota_would_exceed with the limiter's hint %d", code, hint, retry)
+					}
+					if got := store.ReservedTokens("t1"); got != int64(granted) {
+						t.Fatalf("bucket holds %d after the refusal, want the first request's %d", got, granted)
+					}
+				})
+			}
+		}
+	}
+}
+
+// TestQuotaRefusalTemporaryHintIsNeverZero: the smallest shortfall there is,
+// one token of a fast bucket, still has a hint, and so has a refusal that
+// arrives with none.
+func TestQuotaRefusalTemporaryHintIsNeverZero(t *testing.T) {
+	const tpm = 60000 // 1000 tokens a second: one token refills in a millisecond
+	store := rl.New()
+	svc := &mockRateLimitService{tenantTPM: tpm}
+	if ok, _, _ := store.ReserveTokens("t1", tpm, tpm, 0); !ok {
+		t.Fatal("fixture: the whole bucket was expected to be free")
+	}
+	allowed, retry, _ := tokenQuotaReserveInternal(svc, store, "t1", "", "", "", "", 1)
+	if allowed {
+		t.Fatal("fixture: a full bucket admitted one more token")
+	}
+	for _, in := range []int{retry, 0, -1} {
+		if code, hint := tokenQuotaRefusal(svc, "t1", "", "", "", "", 1, in); code != "token_quota_would_exceed" || hint < 1 {
+			t.Errorf("limiter hint %d: code=%q hint=%d, want token_quota_would_exceed and at least 1", in, code, hint)
+		}
+	}
+}
+
+// TestQuotaRefusalMixedLadder: one bucket is short for the moment and
+// another can never hold the claim. The answer is the lasting one in either
+// order, and the refusal leaves no claim behind on either bucket. A bucket of
+// capacity 0 has no quota: it bounds nothing and is never the one too small.
+func TestQuotaRefusalMixedLadder(t *testing.T) {
+	const firm, busy = 200, 900
+	model := modelQuotaKey("t1", "m")
+	for _, tc := range []struct {
+		name                string
+		tenantTPM, modelTPM int
+		busyKey             string
+		want                string
+	}{
+		{"short, then too small", 1000, 100, "t1", "token_reservation_too_large"},
+		{"too small, then short", 100, 1000, model, "token_reservation_too_large"},
+		{"short, then room", 1000, 1000, "t1", "token_quota_would_exceed"},
+		{"room, then short", 1000, 1000, model, "token_quota_would_exceed"},
+		{"no quota, then short", 0, 1000, model, "token_quota_would_exceed"},
+		{"short, then no quota", 1000, 0, "t1", "token_quota_would_exceed"},
+	} {
+		for _, elastic := range []int{0, 512} {
+			t.Run(fmt.Sprintf("%s/elastic%d", tc.name, elastic), func(t *testing.T) {
+				store := rl.New()
+				svc := &mockRateLimitService{tenantTPM: tc.tenantTPM, modelTPM: map[string]int{"m": tc.modelTPM}}
+				if ok, _, _ := store.ReserveTokens(tc.busyKey, busy, 1000, 0); !ok {
+					t.Fatal("fixture: the busy bucket did not take its claim")
+				}
+
+				allowed, retry, _, _, _ := tokenQuotaReserveElasticReason(svc, store, "t1", "m", "", "", "", firm, elastic)
+				if allowed {
+					t.Fatal("the claim was expected to be refused")
+				}
+				code, hint := tokenQuotaRefusal(svc, "t1", "m", "", "", "", firm, retry)
+				if code != tc.want || (hint == 0) != (code == "token_reservation_too_large") {
+					t.Errorf("code=%q hint=%d, want %q", code, hint, tc.want)
+				}
+				for _, k := range []string{"t1", model} {
+					want := int64(0)
+					if k == tc.busyKey {
+						want = busy
+					}
+					if got := store.ReservedTokens(k); got != want {
+						t.Errorf("bucket %q holds %d after the refusal, want %d", k, got, want)
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestQuotaRefusalSeesEveryBucket: whichever of the six buckets is the one
+// that is too small, the refusal says so and no bucket keeps a claim.
+func TestQuotaRefusalSeesEveryBucket(t *testing.T) {
+	for pos, name := range []string{"tenant", "tenant|model", "user", "user|model", "key", "vip"} {
+		t.Run(name, func(t *testing.T) {
+			limits := [6]int{10000, 10000, 10000, 10000, 10000, 10000}
+			limits[pos] = 50
+			store := rl.New()
+			svc := sixBucketSvc(limits[0], limits[1], limits[2], limits[3], limits[4], limits[5])
+
+			allowed, retry, _, _, _ := reserveSix(svc, store, 100, 512)
+			if allowed {
+				t.Fatalf("a claim of 100 passed the %s bucket of 50", name)
+			}
+			if code, hint := tokenQuotaRefusal(svc, "t1", "m", "alice", "key-1", resvSvc, 100, retry); code != "token_reservation_too_large" || hint != 0 {
+				t.Errorf("code=%q hint=%d, want token_reservation_too_large with no hint", code, hint)
+			}
+			for _, k := range sixKeys() {
+				if got := store.ReservedTokens(k); got != 0 {
+					t.Errorf("bucket %q holds %d after the refusal", k, got)
+				}
 			}
 		})
 	}

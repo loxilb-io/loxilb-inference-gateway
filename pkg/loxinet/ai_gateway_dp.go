@@ -1291,10 +1291,10 @@ func tokenQuotaConsumeInternal(svc rateLimitService, store *rl.RateLimiterStore,
 //
 // Returns 0 when admitted (*resEpoch tags the reservation window; 0 = no
 // quota configured, nothing reserved). Returns -1 on denial with
-// result->decision=3, retry_after set and error_code
-// "token_quota_would_exceed" — distinguishable from the post-hoc
-// "token_quota_exceeded" so operators (and the acceptance harness) can tell
-// a pre-admission deny from a latched one.
+// result->decision=3 and the error_code and retry_after tokenQuotaRefusal
+// chose — never the post-hoc "token_quota_exceeded", so operators (and the
+// acceptance harness) can tell a pre-admission deny from a latched one.
+// retry_after 0 means the claim can never fit; the C caller reads it so.
 //
 // The identity trio (userID/keyID/svcIdent) reserves against the user,
 // user|model, key and per-VIP buckets next to the tenant aggregate;
@@ -1355,13 +1355,13 @@ func llb_ai_token_quota_reserve(tenantID *C.char, modelName *C.char, userID *C.c
 		svc = us
 	}
 
-	store := getGlobalRL()
-	allowed, retrySecs, epoch, held, clamped := tokenQuotaReserveElasticReason(svc, store, tenant, C.GoString(modelName), C.GoString(userID), C.GoString(keyID), service, want, elastic)
+	allowed, retrySecs, epoch, held, clamped := tokenQuotaReserveElasticReason(svc, getGlobalRL(), tenant, C.GoString(modelName), C.GoString(userID), C.GoString(keyID), service, want, elastic)
 	if !allowed {
 		if result != nil {
+			code, hint := tokenQuotaRefusal(svc, tenant, C.GoString(modelName), C.GoString(userID), C.GoString(keyID), service, want, retrySecs)
 			result.decision = 3
-			result.retry_after = C.int(retrySecs)
-			cCopyStr((*C.char)(unsafe.Pointer(&result.error_code[0])), "token_quota_would_exceed", 64)
+			result.retry_after = C.int(hint)
+			cCopyStr((*C.char)(unsafe.Pointer(&result.error_code[0])), code, 64)
 		}
 		prom.RecordRateLimitHit(tenant, "token_quota_would_exceed")
 		prom.RecordTokenQuotaDenied(tenant)

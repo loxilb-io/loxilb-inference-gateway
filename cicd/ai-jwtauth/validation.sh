@@ -2484,7 +2484,7 @@ RES_WEX0=$(metric_labeled loxilb_ai_rate_limit_hits_total "tenant=\"$QOS_FI_T\""
 RES_LEX0=$(metric_labeled loxilb_ai_rate_limit_hits_total "tenant=\"$QOS_FI_T\"" 'reason="token_quota_exceeded"')
 rreq 2065 "$TOK_r1" mistral-7b 600
 chk_code     "QOS-RES-001 the over-model request is refused" 429 "$RR"
-chk_has      "QOS-RES-001 refused at ADMISSION, not by the post-hoc latch" "token_quota_would_exceed" "$RR"
+chk_has      "QOS-RES-001 refused at ADMISSION, as a claim the model bucket can never hold" "token_reservation_too_large" "$RR"
 chk_not_has  "QOS-RES-001 and not by the latched code" "\"token_quota_exceeded\"" "$RR"
 chk_receipt  "QOS-RES-001 the refused request never reached the backend" 0 "$RR_NONCE"
 echo "  the deny counter has TWO writers, and this is the second one. The"
