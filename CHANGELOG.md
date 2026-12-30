@@ -733,6 +733,19 @@ inference-gateway delta is enumerated in detail.
 
 ### Known issues
 
+- An answer that ends before its token usage was read, for example a stream
+  the client cancelled, is not charged to any token quota. This is a settled
+  decision: an estimate could refuse the tenant's next request. Such answers
+  are counted in `loxilb_ai_tokens_missing_total`, by `reason`.
+- With `--proxyonlymode`, the automatic save of the configuration
+  (`--config-auto-persist`, on by default) can fail while it reads the
+  security-rate statistics, which this mode does not have. Run the mode with
+  `--config-auto-persist off`; the mode is to be removed.
+- At `--loglevel debug` the gateway writes the header values of HTTP/1.1
+  requests to its log, a caller's full API key among them, sent as
+  `X-Api-Key` or as `Authorization: Bearer`. The default level is `info`;
+  treat a debug log as a secret.
+
 - HTTP/1.1, on a listener whose rules route each request (more than one
   full-proxy rule on the VIP:PORT, or a rule with a `host`, `path_prefix`
   or `model_name`): a read that carries more than one request (two
