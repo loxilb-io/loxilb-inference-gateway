@@ -65,3 +65,18 @@ keyed_leg KEYED-429-F key429-f "the same as the connection's first bytes"
 gates_rows keyed          # after them no pool holds a capacity unit
 rm -f "$RUN/h1/gates-keys.json"
 keep_logs gates-restored
+
+# The HTTP/2 rows, and the rows for the model a request names (gates_h2.py):
+# h2c backends on ep1 and ep2, and on ep1 the JWKS of a signing key made here.
+gates_gw gates-h2
+for e in ep1 ep2; do
+  docker exec -d "$P$e" python3 /opt/bepool/gates_h2_mock.py $e 8003 /opt/out/receipts-h2.jsonl
+done
+docker cp "$SCN_DIR/../l7-security/jwt_local.py" "${P}ep1:/tmp/jwt_local.py" >/dev/null &&
+  docker exec "${P}ep1" python3 /tmp/jwt_local.py key /tmp &&
+  docker exec -d "${P}ep1" python3 /tmp/jwt_local.py serve /tmp 8120
+sleep 1
+BP_GATES_N=$GT_N python3 -B "$SCN_DIR/gates_h2.py" "$P" "$RUN" "$LEGS" > "$EVID/gates-h2.out" 2>&1 ||
+  leg "GATES-RUN-h2" FAIL "the rows did not run to their end: $(tail -1 "$EVID/gates-h2.out" | cut -c1-200)"
+grep '^LEG GATES-' "$EVID/gates-h2.out"
+keep_logs gates-h2

@@ -55,6 +55,7 @@ every accepted connection is also listed with its peer's address.
 | GATES-SSE-KEY | the same from the saved rule file, with a key: the tokens the backend reports at the end of a stream are counted for the key's tenant under the AI-gateway rule's model (`loxilb_ai_tokens_consumed_total`), also behind a request or a stream of the plain rule on the connection; for a stream of the plain rule nothing is counted |
 | GATES-KEY-AI, GATES-KEY-PLAIN, GATES-KEY-COUNT | the same listeners started from a saved rule file in which only the AI-gateway rule asks for a key: no key or a bad key gets 401 at the AI-gateway rule and no backend sees the request, a valid key is served and not relayed, a tenant over its rate gets 429; the plain rule serves all of them and relays the header |
 | GATES-OWED | on those listeners, a request to the other rule written while an answer is owed (the answer waits 1.5 s): the owed answer arrives whole, with the backend's `X-Api-Key` kept by the plain rule and removed by the AI-gateway rule, and is counted as a request of its own rule; what the second request gets is printed, not judged |
+| GATES-API-OWED, GATES-OWED-MODEL | the same for two requests that name different models, or the first none, the second to another rule or to the same one, whole and in two writes, on listeners made by the API and on those from the saved rule file: the owed answer arrives whole |
 | GATES-KEY-SERVED | counted: 200 requests an order and position to the AI-gateway rule with no key; none at a backend |
 | GATES-2M-API and GATES-2M-API-COUNT | a listener with two AI-gateway rules of one host and path that differ in their model, no credential: a request goes to the rule its model names and is counted under that model, first and after a request to the other rule; `X-Model` routes before the body's model; a model neither rule names gets 503 |
 | GATES-2M-KEY, GATES-2M-KEY-SERVED | the same two rules started from a saved rule file in which only one asks for a key, in both orders: a request to that rule needs the key, a request to the other does not; when `X-Model` and the body name different rules the one that asks for a key decides (401 without a valid key, 400 with one); counted: requests with no key, none at either backend |
@@ -64,6 +65,17 @@ every accepted connection is also listed with its peer's address.
 | GATES-LIMIT | two rules of one listener with idle timeouts of 60 s and 3 s: an idle connection ends by the timeout of the rule its last request went to |
 | GATES-DEADLINE | a request head begun behind a completed request and never ended: closed at the header deadline |
 | KEYED-401, KEYED-401-F, KEYED-429, KEYED-429-F | REFUSED legs for a request refused by its key and by its tenant's rate, after a served request and as the first bytes, the next request in the same write or 0, 0.2 or 1 ms later |
+| GATES-H2-API and GATES-H2-API-COUNT | GATES-API on HTTP/2: a stream to a plain rule or to an AI-gateway rule of one listener, in both orders, is answered and accounted by its own rule |
+| GATES-H2-KEY-AI and GATES-H2-KEY-PLAIN | the same on listeners started from a saved configuration in which only the AI-gateway rule asks for a key: 401 without a valid key and nothing at a backend, a valid key served and not relayed, a tenant over its rate gets 429; the plain rule serves all of them and relays the header; a stream to no rule needs a key |
+| GATES-H2-KEY-DECLARED | two rules that are no AI-gateway rules on a listener from a saved configuration, one with `api_key_auth` `disabled` and one without the field, in both orders: `X-Api-Key` is not relayed to the first one's backend and is to the other's |
+| GATES-H2-2M | two AI-gateway rules of one host and path that differ in their model, one of which asks for a key, in both orders; also with `X-Model` and the body naming different rules |
+| GATES-H2-JWT | a rule that asks for a key and one that asks for a bearer token, in both orders: each takes its own credential and refuses the other's |
+| GATES-H2-TLS | the key rows on a TLS listener that negotiates HTTP/2 |
+| GATES-H2-LIMIT | rules with idle timeouts of 60 s and 3 s: a connection keeps the longest of the rules its streams reached, so it closes at 3 s when only that rule was used, and an answer that takes 6 s is not cut by the other rule's 3 s |
+| GATES-H2-SERVED | counted: requests with no key, each on a connection of its own, to the rule that asks for one (none at a backend) and to the one that does not (all served) |
+| GATES-BODY, GATES-BODY-SHARED | HTTP/1.1, a plain rule beside a rule that names a model: malformed JSON, a repeated `model` and 1 MiB with no model reach the plain rule's backend byte for byte; where both rules share host and path they are refused, as only the body says which rule is meant |
+| GATES-CTYPE-API-H1, -H2, with -COUNT and -RATE | a JSON body sent as `text/plain`, as a form or with no type, to a listener whose AI-gateway rule names a model: the rule that serves the request also counts it and holds it to the limit of requests with no credential |
+| GATES-CTYPE-KEY-H1, -H2, GATES-CTYPE-JWT-H1, -H2 | the same bodies where one rule asks for a key, and where one asks for a key and the other for a token: checked by the rule that serves them |
 | GATES-API-INFLIGHT, GATES-KEY-INFLIGHT, GATES-KEYED-INFLIGHT | at every read of a counter row, at the end of each start of the gateway and after the KEYED legs, each 12 s after the last request: `loxilb_ai_admission_inflight` is 0 for every pool of the listeners and `loxilb_ai_admission_anomalies_total{kind="underflow"}` is 0 |
 
 Every leg also asserts that each answer carries its own request id.
@@ -105,6 +117,14 @@ mock reports its token usage at the stream's end only when the body that
 arrived asks for it. The client of an AI-gateway rule's row does not ask, so
 the counted tokens show that the gateway did; the client of a plain rule's
 row asks itself. They add about three minutes to a run.
+
+The GATES-H2, GATES-BODY and GATES-CTYPE legs run in the same arm on a start
+of their own (`gates_h2.py`, `gates_h2_client.py`, `gates_h2_mock.py`), with a
+local issuer for the bearer tokens (`cicd/l7-security/jwt_local.py`). A
+judged HTTP/2 request is sent with its head and body in one write and in two,
+as the first stream and behind one to the other rule, with a stream to the
+other rule open, and after a third rule of the listener was deleted. Their
+rows are in `evidence/gates-h2-rows.txt`.
 
 With the pool on, clients that follow each other at once can leave more than
 one idle connection per worker and endpoint, up to the bound

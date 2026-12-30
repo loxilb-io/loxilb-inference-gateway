@@ -139,8 +139,8 @@ if [ "$ok" = True ] && [ "$s1" -ge $(( $(z $s0) + 1 )) ] && [ "$m1" -ge $((m0 + 
 else leg E4 FAIL "200: $ok; scan.short $s0->$s1, miss $m0->$m1"; fi
 
 # NOT-CHAT and NON-JSON: no scan, the selector's pick. The text/plain request
-# names its model in x-model: without a JSON body the pool lookup has no
-# other model to go by, and the stream is refused before any selection.
+# names its model in x-model; the pool lookup would also find it in the body,
+# whatever the Content-Type.
 snap; n0=$(stat not_chat); b0=$(stat no_body); s0=$(stat scans)
 client $PORT_RR run "$(plan nc '[{"rid":"nc-1","path":"/v1/completions","body":{"kind":"conv","conv":311,"turns":1}},{"rid":"nj-1","ctype":"text/plain","x_model":"rx-model","body":{"kind":"conv","conv":312,"turns":1}}]')" | results > "$EVID/nc.jsonl"
 snap; n1=$(stat not_chat); b1=$(stat no_body); s1=$(stat scans)
