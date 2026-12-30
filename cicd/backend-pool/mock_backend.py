@@ -4,7 +4,8 @@
 It numbers the connections it accepts and writes one receipt per request:
 request id, endpoint name, connection number, status, "key": the first
 12 hex digits of the SHA-256 of an X-Api-Key header that arrived, and
-"objective" and "fairness": the x-llm-d-inference-objective and
+"bearer": the same of an Authorization header, "body": the same of the
+request's body, and "objective" and "fairness": the x-llm-d-inference-objective and
 x-llm-d-inference-fairness-id headers that arrived. Bytes that are no HTTP
 request leave a line with "event": "bad" and the request id "-". A second line, with
 "event": "head", is written when a request's head has been read, before its
@@ -189,12 +190,15 @@ class Handler(BaseHTTPRequestHandler):
         for field, name in (("objective", "x-llm-d-inference-objective"), ("fairness", "x-llm-d-inference-fairness-id")):
             if self.headers.get(name) is not None:
                 rec[field] = self.headers[name]
+        if self.headers.get("Authorization") is not None:
+            rec["bearer"] = hashlib.sha256(self.headers["Authorization"].encode()).hexdigest()[:12]
         record(dict(rec, event="head"))
         n = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(n) if n else b""
         if len(body) < n:
             self.close_connection = True
             return
+        rec["body"] = hashlib.sha256(body).hexdigest()[:12]
         with lock:
             cut = arms["cut"] > 0
             if cut:

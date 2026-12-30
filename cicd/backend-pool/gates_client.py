@@ -5,7 +5,8 @@ connection, the plan's requests in order.
 Plan: {"port": n, "steps": [...], "tail_ms": 600, "idle_s": 0, "repeat": 0}
 A step: "rid", "host", "path", "model" (absent: a JSON body with no model),
 "headers": {}, "gap_ms": 0, "with_next": false (written in one send with the
-next step), "split_ms": 0 (the head in one write and the body in another,
+next step), "body" (text sent as it is, instead of that JSON body), "ctype"
+(the Content-Type with it; null: none is sent), "split_ms": 0 (the head in one write and the body in another,
 that much later), "ahead": false (written now; its answer is read after the
 next step is written, so that step arrives while this answer is owed), "raw":
 "<text>" (instead of a request: bytes written with the step before them and
@@ -23,14 +24,15 @@ X-Api-Key ("akey"); "end": kept or closed; and
 streamed answer (text/event-stream) is read to its end and has "stream" too:
 the number of its events, whether "data: [DONE]" and the end of the body
 arrived ("whole"), and the times its head and its end were read ("t0", "t1",
-seconds since the epoch). No body is printed."""
+seconds since the epoch). No body is printed. With "-" for the plan file,
+plans are read from stdin, one a line, and each is run once."""
 import json
 import socket
 import sys
 import time
 
 VIP = sys.argv[1]
-PLAN = json.load(open(sys.argv[2]))
+PLAN = {} if sys.argv[2] == "-" else json.load(open(sys.argv[2]))
 
 
 def req(st):
@@ -41,11 +43,13 @@ def req(st):
         d["stream"] = True
     if st.get("usage"):
         d["stream_options"] = {"include_usage": True}
-    body = json.dumps(d).encode()
+    body = st["body"].encode() if "body" in st else json.dumps(d).encode()
     h = ["POST %s HTTP/1.1" % st.get("path", "/v1/chat/completions")]
     if st.get("host") is not None:
         h.append("Host: %s" % st["host"])
-    h += ["Content-Type: application/json", "X-Request-Id: %s" % st["rid"]]
+    if st.get("ctype", "application/json"):
+        h.append("Content-Type: %s" % st.get("ctype", "application/json"))
+    h.append("X-Request-Id: %s" % st["rid"])
     for k, v in st.get("headers", {}).items():
         h.append("%s: %s" % (k, v))
     h.append("Content-Length: %d" % len(body))
@@ -186,7 +190,7 @@ def once(steps):
                 s.sendall(hold)
                 last = time.time()
             except OSError:
-                dead = True
+                pass      # an answer sent ahead of the close is still read
             hold = b""
             if st.get("ahead"):
                 continue
@@ -214,7 +218,11 @@ def once(steps):
 
 # "repeat": n runs the steps n times, each on a connection of its own, the
 # request ids ending in -<iteration>; one line an iteration.
-if PLAN.get("repeat"):
+if sys.argv[2] == "-":
+    for line in sys.stdin:
+        PLAN = json.loads(line)
+        once(PLAN["steps"])
+elif PLAN.get("repeat"):
     for i in range(PLAN["repeat"]):
         once([dict(st, rid="%s-%d" % (st["rid"], i)) if "rid" in st else st for st in PLAN["steps"]])
 else:

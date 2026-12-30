@@ -202,6 +202,36 @@ def two(st):
     return dict(st, split_ms=50)
 
 
+SLOW = {"X-Mock-Delay-Ms": "1500", "X-Mock-Answer-Key": "lxb_from_the_backend"}
+
+
+def owed_first(st):
+    """the request whose answer is owed: it waits 1.5 s and carries an X-Api-Key of the backend's"""
+    return dict(st, ahead=True, headers=dict(st.get("headers", {}), **SLOW))
+
+
+def owed_seen(o, asked, rc):
+    """the owed answer; what the request behind it gets is written to the rows file, not judged"""
+    a = o["answers"] + [{}, {}]
+    with open(ROWS, "a") as f:
+        f.write("INFO GATES-OWED %s the request behind the owed answer: %s; the connection %s\n"
+                % (asked[0]["rid"], seen(asked[1], a[1], rc), o["end"]))
+    return "%s %s, the backend's key %s" % (seen(asked[0], a[0], rc), "whole" if a[0].get("echo") == asked[0]["rid"] else "not whole",
+                                            "kept" if a[0].get("akey") else "removed")
+
+
+def owed_model(leg, name, port, a, b, want):
+    """Two requests that name different models, or the first none, the second
+    written 0.3 s after the first, whole and in two writes: it takes nothing
+    from the owed answer, whichever rule it goes to."""
+    for st in (b, two(b)):
+        row(leg, ("2w-" if "split_ms" in st else "") + name, port, [owed_first(a), dict(st, gap_ms=300)], want, show=owed_seen)
+
+
+def no_model(st):
+    return {k: v for k, v in st.items() if k != "model"}
+
+
 def llmd(o, asked, rc):
     """each request as its status, its backend and the two llm-d headers that arrived there"""
     out = []
@@ -538,6 +568,14 @@ if PHASE == "api":
         n = unmetered(metrics()) - unmetered(m0)
         note("GATES-2W-API-COUNT", "plain-unmetered:%d" % port, n == 0, "unmetered AI requests %+g" % n, "unmetered AI requests +0")
 
+    kept1, kept2 = "200@ep1 whole, the backend's key kept", "200@ep2 whole, the backend's key kept"
+    for port in (PA, AP):
+        owed_model("GATES-API-OWED", "ai-during-plain", port, P_(), V_(), kept1)
+        owed_model("GATES-API-OWED", "ai-during-plain-no-model", port, no_model(P_()), V_(), kept1)
+        owed_model("GATES-API-OWED", "plain-during-plain", port, P_(), dict(P_(), model="@z"), kept1)
+    owed_model("GATES-API-OWED", "b-during-a", MA, M_("@a"), M_("@b"), kept1)
+    owed_model("GATES-API-OWED", "a-during-b", MA, M_("@b"), M_("@a"), kept2)
+
     llmd_rows("GATES-LLMD-API", (LA, LB), CP, LC, "gates-net")
     lai = rules_on(LC)
     if len(lai) != 1 or lai[0]["serviceArguments"].get("fc_llmd_headers") != "on":
@@ -682,6 +720,20 @@ if PHASE == "restored":
             got = sum(m1[k] - m0.get(k, 0) for k in m1 if k.startswith("loxilb_ai_request_duration_seconds_count{") and 'model="m%d"' % port in k)
             note("GATES-OWED", "%s-counted:%d" % (name, port), got == ai200[port],
                  "AI duration count %+g" % got, "AI duration count %+g" % ai200[port])
+
+    # The same where the two name different models, or the first none: to
+    # another rule, and to one rule (NPA, NAP, NCA: an AI-gateway rule that
+    # names no model; NCA is its listener's only rule).
+    kept, gone = "200@ep1 whole, the backend's key kept", "whole, the backend's key removed"
+    for port in (RPA, RAP):
+        owed_model("GATES-OWED-MODEL", "ai-during-plain", port, P_(), V_(ok), kept)
+        owed_model("GATES-OWED-MODEL", "ai-during-plain-no-model", port, no_model(P_()), V_(ok), kept)
+    for port in (RMA, RMB):
+        owed_model("GATES-OWED-MODEL", "b-during-a", port, M_("@a", ok), M_("@b"), "200@ep1[key stripped] " + gone)
+        owed_model("GATES-OWED-MODEL", "a-during-b", port, M_("@b"), M_("@a", ok), "200@ep2 whole, the backend's key kept")
+    for port in (NPA, NAP, NCA):
+        owed_model("GATES-OWED-MODEL", "ai-during-ai", port, V_(ok), dict(V_(ok), model="@z"), "200@ep2[key stripped] " + gone)
+        owed_model("GATES-OWED-MODEL", "ai-during-ai-no-model", port, no_model(V_(ok)), V_(ok), "200@ep2[key stripped] " + gone)
 
     # Counted: requests to the AI-gateway rule with no key, each on a
     # connection of its own, first and after a request to the plain rule.
