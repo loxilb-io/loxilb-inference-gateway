@@ -277,3 +277,20 @@ func reservationClampedCount(svcIdent string, why resvClamp) uint64 {
 	}
 	return 0
 }
+
+// tokenQuotaRefusal is the answer to a reservation the ladder refused: the
+// error code and the retry hint in seconds.
+//
+// A firm claim above what any of its buckets can ever hold gets hint 0. All
+// are checked: one that is short for now may refuse before one too small.
+// rl.BurstTokens is the limiter's own bound, so the two agree at the edge.
+// Any other refusal passes with time and its hint is never 0: the data
+// plane reads 0 as "can never fit" (sockproxy_ai_admit.c).
+func tokenQuotaRefusal(svc rateLimitService, tenantID, modelName, userID, keyID, svcIdent string, firm, retrySecs int) (code string, hint int) {
+	for _, b := range quotaBucketsFor(svc, tenantID, modelName, userID, keyID, svcIdent) {
+		if burst := rl.BurstTokens(b.tpm, b.burstPct); burst > 0 && int64(firm) > burst {
+			return "token_reservation_too_large", 0
+		}
+	}
+	return "token_quota_would_exceed", max(retrySecs, 1)
+}

@@ -506,6 +506,7 @@ func TestAIDenyReasonPerStage(t *testing.T) {
 		{"token budget already spent", aiStageRateLimit, "token_quota_exceeded", "ratelimit", audit.ReasonQuota},
 		{"token budget would be exceeded", aiStageRateLimit, "token_quota_would_exceed", "ratelimit", audit.ReasonQuota},
 		{"reservation refused", aiStageReserve, "token_quota_exceeded", "reserve", audit.ReasonQuota},
+		{"reservation can never fit", aiStageReserve, "token_reservation_too_large", "reserve", audit.ReasonQuota},
 		// A capacity refusal is neither the caller's budget nor throttling;
 		// the decision names the ceiling that refused.
 		{"service or endpoint at capacity", aiStageCapacity, "admission_capacity", "capacity", audit.ReasonAdmission},

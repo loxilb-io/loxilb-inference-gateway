@@ -2595,7 +2595,9 @@ const (
 	// ApiKeyAuthDisabled admits requests without an X-Api-Key header. It is
 	// what an unset field resolves to.
 	ApiKeyAuthDisabled = "disabled"
-	// ApiKeyAuthRequired enforces X-Api-Key validation in the data plane.
+	// ApiKeyAuthRequired enforces API-key validation in the data plane: the
+	// key is an X-Api-Key value the gateway keeps, non-empty and under 256
+	// bytes, otherwise the Authorization Bearer value.
 	ApiKeyAuthRequired = "required"
 	// ApiKeyAuthJWT enforces Authorization: Bearer JWT validation against
 	// the service's jwt_auth_profile. X-Api-Key is not consulted.

@@ -84,6 +84,45 @@ inference-gateway delta is enumerated in detail.
 
 ### Changed
 
+- On a rule with `api_key_auth: required`, a client can send its API key as
+  `Authorization: Bearer`, which got 401 before. An `X-Api-Key` value the
+  gateway keeps, non-empty and under 256 bytes, decides alone, its refusal is
+  final, and `Authorization` goes on unchanged; otherwise the Bearer value is
+  the key, and `Authorization` is removed before the request goes to the
+  backend. The message of the 401 reads
+  `Missing or invalid API key (X-Api-Key, or Authorization: Bearer)`;
+  its code `invalid_api_key` is unchanged. `apikey-or-jwt` still reads an API
+  key from `X-Api-Key` only. HTTP/1.1: a read that carries more than one
+  request (pipelining) is refused `400`, and the connection closed, when the
+  Bearer value was the key of one of them; such a client sends its next
+  request after the answer. A request of the read that the gate itself
+  refuses gets that answer first, such as `401` or `403`. Requires the
+  datapath with
+  loxilb-ebpf-inference-gateway#215.
+
+- HTTP/1.1, on a rule that declares `api_key_auth`: a read that carries more
+  than one request (pipelining) is refused `400`, and the connection closed,
+  on a rule with `jwt` or `apikey-or-jwt`; on one that forwards network
+  identity or has `fc_llmd_headers` on; and on an AI-gateway rule while
+  request objectives or classes are configured. With `required` it is also
+  refused when the body of the last request has not all arrived in that read,
+  so the answer depends on how the requests arrive; a request of the read
+  that the gate itself refuses gets that answer first. v0.9.9.2 served these
+  reads. One request at a time is served as before; such a client sends its
+  next request after the answer. Requires the datapath with
+  loxilb-ebpf-inference-gateway#215.
+
+- A request whose token reservation (prompt estimate plus `max_tokens`) is
+  larger than a token quota can ever hold is answered
+  `429 token_reservation_too_large` with a `message` and no `Retry-After`,
+  over HTTP/1.1 and HTTP/2. It was `429 token_quota_would_exceed` with
+  `Retry-After: 60`, although the same request can never pass. A client that
+  matches the old code for this case must accept the new one. A shortfall
+  that passes as the quota refills is answered as before. The metrics count
+  both under `reason="token_quota_would_exceed"`, so requests that can never
+  fit cannot be counted from metrics; the audit record carries the code.
+  Requires the datapath with loxilb-ebpf-inference-gateway#214.
+
 - HTTP/1.1, on a listener with more than one full-proxy rule: the maximum
   stream duration, the inactive timeout and the backend keep-alive of the
   rule a request is routed to apply to its connection from that request on.
@@ -299,6 +338,26 @@ inference-gateway delta is enumerated in detail.
   the engine renders it. A template is still refused when it defines a
   macro inside the block, or uses a construct the parser does not have
   (the filters `sort`, `selectattr` and `format` among them).
+
+- HTTP/1.1: the audit record of a `400` for a request the gateway could not
+  frame, or for a read with several, named the tenant, key and user of the
+  connection's earlier request, and for a read with several its request ID
+  too. The refused request had not replaced them yet. The record now names
+  only the connection when the refusal comes before the gateway parses a
+  request of the read. A read with several that is refused later, on
+  `required`, is not covered: see Known issues. Requires the datapath with
+  loxilb-ebpf-inference-gateway#215.
+
+- HTTP/1.1, on a rule that declares `api_key_auth`: when one read carried
+  several requests, `X-Api-Key` was removed from the first only and the
+  others took theirs to the backend. It is now removed from each. Changed
+  against v0.9.9.2: a read with more than 64 requests on such a rule is not
+  forwarded, and its connection is closed without an answer; it was served
+  before. Known limitation: on a `disabled` rule without `sse_mode`, a read
+  that begins inside a request's body is relayed as before, and the
+  `X-Api-Key` of a later request in it is not removed; nor is that of a
+  request on a kept connection whose head arrives in two reads. Requires the
+  datapath with loxilb-ebpf-inference-gateway#215.
 
 - HTTP/1.1, on a listener (VIP:PORT) with more than one full-proxy rule and
   an AI-gateway rule among them: a request was checked and counted by the
@@ -678,6 +737,24 @@ inference-gateway delta is enumerated in detail.
   that a new session needs one; it spoke of the first session of an instance.
 
 ### Known issues
+
+- An answer that ends before its token usage was read, for example a stream
+  the client cancelled, is not charged to any token quota. This is a settled
+  decision: an estimate could refuse the tenant's next request. Such answers
+  are counted in `loxilb_ai_tokens_missing_total`, by `reason`.
+- With `--proxyonlymode`, the automatic save of the configuration
+  (`--config-auto-persist`, on by default) can fail while it reads the
+  security-rate statistics, which this mode does not have. Run the mode with
+  `--config-auto-persist off`; the mode is to be removed.
+- At `--loglevel debug` the gateway writes the header values of HTTP/1.1
+  requests to its log, a caller's full API key among them, sent as
+  `X-Api-Key` or as `Authorization: Bearer`. The default level is `info`;
+  treat a debug log as a secret.
+- HTTP/1.1, on a rule with `api_key_auth: required`: the audit record of the
+  `400` for a read with several requests names one of them, not only the
+  connection. It holds the tenant, key and user of the last request; when the
+  body of that one had not all arrived, it holds the tenant of the request
+  before it, and no key or user.
 
 - HTTP/1.1, on a listener whose rules route each request (more than one
   full-proxy rule on the VIP:PORT, or a rule with a `host`, `path_prefix`

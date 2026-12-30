@@ -324,6 +324,19 @@ connection is closed, and the client sends that request again on a new connectio
 carries more than one request (two requests, or the end of a request body and the next request) is
 refused `400` before any of it is relayed, as on a listener with an L7 policy. A listener with a
 single rule and no host, path or model takes every request on the connection, pipelined or not.
+A prefill/decode rule is an exception: it refuses a read with more than one request with `400`. So
+does a rule that declares `api_key_auth` in these cases:
+
+- `jwt` or `apikey-or-jwt`;
+- the rule forwards network identity, or has `fc_llmd_headers` on;
+- the rule is an AI-gateway rule and request objectives or classes are configured;
+- with `required`, an `Authorization: Bearer` value was the API key of one of the requests, or the body
+  of the last request has not all arrived in that read. A request of the read that the gate itself
+  refuses gets that answer first, such as `401` or `403`.
+
+On a rule that declares `api_key_auth`, a read with more than 64 requests is not forwarded and the
+connection is closed without an answer.
+
 HTTP/2 routes each stream. `sockMapMode` `both` and `request` are refused on such a listener
 ([sockmap acceleration](../sockmap-acceleration.md#eligibility)).
 

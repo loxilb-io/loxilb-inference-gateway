@@ -21,7 +21,7 @@ Record format: one JSON object per line, appended to <outfile>.
   {"event":"first_byte","conn":N}
   {"event":"request","conn":N,"req":M,"path":...,"content_length":CL,
    "chunked":bool,"body_bytes":n,"complete":bool,"nonce":"nonce-..."|null,
-   "saw_key":bool}
+   "saw_key":bool,"saw_authz":bool}
 
 Usage: bigsink.py <port> <outfile>
 """
@@ -153,7 +153,8 @@ def serve(conn, conn_id):
                     "content_length": int(cl) if cl is not None else None,
                     "chunked": chunked, "body_bytes": len(body),
                     "complete": complete, "nonce": nonce,
-                    "saw_key": b"x-api-key" in headers})
+                    "saw_key": b"x-api-key" in headers,
+                    "saw_authz": b"authorization" in headers})
             if not complete:
                 return
             payload = json.dumps({"ok": True, "nonce": nonce, "conn": conn_id,

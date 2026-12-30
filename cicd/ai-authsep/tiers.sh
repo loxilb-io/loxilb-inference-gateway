@@ -552,7 +552,7 @@ sleep 1
 BIG='{"model":"test-model","max_tokens":4000,"messages":[{"role":"user","content":"hi"}]}'
 T1=$(probe 2020 -H "X-Api-Key: $K_TPM" -d "$BIG")
 chk "D tenant TPM pre-admission denies with a token code" "429" "${T1% *}"
-chk_has "D tenant TPM error names tokens, not rate" "token_quota" "$T1"
+chk_has "D tenant TPM error names tokens, not rate" "token_reservation_too_large" "$T1"
 
 # Model TPM: same shape, keyed to the model.
 K_MTPM=$(mkkey tiers-mtpm mtpmkey '[]' 500 1000 0)
@@ -561,7 +561,7 @@ mut_ok "tenant quota (tenant TPM tier)" -X POST $API/config/ai/tenant/ratelimit 
 sleep 1
 M1=$(probe 2020 -H "X-Api-Key: $K_MTPM" -d "$BIG")
 chk "D model TPM pre-admission denies" "429" "${M1% *}"
-chk_has "D model TPM error names tokens" "token_quota" "$M1"
+chk_has "D model TPM error names tokens" "token_reservation_too_large" "$M1"
 
 # Burst narrowing: same quota, narrowed bucket refuses the ceiling the
 # default bucket accepts.

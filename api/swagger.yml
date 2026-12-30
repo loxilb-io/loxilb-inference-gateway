@@ -11259,15 +11259,31 @@ definitions:
               AI-facing without enforcement: no key is validated, but
               X-Api-Key is the gateway's credential namespace and the header
               is stripped before dispatch. "required" makes the data plane
-              validate the X-Api-Key header against the API-key store before
-              the request reaches a backend, fails closed when the policy
-              cannot be evaluated, and likewise strips the header. "jwt"
+              validate an API key against the API-key store before the
+              request reaches a backend. An X-Api-Key value the gateway keeps,
+              non-empty and under 256 bytes, decides alone and its rejection
+              is final; otherwise the Authorization Bearer value is the key.
+              The request is refused when the policy
+              cannot be evaluated. X-Api-Key is always stripped before
+              dispatch; Authorization is stripped when its Bearer value was
+              the key, and passes through otherwise. "jwt"
               validates an Authorization Bearer JWT against the service's
               jwt_auth_profile instead; X-Api-Key is not consulted.
               "apikey-or-jwt" accepts either credential with a fixed
               precedence: a present X-Api-Key decides alone (its rejection is
               final, with no JWT fallback), otherwise a Bearer token decides,
-              and a request carrying neither is refused. Both JWT modes
+              and a request carrying neither is refused. On this mode an API
+              key is read from X-Api-Key only; a key sent as a Bearer value
+              is refused as a token. A read carrying more than one HTTP/1.1
+              request is refused with 400 on both JWT modes, and, whatever the
+              declared policy, on a prefill/decode service, on one that
+              forwards network identity or has fc_llmd_headers on, and on an
+              AI-gateway service while request objectives or classes are
+              configured. On "required" it is also refused when a Bearer value
+              was the key of one of the requests, or when the body of the last
+              one has not all arrived in that read; a request of the read that
+              the gate itself refuses gets that answer first, such as 401 or
+              403. Both JWT modes
               require jwt_auth_profile to name a configured profile. Reading a
               service back preserves the declaration exactly: an omitted
               policy reads back with this field absent, never resolved to a
@@ -17675,7 +17691,9 @@ definitions:
           Positive values participate in admission reservation and usage
           settlement; nonpositive values leave this dimension unlimited.
           Insufficient reservation capacity returns 429 token_quota_would_exceed
-          with Retry-After before backend delivery. Tenant, model, user and
+          with Retry-After before backend delivery; a reservation larger than
+          the quota can ever hold returns 429 token_reservation_too_large
+          without Retry-After. Tenant, model, user and
           service quotas are separate dimensions. Readback alone does not prove
           effective enforcement for a particular service or protocol.
       expires_at:

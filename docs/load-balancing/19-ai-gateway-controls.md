@@ -15,7 +15,7 @@
 
 | Control | What it does | Config surface | CICD scenario |
 |---|---|---|---|
-| **API keys** | Issue/revoke `lxb_…` keys; clients authenticate with `X-Api-Key`; per-key model allow-list + rate/burst/token limits | `POST/GET/PATCH/DELETE /netlox/v1/config/ai/apikey` (`PATCH` is defined in `api/swagger-extras.yml`, not the main spec) | [`cicd/ai-apikey`](../../cicd/ai-apikey) |
+| **API keys** | Issue/revoke `lxb_…` keys; clients authenticate with `X-Api-Key` or `Authorization: Bearer`; per-key model allow-list + rate/burst/token limits | `POST/GET/PATCH/DELETE /netlox/v1/config/ai/apikey` (`PATCH` is defined in `api/swagger-extras.yml`, not the main spec) | [`cicd/ai-apikey`](../../cicd/ai-apikey) |
 | **Tenant rate limits** | Aggregate RPS / tokens-per-minute ceiling across all keys of a tenant | `POST/GET /netlox/v1/config/ai/tenant/ratelimit` | [`cicd/ai-apikey`](../../cicd/ai-apikey) |
 | **Model-name routing** | Route by the request's model (`X-Model` header or JSON body `model`) to different endpoint pools | `model_name` + `path_prefix` + `path_match_mode` on the LB rule | [`cicd/ai-model-routing`](../../cicd/ai-model-routing) |
 | **SSE stream quotas** | Keep streams alive past idle timeouts, cap runaway streams, backend keepalive | `sse_mode`, `max_stream_duration_sec`, `backend_keepalive_interval_sec` on the LB rule | [`cicd/ai-sse-quota`](../../cicd/ai-sse-quota) |
@@ -112,6 +112,25 @@ curl -s http://10.10.10.254:2020/v1/chat/completions \
   -H 'X-Api-Key: lxb_…' -H 'X-Model: llama-70b' -d '{...}'
 ```
 
+An OpenAI-compatible client that has only a base URL and a key sends the key as
+`Authorization: Bearer lxb_…`. With `api_key_auth: required` that works too:
+
+- An `X-Api-Key` value the gateway keeps, non-empty and under 256 bytes, decides alone, and its
+  refusal is final. `Authorization` goes on to the backend unchanged, so it can carry the engine's
+  own key.
+- Otherwise the `Authorization: Bearer` value is the key, and the gateway removes `Authorization`
+  before the request goes to the backend.
+
+With `api_key_auth: apikey-or-jwt` an API key goes in `X-Api-Key` only: a `Bearer` value there is
+checked as a JWT, and a key sent that way gets `401` `invalid_token`.
+
+Send one request at a time on an HTTP/1.1 connection: a read that carries more than one request
+(pipelining) is refused with `400` when a `Bearer` value was the key of one of them, and always with
+`jwt` or `apikey-or-jwt`. With `required`, a request of the read that the gate itself refuses gets
+that answer first, such as `401` or `403`. With `required` and `X-Api-Key` such a read is served when
+all of its last request has arrived; the [rule settings that refuse it](05-rest-api-reference.md)
+are listed there.
+
 | Condition | Response |
 |---|---|
 | Valid key, allowed model, within limits | `200` (proxied) |
@@ -205,8 +224,9 @@ values outside it are clamped rather than rejected. The server-wide default can 
 with the `LLB_AI_QUOTA_BURST_PCT` environment variable.
 
 Note that a single request larger than the bucket can never be admitted — the pre-admission
-check refuses it outright rather than letting it queue — so `burst_pct` must leave room for
-the largest prompt-plus-`max_tokens` a tenant legitimately sends.
+check refuses it outright rather than letting it queue, with `429 token_reservation_too_large`
+and no `Retry-After` — so `burst_pct` must leave room for the largest prompt-plus-`max_tokens`
+a tenant legitimately sends.
 
 ### Requests without `max_tokens`: the default reservation
 

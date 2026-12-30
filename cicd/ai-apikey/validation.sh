@@ -1580,7 +1580,7 @@ else
 fi
 
 # ══════════════════════════════════════════════════════════════════════════════
-# ADMISSION BEFORE STREAMED DISPATCH (FC-T1 – FC-T13)
+# ADMISSION BEFORE STREAMED DISPATCH (FC-T1 – FC-T17)
 #
 # A request whose body the gateway relays instead of buffering — any body
 # above the streaming threshold that is not JSON, or a JSON body above the
@@ -1599,7 +1599,7 @@ fi
 # exactly, never by substring.
 # ══════════════════════════════════════════════════════════════════════════════
 echo ""
-echo "=== ADMISSION BEFORE STREAMED DISPATCH (FC-T1 – FC-T13) ==="
+echo "=== ADMISSION BEFORE STREAMED DISPATCH (FC-T1 – FC-T17) ==="
 
 FC_SEEN=""
 fc_note() {
@@ -1730,6 +1730,7 @@ else
 N1=$(fc_nonce);  N2=$(fc_nonce);  N3=$(fc_nonce);  N4=$(fc_nonce);  N5=$(fc_nonce)
 N6=$(fc_nonce);  N7=$(fc_nonce);  N8=$(fc_nonce);  N9=$(fc_nonce);  N10=$(fc_nonce)
 N11=$(fc_nonce); N12=$(fc_nonce); N13=$(fc_nonce); N14=$(fc_nonce); N15=$(fc_nonce)
+N16=$(fc_nonce); N17=$(fc_nonce); N18=$(fc_nonce); N19=$(fc_nonce); N20=$(fc_nonce)
 python3 - "$FC_DIR" \
   "mf_nokey.json:mf:$N1:921600"   "mf_badkey.json:mf:$N2:921600" \
   "mf_mistral.json:mfm:$N3:921600" "mf_quota.json:mf:$N4:921600" \
@@ -1738,7 +1739,10 @@ python3 - "$FC_DIR" \
   "small_b.json:small:$N9:0"      "mf_ka_ok.json:mf:$N10:921600" \
   "ml_ok.json:ml:$N11:921600"     "ml_nokey.json:ml:$N12:921600" \
   "ml_expect.json:ml:$N13:921600" "chunk.json:mf:$N14:2097152" \
-  "bin_ok.dat:bin:$N15:1048576" <<'PY'
+  "bin_ok.dat:bin:$N15:1048576" \
+  "br_ok.json:small:$N16:0"       "br_ok_mf.json:mf:$N17:921600" \
+  "br_bad.json:small:$N18:0"      "br_both.json:small:$N19:0" \
+  "br_final.json:small:$N20:0" <<'PY'
 import os, sys
 d = sys.argv[1]
 for spec in sys.argv[2:]:
@@ -1806,13 +1810,17 @@ fccheck_eq "FC-T3 backend accepted no connection" "0" "$(( $(fc_accepts) - a0 ))
 fccheck_eq "FC-T3 backend never saw the nonce" "0" "$(fc_nonce_hits "$N3")"
 
 # ── FC-T4: the reservation is sized from the declared length → 429 on a
-# 1000-token budget (900 KiB implies ~230k tokens), zero backend bytes
+# 1000-token budget (900 KiB implies ~230k tokens), zero backend bytes. The
+# bucket can never hold that claim, so the answer advises no retry.
 echo ""
 echo "FC-T4: streamed JSON against a 1000 tokens/min budget → 429 before dispatch"
 a0=$(fc_accepts)
-rc=$(fc_post "$FC_DIR/mf_quota.json" application/json -H "X-Api-Key: $FC_QUOTA_KEY"); fc_settle
+rm -f "$FC_DIR/hdrs"
+rc=$(fc_post "$FC_DIR/mf_quota.json" application/json -H "X-Api-Key: $FC_QUOTA_KEY" -D "$FC_DIR/hdrs"); fc_settle
 fccheck    "FC-T4 byte-sized reservation over budget → 429" "429" "$rc"
-fccheck    "FC-T4 error code" "token_quota_would_exceed" "$(cat "$FC_DIR/resp")"
+fccheck    "FC-T4 error code" '"error":"token_reservation_too_large","message":' "$(cat "$FC_DIR/resp")"
+fccheck    "FC-T4 response headers were read" "HTTP/1.1 429" "$(cat "$FC_DIR/hdrs")"
+fccheck_eq "FC-T4 no Retry-After for a claim that can never fit" "0" "$(grep -ci '^retry-after:' "$FC_DIR/hdrs")"
 fccheck_eq "FC-T4 backend accepted no connection" "0" "$(( $(fc_accepts) - a0 ))"
 fccheck_eq "FC-T4 backend never saw the nonce" "0" "$(fc_nonce_hits "$N4")"
 
@@ -1924,6 +1932,40 @@ fccheck_one_conn "FC-T13 the request arrived on one backend connection, at most 
 fccheck_eq "FC-T13 backend saw the nonce exactly once" "1" "$(fc_nonce_hits "$N15")"
 fccheck_eq "FC-T13 body arrived whole" "1048576" "$(fc_req_field "$N15" body_bytes)"
 
+# ── FC-T14 – FC-T17: the key sent as Authorization: Bearer, the way an
+# OpenAI-compatible client sends it. The gateway consumes that header, so the
+# backend must not see it; an Authorization that was not the key goes on.
+echo ""
+echo "FC-T14: a valid key sent as Authorization: Bearer is accepted and not forwarded"
+rc=$(fc_post "$FC_DIR/br_ok.json" application/json -H "Authorization: Bearer $FC_OPEN_KEY"); fc_settle
+fccheck_eq "FC-T14 valid Bearer key → 200" "200" "$rc"
+fccheck_eq "FC-T14 backend saw the nonce exactly once" "1" "$(fc_nonce_hits "$N16")"
+fccheck_eq "FC-T14 backend saw no Authorization" "False" "$(fc_req_field "$N16" saw_authz)"
+rc=$(fc_post "$FC_DIR/br_ok_mf.json" application/json -H "Authorization: Bearer $FC_OPEN_KEY"); fc_settle
+fccheck_eq "FC-T14 streamed body, valid Bearer key → 200" "200" "$rc"
+fccheck_eq "FC-T14 streamed body arrived whole" "921600" "$(fc_req_field "$N17" body_bytes)"
+fccheck_eq "FC-T14 streamed body, backend saw no Authorization" "False" "$(fc_req_field "$N17" saw_authz)"
+
+echo ""
+echo "FC-T15: an unknown key sent as Authorization: Bearer is refused before dispatch"
+rc=$(fc_post "$FC_DIR/br_bad.json" application/json -H 'Authorization: Bearer lxb_00000000000000000000000000000000'); fc_settle
+fccheck_eq "FC-T15 unknown Bearer key → 401" "401" "$rc"
+fccheck    "FC-T15 error code" "invalid_api_key" "$(cat "$FC_DIR/resp")"
+fccheck_eq "FC-T15 backend never saw the nonce" "0" "$(fc_nonce_hits "$N18")"
+
+echo ""
+echo "FC-T16: X-Api-Key decides and Authorization goes on to the backend"
+rc=$(fc_post "$FC_DIR/br_both.json" application/json -H "X-Api-Key: $FC_OPEN_KEY" -H 'Authorization: Bearer for-the-engine'); fc_settle
+fccheck_eq "FC-T16 valid X-Api-Key with another Bearer value → 200" "200" "$rc"
+fccheck_eq "FC-T16 backend saw Authorization" "True" "$(fc_req_field "$N19" saw_authz)"
+fccheck_eq "FC-T16 backend saw no X-Api-Key" "False" "$(fc_req_field "$N19" saw_key)"
+
+echo ""
+echo "FC-T17: a refused X-Api-Key is final, a valid Bearer key is not tried after it"
+rc=$(fc_post "$FC_DIR/br_final.json" application/json -H 'X-Api-Key: lxb_00000000000000000000000000000000' -H "Authorization: Bearer $FC_OPEN_KEY"); fc_settle
+fccheck_eq "FC-T17 unknown X-Api-Key with a valid Bearer key → 401" "401" "$rc"
+fccheck_eq "FC-T17 backend never saw the nonce" "0" "$(fc_nonce_hits "$N20")"
+
 # ── cleanup of the FC keys
 for id in "$FC_OPEN_ID" "$FC_MODEL_ID" "$FC_QUOTA_ID"; do
   [[ -n "$id" ]] && $hexec llb1 curl -s -o /dev/null -X DELETE \
@@ -1934,7 +1976,7 @@ fi  # FC keys created
 # Inventory: every declared FC case must have asserted, and nothing
 # undeclared may run — a deleted arm turns the suite red instead of
 # shrinking it silently.
-FC_EXPECTED="FC-T1 FC-T2 FC-T3 FC-T4 FC-T5 FC-T6 FC-T7 FC-T8 FC-T9 FC-T10 FC-T11 FC-T12 FC-T13"
+FC_EXPECTED="FC-T1 FC-T2 FC-T3 FC-T4 FC-T5 FC-T6 FC-T7 FC-T8 FC-T9 FC-T10 FC-T11 FC-T12 FC-T13 FC-T14 FC-T15 FC-T16 FC-T17"
 fc_missing=""
 for want in $FC_EXPECTED; do
   case " $FC_SEEN " in *" $want "*) ;; *) fc_missing="$fc_missing $want" ;; esac
