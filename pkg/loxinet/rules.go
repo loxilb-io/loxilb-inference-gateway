@@ -4769,12 +4769,12 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 		return RuleArgsErr, &cmn.RuleArgumentError{Err: jwtProfErr}
 	}
 
-	// The admission gate reads the credential policy once per listener, before
-	// a request is matched to a rule, so a rule that declares another policy
-	// than the rules already on its listener would be served under theirs -
-	// unauthenticated, if the listener's rule declared nothing. Refused like a
-	// TLS disagreement above; a restored configuration is kept whole and the
-	// disagreement is logged instead.
+	// Rules that share a listener declare one credential policy: a rule that
+	// declares another than the rules already there is refused, like a TLS
+	// disagreement above. A restored configuration is kept whole and the
+	// disagreement is logged instead: on a listener without an L7 policy the
+	// data plane checks a request by the credential policy of the rule it is
+	// routed to.
 	if lBActs.mode == cmn.LBModeFullProxy {
 		want := listenerAuth{apiKeyAuth: nextApiKeyAuth, jwtAuthProfile: nextJwtAuthProfile}
 		if other, diff := R.lbListenerAuthConflict(eRule, &rt, want); other != nil {
@@ -4782,7 +4782,7 @@ func (R *RuleH) AddLbRule(serv cmn.LbServiceArg, servSecIPs []cmn.LbSecIPArg, se
 			if !lbConfigReplay(&serv) {
 				return RuleArgsErr, &cmn.RuleArgumentError{Err: conflict}
 			}
-			tk.LogIt(tk.LogError, "lb-rule %s:%d restored on a listener it disagrees with, the listener's credential policy applies: %v\n",
+			tk.LogIt(tk.LogError, "lb-rule %s:%d restored on a listener it disagrees with, a request is checked by the rule it is routed to unless an L7 policy is set: %v\n",
 				serv.ServIP, serv.ServPort, conflict)
 		}
 	}
