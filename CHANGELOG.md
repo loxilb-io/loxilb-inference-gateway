@@ -94,6 +94,11 @@ inference-gateway delta is enumerated in detail.
   requests to the AI-gateway rules only: dashboards on such a listener read
   different numbers after the upgrade. Requires the datapath at `d7df3b7`.
 
+- Over HTTP/2, a request whose body is JSON but whose `Content-Type` is not is
+  now routed by the `model` in its body, as over HTTP/1.1. It used to go to
+  the rule without a model, or to be reset where there was none. Requires the
+  datapath at `5e82a6c`.
+
 - A POST that names a listed firewall rule, mirror or policer no longer
   changes it, with one exception for firewall rules named at the end.
   `POST /config/firewall` of a listed rule with another `fwMark`,
@@ -307,8 +312,39 @@ inference-gateway delta is enumerated in detail.
   answered `401` when it came second. Each request is now checked, stripped
   of its credential headers and counted by its own rule. A request that
   matches no rule is checked by the listener's first rule that enforces a
-  credential, then answered `503`. HTTP/2: see Known issues. Requires the
+  credential, then answered `503`. HTTP/2: see the next entry. Requires the
   datapath at `d7df3b7` (loxilb-ebpf-inference-gateway#208, #209, #210).
+
+- Over HTTP/2, on a listener (VIP:PORT) with more than one full-proxy rule, a
+  request to a rule that requires a credential could be served without it, or
+  one to a plain rule refused `401` - every stream was checked, counted and
+  stripped by the first rule created on the listener - each stream now follows
+  the rule it is routed to, and the backend keep-alive does too. A connection's
+  idle timeout is the longest of the rules its streams reached. Rules that
+  differ in `api_key_auth` are refused by the API and only a restored
+  configuration can hold them; the counting was wrong on any listener with a
+  plain rule and an AI-gateway rule. Requires the datapath at `5e82a6c`
+  (loxilb-ebpf-inference-gateway#211), as do the next three entries.
+
+- A plain rule answered `400` to malformed JSON, or to a large JSON or form
+  body with no `model` in its first 64 KiB, when another rule of its listener
+  names a model or is an AI-gateway rule - the body check was chosen per
+  listener - it now follows the request's rule, and over HTTP/1.1 such a body
+  is passed to the backend. Where the other rule shares its host and path the
+  body still decides between them and is still checked.
+
+- A request with a JSON body and another `Content-Type` was served by an
+  AI-gateway rule without being counted or limited, or refused `503` with a
+  valid key - the credential check did not see the model the routing went by -
+  both now use the same one.
+
+- Over HTTP/1.1, a client that sent its next request before the answer to the
+  one before was complete, and named another model in it (or named none in the
+  first), got the first answer cut off and no answer to the second - the
+  backend connection was given up for the new model while the answer was still
+  coming - the first answer now arrives whole if the next request passes
+  admission; the connection then ends and the second request is to be sent
+  again.
 
 - HTTP/1.1, on a listener with a plain rule and an AI-gateway rule that has
   `fc_llmd_headers` on: a request to the plain rule, sent after one to the
@@ -597,7 +633,7 @@ inference-gateway delta is enumerated in detail.
   answer depending on timing, and one of several MiB was closed every time.
   The first request of every connection was checked for a model on every
   rule. Such a rule now passes the body to the backend unread, whatever its
-  size; the choice is made per listener (see Known issues). Present in
+  size; the choice is made by the request's rule. Present in
   v0.9.9.2. Requires the datapath at `e8d13f9`.
 
 - On a two-node L2 pair, a node that was master dropped the token-quota
@@ -673,14 +709,21 @@ inference-gateway delta is enumerated in detail.
   out of local ports to one backend address and answer `502`; the rate at
   which that happens was not measured.
 
-- A rule without a model on a listener (VIP:PORT) that also has a rule with a
-  model or an AI-gateway rule still has its request bodies checked for a
-  model: the choice is made per listener, not per rule.
-- Over HTTP/2, on a listener with more than one full-proxy rule, each stream
-  is routed to its own rule but is still checked and counted by the first
-  rule created on the listener. Do not put a plain rule and an AI-gateway
-  rule, or rules that differ in their credential policy, on one VIP:PORT
-  that takes HTTP/2 clients.
+- On an AI-gateway rule over HTTP/1.1, the token usage of an answer that is
+  still owed when the client's next request arrives can be charged to the
+  tenant and model of that next request. Only a client that sends a request
+  before the previous answer has arrived, with another credential or model,
+  sees it. A fix is planned.
+- Over HTTP/2, a rule's stream duration cap is not applied, also on a listener
+  with one rule. Present in v0.9.9.2.
+- An HTTP/2 client connection holds at most 32 backend connections and keeps
+  one for every version of a rule it has used. After about 30 replacements of
+  the listener's rules, or fewer restores, every new stream on that connection
+  is reset until the client opens a new one. Workaround: reconnect the client.
+  Present in v0.9.9.2. A fix is planned for this release.
+- On a rule that is not an AI-gateway rule, a request whose new backend
+  connection is reset before any answer ends in a closed connection, not a
+  `502`.
 - The TCP keep-alive idle time of a client's connection is set when it is
   accepted, from the first rule created on the listener, and does not follow
   the rule of a later request.
