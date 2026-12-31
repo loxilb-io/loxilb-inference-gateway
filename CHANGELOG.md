@@ -94,6 +94,7 @@ inference-gateway delta is enumerated in detail.
   an address answering without a backend, keep a rule with no endpoints. TCP
   only. A closed listener no longer counts in
   `loxilb_proxy_active_connections`, which counts listening sockets too.
+  Requires the datapath at `eb9543b`.
 
 - On a rule with `api_key_auth: required`, a client can send its API key as
   `Authorization: Bearer`, which got 401 before. An `X-Api-Key` value the
