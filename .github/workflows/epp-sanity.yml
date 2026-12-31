@@ -7,6 +7,9 @@ name: EPP-Sanity-CI
 #                 and runs the real sockproxy workers on the runner (root, as
 #                 auth-plane-sanity does), and the EPP tests drive HTTP through
 #                 a VIP to a fake EPP and fake backends. Builds loxilb-ebpf.
+#                 A second step runs the full-proxy listener tests on the
+#                 same build: what a listener and its client connections do
+#                 when its last rule is deleted.
 # Both run scripts/epp-test.sh, the same commands as a local run.
 # The k3d scenario (cicd/k3d-incluster-inference-epp) stays in
 # k3d-incluster-inference.yml.
@@ -18,6 +21,8 @@ on:
       - 'pkg/epp/**'
       - 'pkg/loxinet/*epp*'
       - 'pkg/loxinet/ai_epp_dp.go'
+      - 'pkg/loxinet/rules_kept_listener*'
+      - 'pkg/loxinet/rules_listener_close_test.go'
       - 'cmd/epp-fake/**'
       - 'cmd/epp-probe/**'
       - 'loxilb-ebpf'
@@ -29,6 +34,8 @@ on:
       - 'pkg/epp/**'
       - 'pkg/loxinet/*epp*'
       - 'pkg/loxinet/ai_epp_dp.go'
+      - 'pkg/loxinet/rules_kept_listener*'
+      - 'pkg/loxinet/rules_listener_close_test.go'
       - 'cmd/epp-fake/**'
       - 'cmd/epp-probe/**'
       - 'loxilb-ebpf'
@@ -95,6 +102,10 @@ jobs:
         env:
           EPP_TEST_LOG: ${{ runner.temp }}/epp-datapath.log
         run: sudo -E env "PATH=$PATH" scripts/epp-test.sh datapath
+      - name: Full-proxy listener lane (the last rule of a listener is deleted)
+        env:
+          EPP_TEST_LOG: ${{ runner.temp }}/epp-datapath.log
+        run: sudo -E env "PATH=$PATH" scripts/epp-test.sh listener
       - name: Preserve failed datapath logs
         if: failure()
         uses: actions/upload-artifact@v4

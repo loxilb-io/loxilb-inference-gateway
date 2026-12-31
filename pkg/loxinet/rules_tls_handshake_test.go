@@ -516,8 +516,9 @@ func TestTLSHandshakeCompletes(t *testing.T) {
 		if _, err := eppTestDeleteRule(s); err != nil {
 			t.Fatalf("delete: %v", err)
 		}
-		// The listener stays without a rule and answers no_route: a client
-		// that completes its handshake now gets that answer.
+		// The listener stays without a rule for about 2 s and answers
+		// no_route: a client that completes its handshake now gets that
+		// answer.
 		var res string
 		for until := time.Now().Add(5 * time.Second); ; time.Sleep(100 * time.Millisecond) {
 			if res, _ = hsTry(t, port, &hsConn{}, []tls.CurveID{tls.X25519}); res == "status 503" || time.Now().After(until) {

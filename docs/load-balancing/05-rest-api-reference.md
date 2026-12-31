@@ -227,6 +227,9 @@ backend. A controller keeps such a rule while its backend has no ready endpoint 
 - Both are outages, not refusals: no `X-Loxilb-Refusal-Stage`
   ([doc 27](27-ai-gateway-client-refusal-contract.md#outages-before-dispatch)). HTTP/1.1 closes the
   connection; HTTP/2 ends the stream (its body says `message` for `detail`).
+- This is also the way to keep an address answering while it has no backend: when the last rule of a
+  VIP:port is deleted instead, the gateway stops listening there after about 2 s
+  ([doc 26](26-endpoint-picker-epp.md)).
 - The value is the rule's own, never the listener's: two rules on one VIP:port may answer differently.
   It is not consulted while the rule has endpoints; all of them down answers `503 no_healthy_backend`.
 - Only an IPv4 `tcp` rule of `mode` 4 that declares no `model_name`, `pd_disagg_mode`, `kvExactMode`,
