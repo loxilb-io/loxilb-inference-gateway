@@ -7,7 +7,8 @@ request id, endpoint name, connection number, status, "key": the first
 "bearer": the same of an Authorization header, "body": the same of the
 request's body, and "objective" and "fairness": the x-llm-d-inference-objective and
 x-llm-d-inference-fairness-id headers that arrived. Bytes that are no HTTP
-request leave a line with "event": "bad" and the request id "-". A second line, with
+request leave a line with "event": "bad" and the request id "-" ("-cut" when the
+connection was then closed with nothing written). A second line, with
 "event": "head", is written when a request's head has been read, before its
 body: a request that never completes still shows which connection it came in
 on. It records no other request text. Every accepted connection is also
@@ -39,16 +40,21 @@ Control (GET, answered on the same port):
   /admin/delay/<ms>/<n>    the next <n> answers wait <ms> first
   /admin/idleclose/<ms>    close a connection that is idle for <ms> (0: never)
   /admin/cut/<n>           the next <n> requests are read whole and their
-                           connection is closed with no answer
-  /admin/reset             clear the four above
+                           connection is closed with no answer; bytes that
+                           are no HTTP request count as one
+  /admin/rst/<n>           the next <n> requests are read whole and their
+                           connection is reset (RST) with no answer
+  /admin/reset             clear the five above
   /admin/unlisten/<ms>     close the listening socket for <ms>, then listen
                            again: a connect is refused meanwhile, and the
                            connections already accepted go on
 """
 import hashlib
 import json
+import os
 import socket
 import ssl
+import struct
 import sys
 import threading
 import time
@@ -66,7 +72,7 @@ if "--tls" in sys.argv:
 PP2_SIG = b"\r\n\r\n\x00\r\nQUIT\n"
 
 lock = threading.Lock()
-arms = {"close": 0, "delay": [], "idleclose": 0, "cut": 0}
+arms = {"close": 0, "delay": [], "idleclose": 0, "cut": 0, "rst": 0}
 conns = [0]
 unlisten = [0]
 
@@ -115,7 +121,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def send_error(self, *args, **kwargs):
         # bytes that are no HTTP request: which connection they came in on
-        record({"rid": "-", "ep": NAME, "conn": self.conn_no, "event": "bad"})
+        with lock:
+            cut = arms["cut"] > 0
+            if cut:
+                arms["cut"] -= 1
+        record({"rid": "-cut" if cut else "-", "ep": NAME, "conn": self.conn_no, "event": "bad"})
+        if cut:
+            self.close_connection = True
+            return
         super().send_error(*args, **kwargs)
 
     def _send(self, code, body, close=False, session=None, key=None):
@@ -172,10 +185,12 @@ class Handler(BaseHTTPRequestHandler):
                 arms["idleclose"] = int(parts[2])
             elif len(parts) == 3 and parts[:2] == ["admin", "cut"]:
                 arms["cut"] = int(parts[2])
+            elif len(parts) == 3 and parts[:2] == ["admin", "rst"]:
+                arms["rst"] = int(parts[2])
             elif len(parts) == 3 and parts[:2] == ["admin", "unlisten"]:
                 unlisten[0] = int(parts[2])
             elif parts == ["admin", "reset"]:
-                arms.update(close=0, delay=[], idleclose=0, cut=0)
+                arms.update(close=0, delay=[], idleclose=0, cut=0, rst=0)
             else:
                 return self._send(404, b"{}")
         return self._send(200, b"{}")
@@ -203,9 +218,19 @@ class Handler(BaseHTTPRequestHandler):
             cut = arms["cut"] > 0
             if cut:
                 arms["cut"] -= 1
+            rst = not cut and arms["rst"] > 0
+            if rst:
+                arms["rst"] -= 1
         if cut:
             record(dict(rec, status=-1))
             self.close_connection = True
+            return
+        if rst:
+            record(dict(rec, status=-1, event="rst"))
+            self.close_connection = True
+            # closed here and not by the server, which would send a FIN first
+            self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+            os.close(self.connection.detach())
             return
         with lock:
             close = arms["close"] > 0

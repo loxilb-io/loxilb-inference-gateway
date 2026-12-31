@@ -138,10 +138,8 @@ print(",".join(str(r["status"]) for r in map(json.loads, open(sys.argv[1])) if r
 # request (after the arm's idle time and 0.3 s every parked one has gone, and
 # the receipts must show that it carried no earlier request), once on one that
 # answered an earlier client: 8 clients in turn first, so the arm's one relay
-# worker holds a parked one. On a connection from the pool the client is told
-# 502 on every rule, because the backend may have closed it while it was
-# parked; the request reaches the backend once and is not sent again. On a new
-# connection a TLS backend's client gets 502 and a plain one's the close.
+# worker holds a parked one. The client is told 502 both times, on every rule;
+# the request reaches the backend once and is not sent again.
 cut_leg() {
   local t n w o r f k x
   t=$([ "$6" = 1 ] && echo true || echo false)
@@ -428,12 +426,13 @@ print(",".join(str(json.loads(l).get("then", {}).get("status")) for l in open(sy
 verdict ROUTE-OWED "$([ "$g" = 1/1 ] && [ "$t" = 0 ] && [ "$b" = none ] && echo 1 || echo 0)" \
   "a request for the other rule sent while an answer is owed: the owed answer with its own id $g; the second request's status $t (0: no answer, the connection ended); it reached the other rule's backend on: $b (none)"
 
-# CUT: a backend that closes under a request, on a connection from the pool
+# CUT: a backend that closes under a request, on a new connection and on one
+# from the pool
 sleep $M_WAIT
 mu0=$(metric $M_UNANS)
-cut_leg CUT cut $PORT_PLAIN ep1 bepool-ctp- 0 0 502
+cut_leg CUT cut $PORT_PLAIN ep1 bepool-ctp- 0 502 502
 read -r mu1 muw1 <<< "$(metric_wait $M_UNANS "$(plus "$mu0" 1)")"
-cut_leg CUT-GET cut-get $PORT_PLAIN ep1 bepool-ctg- 0 0 502 '"method": "GET"'
+cut_leg CUT-GET cut-get $PORT_PLAIN ep1 bepool-ctg- 0 502 502 '"method": "GET"'
 read -r mu2 muw2 <<< "$(metric_wait $M_UNANS "$(plus "$mu0" 2)")"
 cut_leg CUT-TLS cut-tls $PORT_TLS ep4 bepool-ctt- 1 502 502
 read -r mu3 muw3 <<< "$(metric_wait $M_UNANS "$(plus "$mu0" 3)")"
@@ -460,6 +459,32 @@ sleep $M_WAIT
 mu4=$(metric $M_UNANS)
 verdict IDLE-CUT "$([ "$g" = 2/2 ] && [ "$a" != none ] && [ "$a" = "$b" ] && [ "$e" != open ] && [ "$n" = 0 ] && [ "$g2" = 1/1 ] && echo 1 || echo 0)" \
   "two clients answered $g on backend connection $a and $b (the same: taken from the pool); the second kept its connection and sent nothing; the backend closed that connection $e ms after the leg began (not open); the client then read $n bytes (0: no status line; first bytes $h; its connection closed: $c); a request on a new connection answered $g2"
+
+# CUT-RST: a backend that resets a new connection after it read the request
+# (it was stopped or crashed): the client is told 502, as for a close.
+sleep "$(python3 -c "print(($IDLE5_MS + 300) / 1000)")"
+a0=$(accepts ep1)
+mock_admin ep1 /admin/rst/1
+run cut-rst $PORT_PLAIN '{"steps": [{"rid": "bepool-cr-1"}]}'
+mock_admin ep1 /admin/reset
+a1=$(accepts ep1); n=$(status_of cut-rst bepool-cr-1)
+read -r k r <<< "$(python3 -c '
+import json, sys
+e = [r.get("event") for r in map(json.loads, open(sys.argv[1])) if r["rid"] == sys.argv[2]]
+print(e.count("head"), e.count("rst"))' "$RUN/ep1/receipts.jsonl" bepool-cr-1)"
+verdict CUT-RST "$([ "$n" = 502 ] && [ $((a1 - a0)) = 1 ] && [ "$k" = 1 ] && [ "$r" = 1 ] && echo 1 || echo 0)" \
+  "backend reset a new connection (accepted for it: $((a1 - a0))) after it read the request: the client got status $n (502); the request reached the backend $k time(s) and was reset $r time(s) (1 and 1: not sent again)"
+
+# NOT-HTTP-CUT: a client whose first bytes are no HTTP request, and a backend
+# that closes with nothing written: the client is sent no HTTP answer.
+a0=$(accepts ep1)
+mock_admin ep1 /admin/cut/1
+run nothttp-cut $PORT_PLAIN '{"steps": [{"rid": "bepool-nc-r", "raw": true}]}'
+sleep 0.5
+mock_admin ep1 /admin/reset
+a1=$(accepts ep1); n=$(status_of nothttp-cut bepool-nc-r); c=$(conn_of ep1 -cut)
+verdict NOT-HTTP-CUT "$([ "$n" = 0 ] && [ $((a1 - a0)) = 1 ] && [ "$c" != none ] && echo 1 || echo 0)" \
+  "a client whose first bytes are no HTTP request: backend connections accepted for it $((a1 - a0)) (1), its bytes came in on connection $c, which the backend closed with nothing written; the client got status $n (0: no HTTP answer in its stream)"
 
 log_id5=$(gw_log | grep -cF "${POOL_LOG[@]}")
 keep_logs id5
