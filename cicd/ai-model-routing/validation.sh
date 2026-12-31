@@ -108,27 +108,32 @@ r=$($hexec l3h1 curl -s --max-time 8 \
   http://10.10.10.254:2022/)
 check "empty X-Model falls to wildcard" "server-wild" "$r"
 
-# ── T8: Delete llama-70b rule → 503 or connection refused ─────────────────
+# ── T8: Delete llama-70b rule → 503, then connection refused ──────────────
 echo ""
-echo "T8: Delete llama-70b rule → subsequent request fails (503 or conn refused)"
+echo "T8: Delete llama-70b rule → 503 no_route at once, refused once the listener is closed"
 $hexec l3h1 curl -s -X DELETE \
   "http://10.10.10.254:11111/netlox/v1/config/loadbalancer/hosturl/10.10.10.254/externalipaddress/10.10.10.254/port/2020/protocol/tcp?path_prefix=/&path_match_mode=prefix&model_name=llama-70b" \
   >/dev/null 2>&1
-sleep 2
-r=$($hexec l3h1 curl -s --max-time 8 -w "\n%{http_code}" \
+# It was the only rule on port 2020. The listener stays open for about 2 s and
+# answers 503 no_route, then the gateway stops listening there. Nothing is
+# asked near the 2 s: the first check asks at once, inside that time; the
+# second asks 5 s later, after the close. The delete reaches the data plane
+# shortly after the API answers; a request the rule still serves is repeated.
+for i in $(seq 1 10); do
+  r=$($hexec l3h1 curl -s --max-time 8 -w "\n%{http_code}" \
+    -H "X-Model: llama-70b" \
+    http://10.10.10.254:2020/)
+  http_code=$(echo "$r" | tail -n1)
+  [[ "$http_code" != "200" ]] && break
+  sleep 0.1
+done
+check "right after the delete, listener open: 503" "503" "$http_code"
+check "naming it: no_route" "no_route" "$r"
+sleep 5
+$hexec l3h1 curl -s --max-time 8 -o /dev/null \
   -H "X-Model: llama-70b" \
-  http://10.10.10.254:2020/)
-http_code=$(echo "$r" | tail -n1)
-# After deleting the last rule on a port, the proxy returns 503 (no matching
-# rule) or 404. curl 000 (connection refused / no response) is treated as a
-# test failure — it indicates the VIP socket closed before returning a clean
-# HTTP response, which is unexpected.
-if [[ "$http_code" == "503" ]] || [[ "$http_code" == "404" ]]; then
-  echo "  post-delete returns $http_code [OK]"
-else
-  echo "  post-delete returns $http_code [FAILED] — expected 503 or 404"
-  code=1
-fi
+  http://10.10.10.254:2020/
+check "5 s later, listener closed: connection refused" "curl exit 7." "curl exit $?."
 
 # Restore the port 2020 llama-70b rule that this test just deleted. The later
 # GET-roundtrip check (validate_cli.sh API-T1a) asserts config.sh's port 2020
@@ -154,7 +159,14 @@ $hexec l3h1 curl -s -o /dev/null -X POST \
       {"endpointIP": "31.31.31.1", "targetPort": 8080, "weight": 1}
     ]
   }'
-sleep 1
+for i in $(seq 1 10); do
+  sleep 1
+  r=$($hexec l3h1 curl -s --max-time 8 \
+    -H "X-Model: llama-70b" \
+    http://10.10.10.254:2020/)
+  [[ "$r" == *"server-llama"* ]] && break
+done
+check "the restored rule opens the listener again and serves" "server-llama" "$r"
 
 # ── T9: model_name with '/' → clean error (not 500) ─────────────────────────
 echo ""

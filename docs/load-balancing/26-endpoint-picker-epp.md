@@ -113,20 +113,30 @@ status: the gateway does not read the serving status in the answer, so an
 EPP that answers the check with `NOT_SERVING` shows `up`, and that answer is
 not put in `eppLastError`; the error of a request that then fails is.
 
-## A listener kept after its last rule is deleted
+## After the last rule of a VIP:port is deleted
 
-Deleting the last rule of a VIP:port keeps the fullproxy listener socket
-open: a client that connects gets an HTTP `503` instead of a refused
-connection, and a rule created later on the same address takes the
-listener over without a bind gap. While no rule is present the answer is
+The fullproxy listener stays open for about 2 s after the last rule of its
+VIP:port is deleted, then the gateway stops listening there and a new
+connection is refused. Within the 2 s a request is answered
 
-```
-503 {"error":"no_route","detail":"no rule on this listener (kept open after its last rule was deleted)"}
-```
+`503 {"error":"no_route","detail":"no rule on this listener (kept open after its last rule was deleted)"}`
 
-Consequences for tooling: `ss -tln` still shows the port bound after the
-delete, so "is the socket bound" is not "is the rule present" — check
-`GET /config/loadbalancer/all`, or the error body.
+and a rule created on the address takes the listener over without a bind
+gap, which is what happens inside an update that removes and installs a
+rule. A rule created later opens the listener again. That can fail as for
+any new rule: `400` when the gateway no longer holds the address, `412`
+when another program took the port. A rule that a snapshot restore brings
+back is kept in that case and tried again about every 10 s, and the restore
+reports no error. `GET` lists such a rule as usual. To see that it is not
+listening, look for `sock-init failed` with its address and port in
+`/var/log/loxilbdp.log`, or check the port with `ss -tln`; on a TLS rule
+`frontend_tls_effective.status` is `pending`. Requests and answers under
+way at the delete still complete.
+
+For tooling: `ss -tln` can show the port bound for about 2 s after the
+delete, so check `GET /config/loadbalancer/all` for the rule. To keep the
+address answering `503` without a backend, keep a rule with no endpoints
+([doc 05](05-rest-api-reference.md)). SCTP listeners are not closed.
 
 ## Restarting the gateway on a node that carries other traffic
 

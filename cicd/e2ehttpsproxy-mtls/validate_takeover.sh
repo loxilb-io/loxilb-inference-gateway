@@ -1,10 +1,10 @@
 #!/bin/bash
 # validate_takeover.sh — a listener keeps asking clients for what its rule asks.
 #
-# Deleting the last rule of a listener keeps the listener, and a rule update
-# that changes the endpoints of a full proxy rule removes the rule from the
-# data plane and installs it again. Either way a rule takes over a listener
-# that was kept without one, and the listener must then verify client
+# Deleting the last rule of a listener keeps the listener for about 2 s, and a
+# rule update that changes the endpoints of a full proxy rule removes the rule
+# from the data plane and installs it again. Either way a rule takes over a
+# listener that was kept without one, and the listener must then verify client
 # certificates as that rule says: not as the rule before it did, and not at
 # all only when the rule does not ask for it.
 #

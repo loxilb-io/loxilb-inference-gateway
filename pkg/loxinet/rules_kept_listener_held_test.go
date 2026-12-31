@@ -22,9 +22,9 @@ import (
 )
 
 // Client connections that hold a pool that is gone. A listener whose last
-// rule is deleted is kept, and so are the client connections on it; a
-// replace that re-creates a rule removes its pool as well. These tests pin
-// what such a connection gets:
+// rule is deleted is kept for about 2 s, and the client connections on it
+// outlive it; a replace that re-creates a rule removes its pool as well.
+// These tests pin what such a connection gets:
 //   - its next request is routed like a first request: the kept listener's
 //     503 when no rule is left, the new rule's endpoint after a take-over,
 //     the new pool after a replace that re-creates the rule;

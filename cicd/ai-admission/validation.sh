@@ -1011,10 +1011,11 @@ chk XH2d "no unit left held"                                0 "$(wait_lb_field $
 
 # ── HC: a client connection held across its rule's delete ───────────────────
 # A keep-alive connection keeps the backend connection its first request was
-# routed over. After its rule is deleted the listener stays (row NR), and the
-# connection's next request used to ride that backend connection to the
-# deleted rule's endpoint, without the key the rule required. It is now
-# routed like a first request: 503 no_route, and the connection is closed.
+# routed over. After its rule is deleted the listener stays for about 2 s (row
+# NR) and the connection outlives it; the connection's next request used to
+# ride that backend connection to the deleted rule's endpoint, without the key
+# the rule required. It is now routed like a first request: 503 no_route, and
+# the connection is closed.
 # An HTTP/2 connection routes every new stream afresh: a new stream that names
 # a model is answered 503 model_unavailable, as before, and reaches no
 # backend. Both rules are the row's own; it needs the key store, so it runs
@@ -1367,22 +1368,31 @@ chk HR5 "one X-Request-Id does not: both backends serve" "8080 8081" "$(hr_ports
 # X-Client-Session-Id is read for the audit record alone (WP-D): it is not a
 # conversation ID, and its name does not start with one, so it places nothing.
 chk HR7 "one X-Client-Session-Id does not: both backends serve" "8080 8081" "$(hr_ports 12 -H 'X-Client-Session-Id: capHR-csid')"
+# Row NR asks at once after this delete, so what it counts is read before it.
+sleep 2
+nr_den0=$(denied 503); nr_cmp0=$(completed 503)
 chk_has HR6 "the row's rule is deleted" Success "$(lb_delete $PORT_HR | grep -o Success | head -n1)"
 
-# ── NR: a listener kept after its last rule was deleted answers no_route ────
-# :PORT_HR has no rule now and its listener stays (a client gets an HTTP
-# answer, not a refused connection). A connection made now is answered 503
-# no_route, with the stage `route` once and the request's ID, like every
-# other no_route. It leaves no audit record and no request count: the
-# connection has no AI service (it takes one from its listener's rule when it
+# ── NR: a listener whose last rule was deleted: no_route, then refused ──────
+# :PORT_HR has no rule now. Its listener stays for about 2 s (a client gets an
+# HTTP answer, not a refused connection), then the gateway stops listening
+# there. Nothing is asked near the 2 s: NR1 asks at once, inside that time,
+# NR8 more than 10 s later, after the close. A connection made inside that
+# time is answered 503 no_route, with the stage `route` once and the request's
+# ID, like every other no_route. It leaves no audit record and no request
+# count: the connection has no AI service (it takes one from its listener's rule when it
 # is accepted, and there is no rule). That is the documented exception to
 # "every stage header has its deny record" (doc 27); the row holds the answer
 # and the absence as they are, so a change to either is seen.
 echo ""
-echo "NR: the 503 no_route of a kept listener names its stage and the request; no record (documented)"
+echo "NR: the 503 no_route of a kept listener names its stage and the request; no record (documented); then the listener is closed"
 DNR=$(mktemp -d)
-sleep 2
-nr_den0=$(denied 503); nr_cmp0=$(completed 503)
+# The delete reaches the data plane shortly after the API answers. Requests
+# under another ID wait for that; the one the row checks follows at once.
+for i in $(seq 1 10); do
+  [ "$($hexec l3h1 curl -s -o /dev/null -w '%{http_code}' --max-time 10 "${HDRS[@]}" -H "X-Request-Id: capNRwait" -d "$BODY" "$HR_URL" 2>/dev/null)" == 200 ] || break
+  sleep 0.1
+done
 nr_code=$($hexec l3h1 curl -s -o "$DNR/kept.body" -D "$DNR/kept.hdr" -w '%{http_code}' --max-time 10 \
   "${HDRS[@]}" -H "X-Request-Id: capNRkept" -d "$BODY" "$HR_URL" 2>/dev/null)
 chk NR1 "a request on the listener kept after its last rule was deleted is answered 503" 503 "$nr_code"
@@ -1393,6 +1403,8 @@ sleep 12   # one collector pull, and the trail's flush
 chk NR5 "no audit record of any type under that ID (a listener without a rule has no AI service)" 0 "$(trail | jq -c 'select(.request_id=="capNRkept")' | wc -l | tr -d ' ')"
 chk NR6 "not counted with the refused requests (denied, status 503: +0)" 0 "$(( $(denied 503) - nr_den0 ))"
 chk NR7 "nor with the completed ones (completed, status 503: +0)" 0 "$(( $(completed 503) - nr_cmp0 ))"
+$hexec l3h1 curl -s -o /dev/null --max-time 10 "${HDRS[@]}" -d "$BODY" "$HR_URL" 2>/dev/null
+chk NR8 "the listener is closed by now: a new connection is refused (curl exit 7)" 7 "$?"
 rm -rf "$DNR"
 
 # ── OBJ: the objective a request asks for and may not use ───────────────────

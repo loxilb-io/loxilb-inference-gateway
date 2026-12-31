@@ -612,9 +612,10 @@ rc=$(post_rule 2054 $EP1 9443 ", $VERIFY"', "backend_client_cert_id": "qual-clie
   || fail "precondition: the listener on 2054 does not show the ECDSA default certificate"
 expect_served "RSA client, ECDSA default" 2054 http1.1 good client-rsa none
 
-# Deleting the last rule of a listener keeps the listener. The rule that takes
-# it over decides what the listener offers its clients: HTTP/2 again for the
-# rule that had it, and HTTP/2 on a listener whose rule before spoke HTTP/1.1.
+# Deleting the last rule of a listener keeps the listener for about 2 s. The
+# rule that takes it over, or opens it again later, decides what the listener
+# offers its clients: HTTP/2 again for the rule that had it, and HTTP/2 on a
+# listener whose rule before spoke HTTP/1.1.
 taken() { $dexec llb1 grep -F "takes over the kept listener" /var/log/loxilbdp.log 2>/dev/null | grep -c -F ":$1 rule "; }
 expect_taken() { # port, count before
   local i n=0

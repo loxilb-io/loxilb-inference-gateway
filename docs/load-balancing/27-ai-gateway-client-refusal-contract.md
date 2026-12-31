@@ -106,10 +106,11 @@ gateway does not put either request's ID on it (pipelining, above).
 (Before this they carried neither header and had to be classified by `error`.) `pd_overloaded` and
 `pd_admission_park_timeout` carry stage `capacity` and `queue`.
 
-**One stage header without a deny record.** A listener kept open after its last rule was deleted answers
-`503 no_route` with `X-Loxilb-Refusal-Stage: route` and the request's `X-Request-Id`, like every other
-`no_route`. The gateway records nothing for it: a connection gets its AI service from the listener's rule, this
-listener has none, and so the request has no `sec.ai.deny` record, no completion record, and is in neither
+**One stage header without a deny record.** A listener whose last rule was deleted stays open for about 2 s and
+in that time answers `503 no_route` with `X-Loxilb-Refusal-Stage: route` and the request's `X-Request-Id`, like
+every other `no_route`; after that a new connection is refused. The gateway records nothing for it: a connection
+gets its AI service from the listener's rule, this listener has none, and so the request has no `sec.ai.deny`
+record, no completion record, and is in neither
 `loxilb_ai_requests_total{outcome="denied"}` nor `{outcome="completed"}`. It is the only answer whose stage
 header has no deny record of that stage behind it; the gateway's log has the line (`[PROXY_NO_ROUTE]`).
 
@@ -311,7 +312,7 @@ request still has its ID (the rules above), on HTTP/1.1 and HTTP/2, and no stage
 | `500` | `no_backend` | the rule that took the request has no endpoints and sets `no_endpoint_status` 500: its controller knows its backend to be invalid | none | no, until the rule changes |
 | `503` | `service_unavailable` | every endpoint refused the connection | none | as above |
 | `502` (HTTP/1.1), `503` (HTTP/2) | `backend_unreachable` | the chosen endpoint, and every failover candidate, did not accept the connection | none | as above |
-| `503` | `no_route` with a `detail` naming a listener "kept open after its last rule was deleted" | the rule was deleted; see [doc 26](26-endpoint-picker-epp.md). **Carries `X-Loxilb-Refusal-Stage: route`** although the gateway writes no record for it (no rule, so no AI service to record under): the one stage header with no deny record | none | no, until a rule takes the address |
+| `503` | `no_route` with a `detail` naming a listener "kept open after its last rule was deleted" | the last rule of the address was deleted less than about 2 s ago, or the connection is older than that; a new connection later is refused; see [doc 26](26-endpoint-picker-epp.md). **Carries `X-Loxilb-Refusal-Stage: route`** although the gateway writes no record for it (no rule, so no AI service to record under): the one stage header with no deny record | none | no, until a rule takes the address |
 | `503` | `epp_unavailable` | the rule's Endpoint Picker did not decide in time | none | cond. |
 | `429` | `epp_evicted` | the Endpoint Picker shed the request | none | cond. — the picker's decision, not the capacity gate's; no `Retry-After` |
 | the picker's | the picker's own immediate response, with the picker's headers and one `X-Request-Id`, the request's own (a picker's own `X-Request-Id` is left out in its favour; it stays only when the request has no ID that can be echoed) | an Endpoint Picker answered instead of choosing an endpoint | none | as the picker says |
