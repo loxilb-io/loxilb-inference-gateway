@@ -341,6 +341,13 @@ inference-gateway delta is enumerated in detail.
 
 ### Fixed
 
+- A client connection could be closed without an answer, or its request
+  answered `502`, at the moment the gateway ended another request itself,
+  for example one that had waited too long in the capacity queue - an event
+  of a closed connection was handed to a new connection that had taken its
+  socket number - such an event is now dropped. Requires the datapath with
+  loxilb-ebpf-inference-gateway#219.
+
 - A model profile whose chat template has a `{% generation %}` block kept
   every profile of the registry from loading (`unsupported block
   "generation"`), so no strict chat rule could use one. The gateway's
