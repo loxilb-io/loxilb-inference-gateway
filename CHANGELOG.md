@@ -405,6 +405,33 @@ inference-gateway delta is enumerated in detail.
   admission; the connection then ends and the second request is to be sent
   again.
 
+- Over HTTP/2, every new request on a long-lived client connection that needed
+  another backend connection was reset after about 30 replacements of the
+  listener's rules, or with two rules of 20 endpoints each and no replacement -
+  each backend connection kept one of 32 slots for the life of the client
+  connection - now a backend connection with no request in flight makes room.
+  A request answered `503 backend_unreachable` whose body still waited for the
+  client could also be sent to a backend again; it no longer is. Both are
+  present in v0.9.9.2. Requires the datapath with
+  loxilb-ebpf-inference-gateway#216.
+
+- Over HTTP/2, a weighted rule shared its requests equally, 90 to 10 giving
+  half and half - the endpoint came from one counter for all rules, which knew
+  no weights - now each request follows its rule's weights. Two rules used in
+  turn could each stay on part of their endpoints for the same reason; now each
+  rule has a turn of its own. While an endpoint's circuit breaker is open, its
+  share goes to the others evenly, not all to the first healthy one. After the
+  upgrade, HTTP/2 traffic on a weighted rule moves to the weights set. Present
+  in v0.9.9.2. Requires the datapath with loxilb-ebpf-inference-gateway#217.
+
+- Over HTTP/1.1, two requests sent together on a kept connection to an
+  AI-gateway rule got no answer, and the connection stayed open, when the
+  second named another model - the first was counted as still owed an answer
+  though it had not been sent - now both are answered. A request head refused
+  with `400`, for a second `Host` for one, also gets its `400` when a whole
+  request came before it in the same read. Not in v0.9.9.2. Requires the
+  datapath with loxilb-ebpf-inference-gateway#217.
+
 - HTTP/1.1, on a listener with a plain rule and an AI-gateway rule that has
   `fc_llmd_headers` on: a request to the plain rule, sent after one to the
   AI-gateway rule on the same connection, reached its backend with the
@@ -793,11 +820,21 @@ inference-gateway delta is enumerated in detail.
   sees it. A fix is planned.
 - Over HTTP/2, a rule's stream duration cap is not applied, also on a listener
   with one rule. Present in v0.9.9.2.
-- An HTTP/2 client connection holds at most 32 backend connections and keeps
-  one for every version of a rule it has used. After about 30 replacements of
-  the listener's rules, or fewer restores, every new stream on that connection
-  is reset until the client opens a new one. Workaround: reconnect the client.
-  Present in v0.9.9.2. A fix is planned for this release.
+- An HTTP/2 client connection holds at most 32 backend connections. While all
+  32 have a request in flight, a request that needs another one is reset with
+  `REFUSED_STREAM`, and the client can send it again. A stateless MCP rule with
+  HTTP/1.1 backends takes one for each request, so there the limit is 32
+  requests at once. Workaround: more client connections.
+- A restore on a running gateway removes the rules and adds them again one
+  after another. Until it ends, a request whose rule is not there is answered
+  `503`, and a request that two rules of a listener could take is judged by the
+  one that is there. Where the two differ in `api_key_auth`, which only a
+  restored configuration can hold, such a request can be served without the
+  credential the other rule asks for. Workaround: restore while the gateway
+  takes no client traffic.
+- HTTP/1.1: a malformed request head that arrives while an earlier answer on the
+  same connection is still being sent ends the connection, and that answer can
+  be cut.
 - On a rule that is not an AI-gateway rule, a request whose new backend
   connection is reset before any answer ends in a closed connection, not a
   `502`.

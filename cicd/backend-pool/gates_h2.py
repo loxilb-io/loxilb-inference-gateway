@@ -198,8 +198,9 @@ def Q(path, model, key=None, bearer=None, ctype=JSONT, body=None, xm=None, delay
     return dict(host=HOST, path=path, ctype=ctype, headers=h, body=text_of(model) if body is None else body)
 
 
-def client(port, steps, h2=True, **plan):
-    """one connection; the credentials are in no file and on no command line"""
+def client(port, steps, h2=True, paused=None, **plan):
+    """one connection; the credentials are in no file and on no command line.
+    paused(n) is called while the client waits before step n (its "pause")"""
     k = "h2" if h2 else "h1"
     if not hasattr(local, k):
         setattr(local, k, subprocess.Popen(
@@ -208,7 +209,13 @@ def client(port, steps, h2=True, **plan):
     c = getattr(local, k)
     c.stdin.write(json.dumps(dict(plan, port=port, steps=steps, tls=made[port][0]["tls"])) + "\n")
     c.stdin.flush()
-    return json.loads(c.stdout.readline())
+    while True:
+        out = json.loads(c.stdout.readline())
+        if "paused" not in out:
+            return out
+        paused(out["paused"])
+        c.stdin.write("\n")
+        c.stdin.flush()
 
 
 def rid(tag, port):
@@ -470,6 +477,53 @@ for h2, port, name, got in sum(at_once(limited, [(h2, port) for h2, ports in XH.
     note("GATES-CTYPE-API-%s-RATE" % ("H2" if h2 else "H1"), "%s:%d" % (name, port), 429 in got, " ".join(map(str, got)), "429 among six")
 end_read()
 
+# One client connection reaches more backend connections than it has slots
+# (32): 40 versions of a rule, then two rules of 20 endpoints. The first answer
+# has begun before the others and ends after them.
+SLOT_V, SLOT_P = 4317, 4318
+
+
+def slots(port, name, steps, rounds, paused=lambda n: None):
+    """rounds: [(name, first step, last step + 1)]; a step's "want" is its backend"""
+    r = rid("gs", port)
+    steps = [dict(s, rid="%s-%d" % (r, n)) for n, s in enumerate(steps)]
+    steps[0].update(later=True, headers={"X-Mock-Hold": r})
+    steps[-1]["pause"] = True
+
+    def pause(n):
+        paused(n)
+        if n == len(steps) - 1:
+            open(os.path.join(RUN, steps[0]["want"], r), "w").close()
+    a = client(port, steps, paused=pause)["answers"]
+    good = [x["status"] == 200 and x["reset"] is None and x["ep"] == s["want"] and x["echo"] == s["rid"] for x, s in zip(a, steps)]
+    for what, i, j in rounds:
+        note("GATES-H2-SLOTS", "%s:%d" % (what, port), all(good[i:j]), "%d of %d served, %d reset" % (
+            sum(good[i:j]), j - i, sum(x["reset"] is not None for x in a[i:j])), "%d of %d served, 0 reset" % (j - i, j - i))
+    note("GATES-H2-SLOTS", "%s-slow-answer:%d" % (name, port), good[0], "whole" if good[0] else str(a[0]), "whole")
+
+
+def version(n):
+    """the rule's entry is made again: another weight and idle timeout"""
+    b = body_of(SLOT_V, 0, R("plain", "/p", "", 1, idle=60 + n % 2))
+    b["endpoints"][0]["weight"] = 1 + n % 2
+    code, text = api("POST", "/config/loadbalancer", b)
+    if code != 200:
+        fail_setup("rule not replaced: %d %d %s" % (SLOT_V, code, text))
+
+
+listen(SLOT_V, R("plain", "/p", "", 1), R("plain", "/q", "", 2))
+made[SLOT_P] = (R("plain", "/p", "", 1), R("plain", "/q", "", 2))
+for i, r in enumerate(made[SLOT_P]):
+    b = body_of(SLOT_P, i, r)
+    b["endpoints"] = [dict(b["endpoints"][0], targetPort=p) for p in range(8021, 8041)]
+    code, text = api("POST", "/config/loadbalancer", b)
+    if code != 200:
+        fail_setup("rule refused by the API: %d#%d %d %s" % (SLOT_P, i, code, text))
+time.sleep(3)
+P1, Q2 = dict(Q(F, "p"), want="ep1"), dict(Q("/q/x", "p"), want="ep2")
+slots(SLOT_V, "versions", [P1] + [dict(P1, pause=True)] * 39, [("versions", 1, 40)], version)
+slots(SLOT_P, "pairs", ([P1] * 20 + [Q2] * 20) * 2, [("pairs-first-round", 1, 40), ("pairs-second-round", 40, 80)])
+
 # ================================================================ restored
 HPA, HAP, HCP, HCA, HPDA, HADP = 4341, 4342, 4343, 4344, 4345, 4346
 MAB, MBA, MCA, MCB, MADB, MBDA = 4351, 4352, 4353, 4354, 4355, 4356
@@ -606,6 +660,23 @@ for h2 in (False, True):
                 other = Q(V, a, ok) if "a" in order else None
                 judge(leg, name + "-jwt-rule-token", port, Q(V, b, bearer=token(b), ctype=ct), "200@ep2[bearer stripped]", other, h2=h2, shapes=cut)
                 judge(leg, name + "-jwt-rule-key", port, Q(V, b, ok, ctype=ct), "401", other, h2=h2, shapes=cut)
+
+# Weights hold on HTTP/2, a stream at a time: two endpoints at 90 and 10.
+HW = 4421
+made[HW] = (R("plain", "/", "", 1),)
+weighted = body_of(HW, 0, made[HW][0])
+weighted["serviceArguments"]["sel"] = 2
+weighted["endpoints"] = [{"endpointIP": "31.31.3%d.1" % ep, "targetPort": 8003, "weight": w} for ep, w in ((1, 90), (2, 10))]
+code, text = api("POST", "/config/loadbalancer", weighted)
+if code != 200:
+    fail_setup("rule refused by the API: %d#0 %d %s" % (HW, code, text))
+time.sleep(3)
+for conns, each in ((1, 300), (6, 50)):
+    at = [a.get("ep") for c in range(conns) for a in
+          client(HW, [dict(Q("/w", "p"), rid="ghw-%d-%d-%d" % (conns, c, i)) for i in range(each)])["answers"]]
+    n1, n2 = at.count("ep1"), at.count("ep2")
+    note("GATES-H2-WEIGHTS", "connections-%d:%d" % (conns, HW), n1 + n2 == 300 and abs(n1 - 270) <= 1,
+         "ep1 %d, ep2 %d of 300" % (n1, n2), "ep1 270, ep2 30 of 300, within 1")
 
 # Counted, each stream on a connection of its own.
 for name, port, st, want in (("ai-no-key", HPA, Q(V, "m%d" % HPA), (0, 401)), ("plain-no-key", HAP, Q(F, "p"), (COUNT_N, 200))):

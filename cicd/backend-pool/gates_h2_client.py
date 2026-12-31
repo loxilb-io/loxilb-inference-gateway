@@ -6,8 +6,11 @@ Plan: {"port": n, "tls": false, "steps": [...], "idle_s": 0}
 A step: "rid", "host", "path", "body" (text), "ctype" (absent: none sent),
 "headers": {}, "split_ms": 0 (HEADERS in one write and DATA in another, that
 much later; 0: both in one), "hold": false (only the HEADERS now; the DATA
-goes out after the next step's HEADERS, so both streams are open at once).
-A stream is answered before the next step is written, but for a held one.
+goes out after the next step's HEADERS, so both streams are open at once),
+"later": false (its answer is waited for at the last step only), "pause": false
+(before this step the line {"paused": <step>} is printed and a line read).
+A stream is answered before the next step is written, but for a held one and
+a later one.
 With idle_s the connection is then watched that long.
 
 Prints one JSON line a plan: per stream its status (0: none), "reset" (the error code
@@ -125,7 +128,10 @@ def once(steps):
     try:
         c = Conn()
         held = None
-        for st in steps:
+        for n, st in enumerate(steps):
+            if st.get("pause"):
+                print(json.dumps({"paused": n}), flush=True)
+                sys.stdin.readline()
             sid = c.head(st)
             sids.append(sid)
             if st.get("hold"):
@@ -141,7 +147,7 @@ def once(steps):
                 held = None
             c.data(sid, st)
             c.flush()
-            c.wait(sids)
+            c.wait([s for s, x in zip(sids, steps) if n == len(steps) - 1 or not x.get("later")])
         last = time.time()
         while PLAN.get("idle_s") and not c.closed and time.time() < last + PLAN["idle_s"]:
             c.pump(last + PLAN["idle_s"] - time.time())
