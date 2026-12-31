@@ -152,9 +152,12 @@ listener_lane() {
   local names='Test(Held|KeptListener|Listener(Closed|Recreated|Reopen))'
   local output="${LOG%.log}.listener.log" events="${LOG%.log}.listener.json"
   local rc=0 wanted passes missing
-  # The default number of proxy workers, as the gateway runs.
-  env -u LLB_PROXY_WORKERS go test -json -count=1 -ldflags="-X=main.eppbust=$bust" \
-    -run "TestMain|^$names" ./pkg/loxinet/ >"$events" 2>"$output.stderr" || rc=$?
+  # The default number of proxy workers, as the gateway runs. make gotest has
+  # the tags and flags the library was built with; go test alone has not, and
+  # a rule that terminates TLS then reads as unsupported.
+  env -u LLB_PROXY_WORKERS make -s gotest PKGS=./pkg/loxinet/ \
+    GOTEST_ARGS="-json -count=1 -ldflags=-X=main.eppbust=$bust -run 'TestMain|^$names'" \
+    >"$events" 2>"$output.stderr" || rc=$?
   { jq -Rj 'fromjson? | .Output // empty' "$events"; cat "$output.stderr"; } >"$output"
   rm -f "$output.stderr"
   if [ "$rc" != 0 ]; then
