@@ -14,10 +14,11 @@ import (
 )
 
 // TestKeptListenerAnswersNoRoute: deleting the last rule of a VIP:port keeps
-// the fullproxy listener open so a client gets an HTTP error rather than a
-// refused connection. That error names the real state, a listener with no
-// rule, not "model_unavailable" (the cluster report of 2026-10-13, item 4:
-// operators read that as a pool problem and looked for the model's pool).
+// the fullproxy listener open for about 2 s, so a client in that time gets an
+// HTTP error rather than a refused connection. That error names the real
+// state, a listener with no rule, not "model_unavailable" (the cluster
+// report of 2026-10-13, item 4: operators read that as a pool problem and
+// looked for the model's pool).
 // A rule added back on the address takes the kept listener over and serves.
 func TestKeptListenerAnswersNoRoute(t *testing.T) {
 	if mh.zr == nil || mh.dpEbpf == nil {

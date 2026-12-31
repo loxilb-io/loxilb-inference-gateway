@@ -74,9 +74,9 @@ This test validates complete end-to-end mutual TLS (mTLS) functionality in loxil
   that came before it from the same address
 
 ### A rule takes over a kept listener (`validate_takeover.sh`)
-Deleting the last rule of a listener keeps the listener, and an endpoint change on a full proxy
-rule is a remove followed by a create in the data plane. The rule that comes back must be judged
-by its own arguments. The script runs from `validation.sh` while the backends are up:
+Deleting the last rule of a listener keeps the listener for about 2 s, and an endpoint change on
+a full proxy rule is a remove followed by a create in the data plane. The rule that comes back must
+be judged by its own arguments. The script runs from `validation.sh` while the backends are up:
 - On `:2020` (client certificate required, CN pattern): an endpoint is removed, added back, the
   same payload is posted again (`409`), and the rule is deleted and created. After each step a
   trusted client is served on a new connection, and a client with no certificate, with a

@@ -84,6 +84,17 @@ inference-gateway delta is enumerated in detail.
 
 ### Changed
 
+- **A full-proxy listener is closed about 2 s after its last rule is
+  deleted.** Before, it stayed bound and answered `503 no_route` until a rule
+  took the address or the gateway restarted. A new connection is now refused;
+  within the 2 s it still gets the 503, so an update that removes and installs
+  a rule does not refuse clients. Connections already open are treated as
+  before. A rule created after the close opens the listener again, and is
+  refused `400` or `412` if the address or the port is no longer free. To keep
+  an address answering without a backend, keep a rule with no endpoints. TCP
+  only. A closed listener no longer counts in
+  `loxilb_proxy_active_connections`, which counts listening sockets too.
+
 - On a rule with `api_key_auth: required`, a client can send its API key as
   `Authorization: Bearer`, which got 401 before. An `X-Api-Key` value the
   gateway keeps, non-empty and under 256 bytes, decides alone, its refusal is
@@ -685,8 +696,8 @@ inference-gateway delta is enumerated in detail.
   the rules again, until a restart, and rules sharing a listener could not
   differ. Each rule's setting now applies to its own backend connections.
 - **A client connection kept open across a rule's delete no longer reaches
-  the deleted rule's endpoint.** The listener stays after its last rule is
-  deleted, and so do its client connections. A keep-alive HTTP/1.1
+  the deleted rule's endpoint.** Client connections outlive the last rule of
+  their listener. A keep-alive HTTP/1.1
   connection's next request was carried over its existing backend connection
   to the deleted rule's endpoint, without the checks of the rule now on the
   listener (a required API key included), and the same after a replace that
@@ -827,8 +838,9 @@ inference-gateway delta is enumerated in detail.
   requests at once. Workaround: more client connections.
 - A restore on a running gateway removes the rules and adds them again one
   after another. Until it ends, a request whose rule is not there is answered
-  `503`, and a request that two rules of a listener could take is judged by the
-  one that is there. Where the two differ in `api_key_auth`, which only a
+  `503`, or a new connection is refused once the address has had no rule for
+  about 2 s, and a request that two rules of a listener could take is judged by
+  the one that is there. Where the two differ in `api_key_auth`, which only a
   restored configuration can hold, such a request can be served without the
   credential the other rule asks for. Workaround: restore while the gateway
   takes no client traffic.
@@ -848,6 +860,8 @@ inference-gateway delta is enumerated in detail.
 - Over HTTP/2, a malformed or duplicate-key JSON body is still answered 400
   on a rule that does not route by model; over HTTP/1.1 it is passed to the
   backend.
+- An SCTP full-proxy listener is not closed after its last rule is deleted:
+  it stays bound until a rule takes the address or the gateway restarts.
 
 ### Upgrade notes
 

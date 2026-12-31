@@ -303,9 +303,10 @@ else
 fi
 
 # ---------- Step 8: re-create on the same VIP:port with another mode ----------
-# Deleting the last rule on a VIP:port keeps the proxy listener, so a new rule there
-# lands on the surviving listener. It must be paired by its own mode, not the one the
-# deleted rule had: vip $REQ_PORT was request-only above and is response-only now.
+# Deleting the last rule on a VIP:port keeps the proxy listener for about 2 s: a new
+# rule there lands on the surviving listener, or opens it again. It must be paired by
+# its own mode, not the one the deleted rule had: vip $REQ_PORT was request-only above
+# and is response-only now.
 sockmap_section 8 "Re-create vip $REQ_PORT as response-only (was request-only)"
 if sockmap_create_lb_via_api llb1 "$REQ_VIP" "$REQ_PORT" "$EP_PORT_REQ" \
       "31.31.31.1,32.32.32.1" "response" "sockmap-recreated"; then

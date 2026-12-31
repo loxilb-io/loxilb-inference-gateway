@@ -45,7 +45,7 @@ l3h1 (10.10.10.1)
 | T5 | X-Model overrides JSON body | `X-Model: llama-70b` + `{"model":"mistral-7b"}` on port 2020 | `server-llama` |
 | T6 | Concurrent requests | parallel to ports 2020/2021/2022 | separate backends |
 | T7 | Empty X-Model → wildcard | `X-Model: ` on port 2022 | `server-wild` |
-| T8 | Delete rule → 503/404 | delete llama-70b rule, request to port 2020 | HTTP 503 or 404 |
+| T8 | Delete rule → 503, then refused | delete llama-70b rule (the only one on port 2020), request at once and 5 s later, then restore the rule | HTTP 503 + `no_route` at once (the listener stays open for about 2 s), connection refused 5 s later, `server-llama` after the restore |
 | T9 | Slash in model name | `llama/3.1` on port 2021 | 200/404/503 (not 500) |
 | T10 | Wrong case (MISTRAL-7B) | `MISTRAL-7B` on port 2021 | not 200 (case-sensitive) |
 
