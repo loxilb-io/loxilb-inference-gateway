@@ -607,38 +607,6 @@ else
   check "DP-T6k second request reuses the connection → 200" "200/0" "$(echo "$dp6k" | sed -n 2p)"
   check "DP-T6k bad key on the reused connection → 401"     "401/0" "$(echo "$dp6k" | sed -n 3p)"
 
-  # ── DP-T6l: the gate re-run does not cost a backend connection per request ─
-  #
-  # The gate used to re-run only because the request boundary released the
-  # backend leg, so a kept-alive client cost one backend connect per request
-  # (TIME-WAIT toward the backend grew with the request rate). Four admitted
-  # requests on one client connection must ride one backend leg: the
-  # gateway-side TIME-WAIT count toward the backend port may grow by the one
-  # close that ends the connection, never by one per request.
-  echo ""
-  echo "DP-T6l: four requests on one client connection ride one backend leg"
-  tw0=$($hexec llb1 ss -Htan state time-wait '( dport = :8080 )' | wc -l)
-  dp6l=$($hexec l3h1 curl -s -o /dev/null --max-time 8 -w "%{http_code}/%{num_connects}\n" \
-      -H "X-Api-Key: $DP_OPEN_KEY" http://10.10.10.254:2020/ \
-    --next -s -o /dev/null --max-time 8 -w "%{http_code}/%{num_connects}\n" \
-      -H "X-Api-Key: $DP_OPEN_KEY" http://10.10.10.254:2020/ \
-    --next -s -o /dev/null --max-time 8 -w "%{http_code}/%{num_connects}\n" \
-      -H "X-Api-Key: $DP_OPEN_KEY" http://10.10.10.254:2020/ \
-    --next -s -o /dev/null --max-time 8 -w "%{http_code}/%{num_connects}\n" \
-      -H "X-Api-Key: $DP_OPEN_KEY" http://10.10.10.254:2020/)
-  sleep 1
-  tw1=$($hexec llb1 ss -Htan state time-wait '( dport = :8080 )' | wc -l)
-  check "DP-T6l all four requests admitted on one connection" "200/1
-200/0
-200/0
-200/0" "$dp6l"
-  if [[ $((tw1 - tw0)) -le 1 ]]; then
-    echo "  DP-T6l backend TIME-WAIT grew by $((tw1 - tw0)) for four requests (≤ 1) [OK]"
-  else
-    echo "  DP-T6l backend TIME-WAIT grew by $((tw1 - tw0)) for four requests — one backend connect per request [FAILED]"
-    code=1
-  fi
-
   # ── DP-T7: Revoke dp_open key → subsequent request returns 401 ─────────────
   echo ""
   echo "DP-T7: Revoke dp_open key → 401 on next request"
@@ -1878,6 +1846,37 @@ fccheck_eq "FC-T8 backend saw both nonces" "1/1" "$(fc_nonce_hits "$N9")/$(fc_no
 fccheck_eq "FC-T8 both requests on one backend connection" "$(fc_req_field "$N9" conn)" "$(fc_req_field "$N10" conn)"
 fccheck_eq "FC-T8 second body arrived whole" "921600" "$(fc_req_field "$N10" body_bytes)"
 fccheck_one_conn "FC-T8 the pair arrived on one backend connection, at most one new" "$a0" "$N9" "$N10"
+
+# ── DP-T6l: the gate re-run does not cost a backend connection per request
+#
+# The gate used to re-run only because the request boundary released the
+# backend leg, so a kept-alive client cost one backend connect per request.
+# Judged by the backend's own connection numbers: a count of the gateway's
+# closed sockets also holds what the backend pool parked for earlier cases.
+echo ""
+echo "DP-T6l: four requests on one client connection ride one backend leg"
+t6l_n=(); t6l_args=()
+for i in 1 2 3 4; do
+  n=$(fc_nonce); t6l_n+=("$n")
+  t6l_args+=(--next -s -o /dev/null --max-time 8 -w '%{http_code}/%{num_connects}\n'
+    -H "X-Api-Key: $FC_OPEN_KEY" "http://10.10.10.254:2021/$n")
+done
+a0=$(fc_accepts)
+out=$($hexec l3h1 curl "${t6l_args[@]:1}")
+fccheck_eq "DP-T6l all four requests admitted on one connection" "200/1 200/0 200/0 200/0" "$(echo $out)"
+fccheck_one_conn "DP-T6l the four requests arrived on one backend connection, at most one new" "$a0" "${t6l_n[@]}"
+
+# Informational, never scored: where four requests that each close their
+# connection arrived, a case with a backend connection per request.
+t6l_n=()
+a0=$(fc_accepts)
+for i in 1 2 3 4; do
+  n=$(fc_nonce); t6l_n+=("$n")
+  $hexec l3h1 curl -s -o /dev/null --max-time 8 -H 'Connection: close' \
+    -H "X-Api-Key: $FC_OPEN_KEY" "http://10.10.10.254:2021/$n"
+done
+fc_settle
+echo "  INFO (not scored): four requests that each close their connection arrived on $(fc_nonce_conns "${t6l_n[@]}") backend connections, $(( $(fc_accepts) - a0 )) new (the row above needs 1)"
 
 # ── FC-T9: model beyond the prefix, valid key → 413 (cannot bind the model)
 echo ""
