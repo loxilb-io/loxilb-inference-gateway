@@ -30,7 +30,9 @@ every accepted connection is also listed with its peer's address.
 | ABORT-BODY, ABORT-ANSWER | the backend connection of a request its client abandoned carries no later request |
 | CLOSE | an answer with `Connection: close` ends its backend connection |
 | STALE | a parked connection the backend closed is not used |
-| CUT, CUT-GET, CUT-TLS | a backend that closes under a request on a connection from the pool: the client gets 502 on every rule and the request is not sent again, a GET included; on a new connection a plain backend's client still gets the close |
+| CUT, CUT-GET, CUT-TLS | a backend that closes under a request, on a new connection and on one from the pool: the client gets 502 on every rule and the request is not sent again, a GET included |
+| CUT-RST | a backend that resets a new connection after it read the request: the client gets 502 and the request is not sent again |
+| NOT-HTTP-CUT | a client whose first bytes are no HTTP request, whose backend closes with nothing written: the client is sent no HTTP answer |
 | IDLE-CUT | a backend that closes a connection from the pool after its request was answered, while the client keeps its own connection idle: the client is sent no status line |
 | SESSION | the backend connection of the request that bound a session carries no later request |
 | LEARN | two rules alike but for their port, a session header over two endpoints, sel 0 (round robin without the header, a hash of an unbound session id): when the first answer names the session (`X-Session-Id`), the next request with that id, on a connection of its own, reaches the backend that named it, 8 of 8; on the other rule, the answers naming none, the same ids in the same order land on the first request's backend fewer than 8 of 8 |
@@ -90,8 +92,8 @@ request, and a difference of 0 is read 30 s after the last request. They add
 about four minutes to a run.
 
 The pool's table is per relay worker, and the listener does not alternate
-the workers between clients. REUSE-SERIAL, TLS, the ROUTE legs, CUT, CUT-GET
-and CUT-TLS count connections, so they run in an arm with one relay worker:
+the workers between clients. REUSE-SERIAL, TLS, the ROUTE legs, CUT, CUT-GET,
+CUT-TLS, CUT-RST and NOT-HTTP-CUT count connections, so they run in an arm with one relay worker:
 which worker gets a client is not their subject. NOT-HTTP, REPLACE and
 HALF-OPEN run in an arm of their own, one relay worker and an idle time of
 60 s: a circuit breaker stays open for 30 s. The other legs run on two.

@@ -342,6 +342,16 @@ inference-gateway delta is enumerated in detail.
 
 ### Fixed
 
+- HTTP/1.1: on a rule that is not an AI-gateway rule, a client whose
+  plaintext backend closed or reset a new connection before any byte of an
+  answer got a closed connection and no answer - the `502` was sent only for a
+  connection taken from the pool - it now gets the `502 backend_unreachable`
+  that a refused connect gives. The request is not sent again. This applies with
+  `LLB_BACKEND_POOL=0` and to MCP rules too. These answers now count as `5xx`
+  in `loxilb_proxy_http_responses_by_status_total`. A client whose bytes are
+  not HTTP still gets the close. For rules with `sockMapMode` see Known
+  issues. Requires the datapath with loxilb-ebpf-inference-gateway#220.
+
 - A client connection could be closed without an answer, or its request
   answered `502`, at the moment the gateway ended another request itself,
   for example one that had waited too long in the capacity queue - an event
@@ -855,9 +865,11 @@ inference-gateway delta is enumerated in detail.
 - HTTP/1.1: a malformed request head that arrives while an earlier answer on the
   same connection is still being sent ends the connection, and that answer can
   be cut.
-- On a rule that is not an AI-gateway rule, a request whose new backend
-  connection is reset before any answer ends in a closed connection, not a
-  `502`.
+- On a rule with `sockMapMode` `response` or `both`, a request whose backend
+  ends the connection before any answer ends in a closed connection, not a
+  `502`: the kernel carries the answers, and the gateway cannot tell whether
+  one was sent. With `request` this holds from the second request of a client
+  connection on; the first gets the `502`.
 - The TCP keep-alive idle time of a client's connection is set when it is
   accepted, from the first rule created on the listener, and does not follow
   the rule of a later request.

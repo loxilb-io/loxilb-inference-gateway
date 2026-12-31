@@ -1313,7 +1313,7 @@
      "loxilb-ebpf/common/sockproxy_http.c:2910",
      "loxilb-ebpf/common/sockproxy_http.c:8364",
      "loxilb-ebpf/common/sockproxy_http.c:8429",
-     "loxilb-ebpf/common/sockproxy_http.c:11098",
+     "loxilb-ebpf/common/sockproxy_http.c:11097",
      "loxilb-ebpf/common/sockproxy_h2.c:314"
     ],
     "evidence": "runtime evidence 2026-09-14 (E.5 row 'wp2-tpm-20260914', §8 declaration, reviewer confirmed): M03 bed on a build off the BUMPED pin (gw main 81f927d6 / ebpf 8e234fa), image w2live-u24 sha256:78b6c7cb5c40, read back on the container. Arm A: 5 non-streaming requests against a usage-echo backend fixed at usage {30,20} -> delta prompt == 150 and completion == 100 EXACTLY, twice independently. Arm B reproduced the identity at a different admit/deny split (5 admitted -> 150/100; 0 admitted -> 0/0)."
@@ -1330,7 +1330,7 @@
      "loxilb-ebpf/common/sockproxy_http.c:2910",
      "loxilb-ebpf/common/sockproxy_http.c:8364",
      "loxilb-ebpf/common/sockproxy_http.c:8429",
-     "loxilb-ebpf/common/sockproxy_http.c:11098",
+     "loxilb-ebpf/common/sockproxy_http.c:11097",
      "loxilb-ebpf/common/sockproxy_h2.c:314"
     ],
     "evidence": "metric coverage RCA and plan, section A.3; WP-2's red twin is the no-usage backend that drives exactly this branch"
@@ -1346,7 +1346,7 @@
      "loxilb-ebpf/common/sockproxy_http.c:2910",
      "loxilb-ebpf/common/sockproxy_http.c:8403",
      "loxilb-ebpf/common/sockproxy_http.c:8451",
-     "loxilb-ebpf/common/sockproxy_http.c:11127",
+     "loxilb-ebpf/common/sockproxy_http.c:11126",
      "loxilb-ebpf/common/sockproxy_h2.c:378"
     ],
     "evidence": "runtime evidence 2026-09-14 (E.5 row 'wp2-tpm-20260914', §8 declaration, reviewer confirmed): M03 bed on a build off the BUMPED pin (gw main 81f927d6 / ebpf 8e234fa), image w2live-u24 sha256:78b6c7cb5c40, read back on the container. Red twin (M05): usage-echo OFF so every response completes without a usage object -> delta{t-est} == 3 EXACTLY, one per completed response, while the exact branch's delta{t-tpm} stayed 0 across the same twin. This is the counter half of W2-1; its CHARGING half is still open by decision -- the estimate net is SSE-only (sockproxy_http.c:1871/1889/1904), so the same three responses charged nothing (delta estimated == 0, delta consumed == 0)."
