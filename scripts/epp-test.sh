@@ -11,9 +11,12 @@
 #             through a VIP to a fake EPP and fake backends. Needs root, jq
 #             and a built loxilb-ebpf tree (make). The remote-backend test also
 #             needs ip, tc and the netem qdisc; it skips without them.
-#   all       both (the default).
+#   listener  the same in-process data plane: what a full-proxy listener and
+#             its client connections do when its last rule is deleted. Needs
+#             what the datapath lane needs.
+#   all       all three (the default).
 #
-# Usage: scripts/epp-test.sh [unit|datapath|all]
+# Usage: scripts/epp-test.sh [unit|datapath|listener|all]
 #        sudo -E env "PATH=$PATH" scripts/epp-test.sh datapath
 set -u
 
@@ -50,28 +53,33 @@ unit_lane() {
     env CGO_ENABLED=0 go build -o /dev/null ./cmd/epp-probe
 }
 
-datapath_lane() {
-  echo "==== epp datapath (root, in-process eBPF + sockproxy) ===="
+# What a lane on the in-process data plane needs. Sets CGO_LDFLAGS and bust.
+datapath_ready() {
   if [ "$(id -u)" != 0 ]; then
-    fail "the datapath lane needs root (sudo -E env \"PATH=\$PATH\" $0 datapath)"
-    return
+    fail "the $1 lane needs root (sudo -E env \"PATH=\$PATH\" $0 $1)"
+    return 1
   fi
   local lib="$ROOT/loxilb-ebpf/kernel/libloxilbdp.a"
   if [ ! -f "$lib" ]; then
     fail "loxilb-ebpf is not built ($lib missing): run make first"
-    return
+    return 1
   fi
   if ! command -v jq >/dev/null; then
-    fail "the datapath lane needs jq to read the go test -json results"
-    return
+    fail "the $1 lane needs jq to read the go test -json results"
+    return 1
   fi
-  # The C side of the EPP stage: rule words reach the proxy pool.
-  run "C unit test_epp" make -C loxilb-ebpf/common test_epp
-
   # Link against the submodule's libbpf, never a stale system one (R10), and
   # relink when the C library changed: Go's build cache does not see it.
   export CGO_LDFLAGS="-L$ROOT/loxilb-ebpf/libbpf/src/build/usr/lib64 ${CGO_LDFLAGS:-}"
-  local bust; bust="$(stat -c %Y "$lib")"
+  bust="$(stat -c %Y "$lib")"
+}
+
+datapath_lane() {
+  echo "==== epp datapath (root, in-process eBPF + sockproxy) ===="
+  datapath_ready datapath || return
+  # The C side of the EPP stage: rule words reach the proxy pool.
+  run "C unit test_epp" make -C loxilb-ebpf/common test_epp
+
   # The body-policy cases must run, including the one-worker refusal test.
   # Do not inherit a developer's body limit for the default arm. Each arm is
   # a fresh process, since the effective limit is cached at startup.
@@ -138,11 +146,41 @@ datapath_lane() {
 
 }
 
+listener_lane() {
+  echo "==== full-proxy listener (root, in-process eBPF + sockproxy) ===="
+  datapath_ready listener || return
+  local names='Test(Held|KeptListener|Listener(Closed|Recreated|Reopen))'
+  local output="${LOG%.log}.listener.log" events="${LOG%.log}.listener.json"
+  local rc=0 wanted passes missing
+  # The default number of proxy workers, as the gateway runs.
+  env -u LLB_PROXY_WORKERS go test -json -count=1 -ldflags="-X=main.eppbust=$bust" \
+    -run "TestMain|^$names" ./pkg/loxinet/ >"$events" 2>"$output.stderr" || rc=$?
+  { jq -Rj 'fromjson? | .Output // empty' "$events"; cat "$output.stderr"; } >"$output"
+  rm -f "$output.stderr"
+  if [ "$rc" != 0 ]; then
+    fail "listener tests (full log: $output)"
+    tail -60 "$output"
+    return
+  fi
+  # go test is also green when tests were skipped because the harness did not
+  # start: every test the source has under these names must have passed.
+  wanted="$(sed -nE "s/^func ($names[A-Za-z0-9_]*)\(.*/\1/p" pkg/loxinet/*_test.go | sort)"
+  passes="$(jq -Rr 'fromjson? | select(.Action == "pass" and .Test) | .Test' "$events" | sort)"
+  missing="$(comm -23 <(printf '%s\n' "$wanted") <(printf '%s\n' "$passes"))"
+  if [ -z "$wanted" ] || [ -n "$missing" ]; then
+    fail "listener tests that did not pass (full log: $output)"
+    printf '%s\n' "$missing"
+    return
+  fi
+  pass "listener tests: $(grep -c . <<<"$wanted") passed; log: $output"
+}
+
 case "$LANE" in
   unit) unit_lane ;;
   datapath) datapath_lane ;;
-  all) unit_lane; datapath_lane ;;
-  *) echo "usage: $0 [unit|datapath|all]" >&2; exit 2 ;;
+  listener) listener_lane ;;
+  all) unit_lane; datapath_lane; listener_lane ;;
+  *) echo "usage: $0 [unit|datapath|listener|all]" >&2; exit 2 ;;
 esac
 
 if [ "$FAILED" = 0 ]; then rm -f "$LOG"; fi
