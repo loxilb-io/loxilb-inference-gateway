@@ -79,15 +79,23 @@ for v in "policy 2101 plain" "nopolicy 2102 plain" "tls12 2103 tls12" "tls13 210
   done
 done
 
-echo "--- AB: a complete request and one the gateway cannot frame, in one write: refused whole"
+echo "--- AB: a complete request and one the gateway cannot frame, in one write: with a policy refused whole,"
+echo "        without one the first is answered, then the 400 and the close"
 for v in "policy 2101" "nopolicy 2102"; do
   set -- $v
   ev_reset 8110
   r=$(client $2 a_then_bad); sleep 0.5
   echo "    AB $1: $r"
-  chk "AB-$1" "client answers" "[400]" "$(field "$r" statuses)"
-  chk "AB-$1" "the connection is closed" true "$(field "$r" closed)"
-  chk "AB-$1" "requests at the backend (the first is not forwarded either)" 0 "$(ev_count 8110 '"line"')"
+  if [ "$1" = nopolicy ]; then
+    chk "AB-$1" "client answers" "[200,400]" "$(field "$r" statuses)"
+    chk "AB-$1" "the connection is closed" true "$(field "$r" closed)"
+    chk "AB-$1" "requests at the backend" 1 "$(ev_count 8110 '"line"')"
+    chk "AB-$1" "it is the complete one" "GET /allowed" "$(ev_lines 8110)"
+  else
+    chk "AB-$1" "client answers" "[400]" "$(field "$r" statuses)"
+    chk "AB-$1" "the connection is closed" true "$(field "$r" closed)"
+    chk "AB-$1" "requests at the backend (the first is not forwarded either)" 0 "$(ev_count 8110 '"line"')"
+  fi
 done
 
 echo "--- KA: /admin as request 2 of a kept connection on a policy listener"
@@ -124,7 +132,10 @@ chk SC "the backend saw" "GET /stream" "$(ev_lines 8110)"
 echo "--- RW: a refusal while the /stream answer is owed; a valid GET /window follows it"
 # bad = a request the gateway cannot frame; deny = GET /admin, the policy's REJECT.
 # The backend reads a connection's next request only once the 3 s stream is
-# written, so the count waits 3 s after the client is done.
+# written, so the count waits 3 s after the client is done. Without a policy
+# the refusal waits for the owed answer: the stream ends whole, then the 400
+# and the close. "From the refusal" is from just before the client writes it,
+# 0.8 s into the 3 s stream.
 for v in "policy 2131 plain no" "tls13 2133 tls13 no" "hold 2135 plain yes" "nopolicy 2137 plain no"; do
   set -- $v; var=$1; port=$2; m=$3; hold=$4
   kinds="bad deny"; [ "$var" = nopolicy ] && kinds="bad"
@@ -140,6 +151,12 @@ for v in "policy 2131 plain no" "tls13 2133 tls13 no" "hold 2135 plain yes" "nop
         chk "$id" "stream parts received (finished)" 6 "$(field "$r" parts)"
         chk "$id" "stream terminator received" true "$(field "$r" terminator)"
         chk_le "$id" "seconds from the refusal to the close (after the owed answer)" 5 "$(field "$r" closed_after_refusal_s)"
+      elif [ "$var" = nopolicy ]; then
+        chk "$id" "stream parts received (finished)" 6 "$(field "$r" parts)"
+        chk "$id" "stream terminator received" true "$(field "$r" terminator)"
+        chk "$id" "client answers: the stream, then the refusal" "[200,400]" "$(field "$r" statuses)"
+        chk_le "$id" "seconds from the refusal to the close (after the owed answer)" 5 "$(field "$r" closed_after_refusal_s)"
+        chk_le "$id" "seconds from the arrival of the 400 to the close" 1 "$(field "$r" closed_after_400_s)"
       else
         chk_le "$id" "seconds from the refusal to the close" 1 "$(field "$r" closed_after_refusal_s)"
       fi
@@ -239,8 +256,9 @@ done
 echo "--- KR: a capacity refusal and the requests around it; a deadline per waiting head; the buffer bound"
 chk RULE "KR plain :2078" 200 "$(raw_rule "$(svc 2078 8110 "$HA")")"
 chk RULE "KR AI gateway, ceiling 1, no queue :2079" 200 "$(raw_rule "$(svc 2079 8110 "$HA,\"model_name\":\"rs-model\",\"sse_mode\":true,\"fc_mode\":\"enforce\",\"fc_max_outstanding\":1,\"fc_max_queue_depth\":0")")"
-# :2080 and :2081 have no host, path or model: a read that carries more than
-# one request is served there, and refused 400 on :2079 and :2055.
+# :2080 and :2081 have no host, path or model. :2081's rule is no AI-gateway
+# rule: what a read carries goes on together there. On the others the requests
+# of a read are taken one at a time.
 chk RULE "KR AI gateway, no host or model, ceiling 1, no queue :2080" 200 "$(raw_rule "$(svc 2080 8110 ',"sse_mode":true,"fc_mode":"enforce","fc_max_outstanding":1,"fc_max_queue_depth":0')")"
 chk RULE "KR no host, header deadline 3 s :2081" 200 "$(raw_rule "$(svc 2081 8110 ',"timeoutTcpInspect":3000')")"
 sleep 2
@@ -249,23 +267,23 @@ chk "KR-sep" "a lone refused request: 429 first, the connection kept, request 3 
   "$(echo "$r" | jq -r '"\(.status_at[0][0]) \(.closed_at) \(.status_at[-1][0])"')"
 for f in same samepart sametail tail; do
   r=$(client 2080 "keptseq:$f:$EVS" plain); echo "    KR $f: $(echo "$r" | jq -c '{status_at,closed_at,reached}')"
-  chk "KR-$f" "request 2 in the buffer behind the refusal: 429, then the close, request 2 never at a backend" "429 true false" \
-    "$(echo "$r" | jq -r '"\(.status_at[0][0]) \(.closed_at != null and .closed_at < 6) \(any(.reached[]; . == "-r2"))"')"
+  chk "KR-$f" "request 2 in the read that ends the refused request: refused on its own (the ceiling is still taken), request 3 answered, the connection kept" "[429,429,200] null false" \
+    "$(echo "$r" | jq -r '"\([.status_at[][0]] | tojson) \(.closed_at) \(any(.reached[]; . == "-r2"))"')"
   sleep 4
 done
 r=$(client 2079 "keptseq:same:$EVS" plain); echo "    KR same, a listener that routes each request: $(echo "$r" | jq -c '{status_at,closed_at,reached}')"
-chk "KR-same-route" "request 2 in request 1's read, on a listener that routes each request: 400, then the close, request 2 never at a backend" "400 true false" \
-  "$(echo "$r" | jq -r '"\(.status_at[0][0]) \(.closed_at != null and .closed_at < 6) \(any(.reached[]; . == "-r2"))"')"
+chk "KR-same-route" "the same on a listener that routes each request" "[429,429,200] null false" \
+  "$(echo "$r" | jq -r '"\([.status_at[][0]] | tojson) \(.closed_at) \(any(.reached[]; . == "-r2"))"')"
 sleep 4
 r=$(client 2079 "capowed2:later:$EVS" plain); echo "    KR owed: $(echo "$r" | jq -c '{holder,status_at,closed_at,reached}')"
-chk "KR-owed" "refused while request 1's answer is owed: the 429, then request 1's answer, the connection not closed by the refusal" "[429,200] true" \
-  "$(echo "$r" | jq -r '"\([.status_at[][0]] | tojson) \(.closed_at == null or .closed_at > 5)"')"
+chk "KR-owed" "a request sent while request 1's answer is owed waits for it and is served; request 1 keeps its unit, so another connection gets the 429" "[200,200] true [429]" \
+  "$(echo "$r" | jq -r '"\([.status_at[][0]] | tojson) \(.closed_at == null or .closed_at > 5) \(.holder | tojson)"')"
 for i in 1 2; do
   r=$(client 2081 "hdclk:a:0.7:$EVS" plain); echo "    KR head B behind head A: $(echo "$r" | jq -c '{status_at,closed_at}')"
   chk "KR-clock-$i" "head A over 2.5 s, head B 1 s after it began: both answered" "[200,200]" "$(echo "$r" | jq -c '[.status_at[][0]]')"
 done
 r=$(client 2055 "hdclk:a:0.7:$EVS" plain); echo "    KR head B behind head A, a listener that routes each request: $(echo "$r" | jq -c '{status_at,closed_at}')"
-chk "KR-clock-route" "the rest of head A and the first bytes of head B in one read, on a listener that routes each request: 400" "[400]" "$(echo "$r" | jq -c '[.status_at[][0]]')"
+chk "KR-clock-route" "the rest of head A and the first bytes of head B in one read, on a listener that routes each request: both answered" "[200,200]" "$(echo "$r" | jq -c '[.status_at[][0]]')"
 r=$(client 2055 slowbody:16 plain); echo "    KR slow body: $r"
 chk "KR-slowbody" "a 40-byte body over 10 s: answered" "[200]" "$(echo "$r" | jq -c .statuses)"
 for tr in 0 1; do
@@ -536,7 +554,7 @@ ff FF-pipebody    2151 pipebody   plain "[200,200,200]" "POST /ff1 $R FB|POST /f
 ff FF-pipepart    2151 pipepart   plain "[200,200]"     "GET /ff1 $R $E0|POST /ff2 $R FB"
 ff FF-pipepart2   2151 pipepart2  plain "[200,200,200]" "GET /ff1 $R $E0|POST /ff2 $R FB|GET /ff3 $R $E0"
 ff FF-pipepart3   2151 pipepart3  plain "[200,200,200]" "GET /ff1 $R $E0|POST /ff2 $R FB|GET /ff3 $R $E0"
-ff FF-pipe-route  2141 pipe       plain "[400]"         ""
+ff FF-pipe-route  2141 pipe       plain "[200,200]"     "GET /ff1 $R $E0|GET /ff2 $R $E0"
 ff FF-chunkwrites 2141 chunkwrites plain "[200]"        "POST /ff1 $R FB"
 ff FF-kachunk     2141 kachunk    plain "[200,200]"     "GET /ff1 $R $E0|POST /ff2 $R FB"
 ff FF-tls-first   2143 first      tls12 "[200]"         "GET /ff1 $RS $E0"

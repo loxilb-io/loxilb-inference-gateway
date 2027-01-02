@@ -5,8 +5,9 @@ It numbers the connections it accepts and writes one receipt per request:
 request id, endpoint name, connection number, status, "key": the first
 12 hex digits of the SHA-256 of an X-Api-Key header that arrived, and
 "bearer": the same of an Authorization header, "body": the same of the
-request's body, and "objective" and "fairness": the x-llm-d-inference-objective and
-x-llm-d-inference-fairness-id headers that arrived. Bytes that are no HTTP
+request's body (of a chunked one without its chunk lines), and "objective" and "fairness": the x-llm-d-inference-objective and
+x-llm-d-inference-fairness-id headers that arrived, "auth_tenant" and
+"priority": the X-Auth-Tenant and X-Vllm-Priority ones. Bytes that are no HTTP
 request leave a line with "event": "bad" and the request id "-" ("-cut" when the
 connection was then closed with nothing written). A second line, with
 "event": "head", is written when a request's head has been read, before its
@@ -32,6 +33,13 @@ Before the last event it waits as long as the X-Mock-Stream-Ms header says,
 and it reports its token usage (11 prompt, 7 completion) in an event of its
 own only when the body that arrived asks for it
 (stream_options.include_usage). Its receipt carries "stream": true.
+
+Request headers of the HOLD rows: X-Mock-Tick (the stream sends an event every
+100 ms while it waits, so a backend connection that was closed is noticed),
+X-Mock-Close (the answer says "Connection: close"), X-Mock-End-Ms (the answer
+does not say so, and the connection is closed that long after it), X-Mock-Pad
+(that many bytes more in the answer), X-Mock-Usage (the JSON answer reports
+the token usage a stream reports).
 
 Control (GET, answered on the same port):
   /health                  200
@@ -145,7 +153,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _stream(self, rec, hold_ms, usage, close=False):
+    def _stream(self, rec, hold_ms, usage, close=False, tick=False):
         """the answer as a stream of events, each a chunk of its own"""
         def event(d):
             ev = b"data: " + (d if isinstance(d, bytes) else json.dumps(d).encode()) + b"\n\n"
@@ -161,7 +169,11 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         for i in range(3):
             event(dict(rec, choices=[{"index": 0, "delta": {"content": "t%d" % i}}]))
-        if hold_ms:
+        end = time.time() + hold_ms / 1000.0
+        while tick and time.time() < end:
+            event({"choices": [{"index": 0, "delta": {"content": "."}}]})
+            time.sleep(0.1)
+        if hold_ms and not tick:
             time.sleep(hold_ms / 1000.0)
         event({"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]})
         if usage:
@@ -202,7 +214,8 @@ class Handler(BaseHTTPRequestHandler):
             rec["pp2"] = self.pp2
         if self.headers.get("X-Api-Key") is not None:
             rec["key"] = hashlib.sha256(self.headers["X-Api-Key"].encode()).hexdigest()[:12]
-        for field, name in (("objective", "x-llm-d-inference-objective"), ("fairness", "x-llm-d-inference-fairness-id")):
+        for field, name in (("objective", "x-llm-d-inference-objective"), ("fairness", "x-llm-d-inference-fairness-id"),
+                            ("auth_tenant", "X-Auth-Tenant"), ("priority", "X-Vllm-Priority")):
             if self.headers.get(name) is not None:
                 rec[field] = self.headers[name]
         if self.headers.get("Authorization") is not None:
@@ -210,6 +223,21 @@ class Handler(BaseHTTPRequestHandler):
         record(dict(rec, event="head"))
         n = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(n) if n else b""
+        if "chunked" in self.headers.get("Transfer-Encoding", "").lower():
+            n = 1              # not whole before its last chunk
+            while True:
+                try:
+                    size = int(self.rfile.readline().split(b";")[0], 16)
+                except ValueError:
+                    break
+                part = self.rfile.read(size)
+                if len(part) < size or not self.rfile.readline():
+                    break
+                body += part
+                if size == 0:
+                    n = 0
+                    break
+            n += len(body)
         if len(body) < n:
             self.close_connection = True
             return
@@ -237,6 +265,7 @@ class Handler(BaseHTTPRequestHandler):
             if close:
                 arms["close"] -= 1
             delay = arms["delay"].pop(0) if arms["delay"] else 0
+        close = close or self.headers.get("X-Mock-Close") is not None
         # X-Mock-Delay-Ms: this request's answer waits that long first
         delay = delay or int(self.headers.get("X-Mock-Delay-Ms", "0") or 0)
         if delay:
@@ -250,7 +279,8 @@ class Handler(BaseHTTPRequestHandler):
             rec["stream"] = True
             try:
                 self._stream(rec, int(self.headers.get("X-Mock-Stream-Ms", "0") or 0),
-                             isinstance(opts, dict) and opts.get("include_usage") is True, close=close)
+                             isinstance(opts, dict) and opts.get("include_usage") is True, close=close,
+                             tick=self.headers.get("X-Mock-Tick") is not None)
                 record(dict(rec, status=200))
             except OSError:
                 record(dict(rec, status=0))
@@ -259,10 +289,18 @@ class Handler(BaseHTTPRequestHandler):
         try:
             # X-Issue-Session: the answer names that session (X-Session-Id);
             # X-Mock-Answer-Key: the answer carries that value as X-Api-Key
-            self._send(200, json.dumps(rec).encode(), close=close,
+            ans = dict(rec)
+            if self.headers.get("X-Mock-Usage"):
+                ans["usage"] = {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18}
+            if self.headers.get("X-Mock-Pad"):
+                ans["pad"] = "x" * int(self.headers["X-Mock-Pad"])
+            self._send(200, json.dumps(ans).encode(), close=close,
                        session=self.headers.get("X-Issue-Session"),
                        key=self.headers.get("X-Mock-Answer-Key"))
             record(dict(rec, status=200))
+            if self.headers.get("X-Mock-End-Ms"):
+                time.sleep(int(self.headers["X-Mock-End-Ms"]) / 1000.0)
+                self.close_connection = True
         except OSError:
             record(dict(rec, status=0))
             self.close_connection = True

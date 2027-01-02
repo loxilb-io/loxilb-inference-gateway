@@ -67,9 +67,9 @@ Cases:
                      requests reached a backend
   slowbody:<wait>    a POST whose 40-byte body comes one byte every 0.25 s
   capowed2:<later|same>:<events>
-                     request 1 held 3 s at the backend; request 2 on the
-                     same connection is refused at a ceiling of one while
-                     request 1's answer is owed
+                     request 1 held 3 s at the backend under a ceiling of
+                     one; request 2 on the same connection is sent while
+                     request 1's answer is owed, then a request on another
   hdclk:a:<offset>:<events>
                      head A over 2.5 s; the read that ends it begins head B,
                      which ends 1 s later (deadline 3 s)
@@ -115,15 +115,18 @@ def conn():
     return s
 
 
-def drain(s, wait):
+def drain(s, wait, mark=b"", at=None):
+    """Reads until the close or for wait seconds. at, when given, gets the times at which mark had arrived and the close was seen."""
     s.settimeout(0.3); got = b""; t = time.time() + wait; closed = False
     while time.time() < t:
         try:
             d = s.recv(65536)
             if not d: closed = True; break
             got += d
+            if at is not None and mark in got: at.setdefault("mark", time.time())
         except socket.timeout: pass
         except (ConnectionError, ssl.SSLError): closed = True; break
+    if at is not None and closed: at["close"] = time.time()
     return got, closed
 
 
@@ -238,10 +241,11 @@ elif case.startswith("window:"):
             s.sendall(win)
     except (ConnectionError, ssl.SSLError):
         pass
-    rest, closed = drain(s, lim)
+    at = {}; rest, closed = drain(s, lim, b"HTTP/1.1 400 ", at)
     got = first + rest
     out.update({"parts": got.count(b"data: part"), "terminator": b"0\r\n\r\n" in got, "statuses": stat(got),
-                "closed": closed, "closed_after_refusal_s": round(time.time() - tr, 1) if closed else None})
+                "closed": closed, "closed_after_refusal_s": round(time.time() - tr, 1) if closed else None,
+                "closed_after_400_s": round(at["close"] - at["mark"], 2) if len(at) == 2 else None})
 elif case == "ka_admin":
     s = conn(); s.sendall(("GET /allowed HTTP/1.1\r\n" + H + "\r\n").encode()); a, _ = drain(s, 1)
     try:
@@ -250,8 +254,10 @@ elif case == "ka_admin":
         b, closed = b"", True
     out.update({"statuses": stat(a) + stat(b), "closed": closed})
 elif case == "a_then_bad":
-    out.update(one(("GET /allowed HTTP/1.1\r\n" + H + "X-Smuggled: a-first\r\n\r\n").encode() +
-                   b"XYZ /admin HTTP/1.1\r\n\r\n"))
+    s = conn(); s.sendall(("GET /allowed HTTP/1.1\r\n" + H + "X-Smuggled: a-first\r\n\r\n").encode() +
+                          b"XYZ /admin HTTP/1.1\r\n\r\n")
+    got, closed = drain(s, 3)
+    out.update({"statuses": stat_all(got), "closed": closed, "bytes": len(got)})
 elif case.startswith("sweep:"):
     _, row, evs = case.split(":", 2)
     ROWS = {  # path and headers of the row (Host first unless the row sets it)
@@ -840,7 +846,7 @@ elif case.startswith("keptseq:"):
             d = s.recv(65536)
             if not d: closed = round(time.time() - t0, 2); break
             got += d
-            for st_ in stat(d): st_times.append([st_, round(time.time() - t0, 2)])
+            for st_ in stat_all(got)[len(st_times):]: st_times.append([st_, round(time.time() - t0, 2)])
         except socket.timeout: pass
         except (ConnectionError, ssl.SSLError): closed = round(time.time() - t0, 2); break
     th.join(); time.sleep(0.5); new = records(evs, before)
@@ -870,10 +876,9 @@ elif case.startswith("slowbody:"):
 elif case.startswith("capowed2:"):
     # capowed2:<later|same>:<events>: request 1 (chat, held 3 s) takes the
     # ceiling of one. Request 2's head and half its body (later: at 0.5 s;
-    # same: in request 1's write) - its begin hands request 1's unit back -
-    # then at 0.8 s another connection's request (held 1 s) takes the unit,
-    # and at 1.2 s the rest of request 2's body: request 2 is refused at the
-    # ceiling while request 1's answer is owed.
+    # same: in request 1's write) wait for request 1's answer, so request 1
+    # keeps its unit: at 0.8 s another connection's request is refused at the
+    # ceiling. At 1.2 s the rest of request 2's body.
     _, kmode, evs = case.split(":", 2)
     t = ntag("cq" + kmode); before = {f: nlines(f) for f in evs.split(",")}
     import threading
@@ -899,7 +904,7 @@ elif case.startswith("capowed2:"):
             d = s.recv(65536)
             if not d: closed = round(time.time() - t0, 2); break
             got += d
-            for st_ in stat(d): st_times.append([st_, round(time.time() - t0, 2)])
+            for st_ in stat_all(got)[len(st_times):]: st_times.append([st_, round(time.time() - t0, 2)])
         except socket.timeout: pass
         except (ConnectionError, ssl.SSLError): closed = round(time.time() - t0, 2); break
     th.join(); time.sleep(0.5); new = records(evs, before)

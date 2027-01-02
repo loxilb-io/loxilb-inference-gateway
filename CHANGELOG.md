@@ -104,25 +104,32 @@ inference-gateway delta is enumerated in detail.
   backend. The message of the 401 reads
   `Missing or invalid API key (X-Api-Key, or Authorization: Bearer)`;
   its code `invalid_api_key` is unchanged. `apikey-or-jwt` still reads an API
-  key from `X-Api-Key` only. HTTP/1.1: a read that carries more than one
-  request (pipelining) is refused `400`, and the connection closed, when the
-  Bearer value was the key of one of them; such a client sends its next
-  request after the answer. A request of the read that the gate itself
-  refuses gets that answer first, such as `401` or `403`. Requires the
-  datapath with
+  key from `X-Api-Key` only. Requests sent together (HTTP/1.1 pipelining)
+  are each checked with their own credential; for the listeners that still
+  refuse them, see the next entry. Requires the datapath with
   loxilb-ebpf-inference-gateway#215.
 
-- HTTP/1.1, on a rule that declares `api_key_auth`: a read that carries more
-  than one request (pipelining) is refused `400`, and the connection closed,
-  on a rule with `jwt` or `apikey-or-jwt`; on one that forwards network
-  identity or has `fc_llmd_headers` on; and on an AI-gateway rule while
-  request objectives or classes are configured. With `required` it is also
-  refused when the body of the last request has not all arrived in that read,
-  so the answer depends on how the requests arrive; a request of the read
-  that the gate itself refuses gets that answer first. v0.9.9.2 served these
-  reads. One request at a time is served as before; such a client sends its
-  next request after the answer. Requires the datapath with
+- HTTP/1.1, on a rule that declares `api_key_auth`, on a listener that does
+  not take requests one at a time (the first entry under Fixed says which): a
+  read that carries more than one request (pipelining) is refused `400`, and
+  the connection closed, on a rule with `jwt` or `apikey-or-jwt`; on one that
+  forwards network identity or has `fc_llmd_headers` on; and on an AI-gateway
+  rule while request objectives or classes are configured. With `required` it
+  is also refused when a Bearer value was the key of one of the requests, or
+  when the body of the last request has not all arrived in that read, so the
+  answer depends on how the requests arrive; a request of the read that the
+  gate itself refuses gets that answer first. v0.9.9.2 served these reads. One
+  request at a time is served as before; such a client sends its next request
+  after the answer. Requires the datapath with
   loxilb-ebpf-inference-gateway#215.
+
+- HTTP/1.1, on an AI-gateway rule: requests a client sends before the earlier
+  answers have arrived run one after another on that connection. Two could run
+  at once before. With prefix-affinity routing they use it and learn, and are
+  no longer counted under the reason `pipelined`. A client that wants them to
+  run at once opens more connections. For the listeners this applies to, see
+  the first entry under Fixed. Requires the datapath with
+  loxilb-ebpf-inference-gateway#221.
 
 - A request whose token reservation (prompt estimate plus `max_tokens`) is
   larger than a token quota can ever hold is answered
@@ -234,8 +241,8 @@ inference-gateway delta is enumerated in detail.
   connection keeps its backend connection while its requests stay on one
   rule. A listener with a single rule and no host, path or model, HTTP/2,
   and a connection switched to another protocol are unchanged. Pipelined
-  requests on such a listener: see Known issues. Requires the datapath at
-  `b31cf1f`.
+  requests on such a listener: see the first entry under Fixed. Requires the
+  datapath at `b31cf1f`.
 
 - `sockMapMode` `both` and `request` are refused (`400`) on a listener
   whose rules route each request, and so is a new rule on a listener where
@@ -285,21 +292,26 @@ inference-gateway delta is enumerated in detail.
   kept connection can be decided on values captured from an earlier
   request of that connection. No fix is planned (see Deprecated).
 
-- A request followed in the same read by the start of another is answered
-  once the second head is complete; if it never completes, the connection
-  closes at the header deadline. On an AI-gateway rule such a read was
-  answered 503 at once.
+- A request followed in the same read by the start of another: on a listener
+  that takes requests one at a time (see the first entry under Fixed) it is
+  answered at once. On any other it is answered once the second head is
+  complete. If that head never completes, the connection closes at the header
+  deadline. On an AI-gateway rule such a read was answered 503 at once.
 
-- A capacity 429 or a flow-control shed keeps the connection only when no
-  later request is already buffered; otherwise the connection closes after
-  the refusal.
+- A capacity 429 or a flow-control shed keeps the connection, and a later
+  request already buffered is handled on its own. On a listener that does not
+  take requests one at a time (see the first entry under Fixed) the
+  connection closes after the refusal when one is buffered.
 
 - Bytes shaped like an HTTP response, sent by a client, are refused with 400
   on AI-gateway and MCP rules and relayed on other rules that have no L7
   policy.
 
-- A read holding a request followed by one whose head is refused ends the
-  connection without an answer; with an L7 policy it is refused with 400.
+- A read holding a request followed by one whose head is refused: on a
+  listener that takes requests one at a time (see the first entry under Fixed)
+  the first is answered, then the second gets its 400 and the connection
+  closes. On any other the connection ends without an answer; with an L7
+  policy the read is refused with 400.
 
 - A kept connection whose backend connection ends while the client is still
   sending its next request head is closed without an answer.
@@ -342,6 +354,22 @@ inference-gateway delta is enumerated in detail.
 
 ### Fixed
 
+- HTTP/1.1: a client that sent its next request before the answer to the one
+  before had arrived (pipelining) got a `400` and a closed connection, or no
+  answer to the second when it was for another rule or model, or the second
+  request's refusal in place of the first one's answer, or a stream cut in the
+  middle - the gateway handled what one read held together, and a later request
+  while an answer was still owed - each request now waits until the answer
+  before it is out, and is then checked, routed and answered on its own, its
+  own refusal included. This holds on a listener with an AI-gateway rule, one
+  whose rules route each request (more than one full-proxy rule on the
+  VIP:PORT, or a rule with a `host`, `path_prefix` or `model_name`), and one
+  with a rule that forwards network identity. It does not hold on a listener
+  that has a prefill/decode rule, an MCP rule, a rule with `sockMapMode` on or
+  an L7 policy, nor on a plain listener with one rule and no host, path or
+  model: see Known issues. Requires the datapath with
+  loxilb-ebpf-inference-gateway#221.
+
 - HTTP/1.1: on a rule that is not an AI-gateway rule, a client whose
   plaintext backend closed or reset a new connection before any byte of an
   answer got a closed connection and no answer - the `502` was sent only for a
@@ -380,8 +408,9 @@ inference-gateway delta is enumerated in detail.
 - HTTP/1.1, on a rule that declares `api_key_auth`: when one read carried
   several requests, `X-Api-Key` was removed from the first only and the
   others took theirs to the backend. It is now removed from each. Changed
-  against v0.9.9.2: a read with more than 64 requests on such a rule is not
-  forwarded, and its connection is closed without an answer; it was served
+  against v0.9.9.2, on a listener that does not take requests one at a time
+  (see the first entry): a read with more than 64 requests on such a rule is
+  not forwarded, and its connection is closed without an answer; it was served
   before. Known limitation: on a `disabled` rule without `sse_mode`, a read
   that begins inside a request's body is relayed as before, and the
   `X-Api-Key` of a later request in it is not removed; nor is that of a
@@ -430,9 +459,11 @@ inference-gateway delta is enumerated in detail.
   one before was complete, and named another model in it (or named none in the
   first), got the first answer cut off and no answer to the second - the
   backend connection was given up for the new model while the answer was still
-  coming - the first answer now arrives whole if the next request passes
-  admission; the connection then ends and the second request is to be sent
-  again.
+  coming - the first answer now arrives whole, and the second request is then
+  answered on its own. On a listener that does not take requests one at a time
+  (see the first entry) the first answer arrives whole if the next request
+  passes admission; the connection then ends and the second request is to be
+  sent again.
 
 - Over HTTP/2, every new request on a long-lived client connection that needed
   another backend connection was reset after about 30 replacements of the
@@ -734,8 +765,9 @@ inference-gateway delta is enumerated in detail.
   answer, or answered `413 request_body_too_large` on an AI-gateway service.
   The connection carries the next request after it, and a trailer reaches
   the backend. A next request in the same write as the end of the body is
-  carried on a listener with a single rule and no host, path or model, and
-  refused `400` on one whose rules route each request (see Known issues).
+  answered after it. On a listener that has a prefill/decode rule, an MCP
+  rule, a rule with `sockMapMode` on or an L7 policy, and whose rules route
+  each request, it is refused `400` (see Known issues).
   A chunk the client frames wrongly after the body has started closes the
   connection. A chunked form and a chunked JSON body that is not an object
   are still buffered and keep that limit on a listener where a rule reads
@@ -806,29 +838,45 @@ inference-gateway delta is enumerated in detail.
   requests to its log, a caller's full API key among them, sent as
   `X-Api-Key` or as `Authorization: Bearer`. The default level is `info`;
   treat a debug log as a secret.
-- HTTP/1.1, on a rule with `api_key_auth: required`: the audit record of the
+- HTTP/1.1, on a rule with `api_key_auth: required` on a listener that
+  refuses pipelined requests (see the next entry): the audit record of the
   `400` for a read with several requests names one of them, not only the
   connection. It holds the tenant, key and user of the last request; when the
   body of that one had not all arrived, it holds the tenant of the request
   before it, and no key or user.
 
-- HTTP/1.1, on a listener whose rules route each request (more than one
-  full-proxy rule on the VIP:PORT, or a rule with a `host`, `path_prefix`
-  or `model_name`): a read that carries more than one request (two
-  requests, or the end of one and the start of the next) is refused `400`,
-  as on a listener with an L7 policy, instead of each request being
-  answered in order. To be closed in this release.
+- HTTP/1.1, on a listener that has a prefill/decode rule, an MCP rule, a rule
+  with `sockMapMode` on or an L7 policy, requests sent before the earlier
+  answers have arrived are not taken one at a time, whichever rule of the
+  listener they are for:
+  - if its rules route each request, a read that carries more than one request
+    (two requests, or the end of one and the start of the next) is refused
+    `400`, and a request for another rule that arrives while an answer is owed
+    is not relayed: the owed answer is delivered, then the connection is
+    closed;
+  - on an AI-gateway rule, a request refused for its credential, its rate or
+    for capacity while an earlier answer is owed is answered before it.
 
-- On the same listeners, a request for another rule that arrives while an
-  earlier answer on the connection is still owed is not relayed: the owed
-  answer is delivered, then the connection is closed, and the client sends
-  the request again on a new connection. To be closed in this release.
+  A plain listener with one rule and no host, path or model passes such
+  requests on together, as before. Workaround: send the next request after the
+  answer, or on another connection.
 
-- On an AI-gateway rule, a request refused for its credential, its rate or
-  for capacity while an earlier request's answer on the same connection is
-  still owed is answered before that request. Only a client that sends a
-  request before the previous answer has arrived sees it. A fix is planned
-  for this release.
+- HTTP/1.1, where requests are taken one at a time, a request that waits can be
+  left without an answer. The connection then closes, and the client can send
+  the request again on a new one:
+  - the backend's answer before it says that the connection ends
+    (`Connection: close`): the client gets that answer, and the waiting request
+    is not run;
+  - the gateway answers the request before it itself, and that answer closes
+    the connection (a `401`, `502` or `503`, for example).
+- On a rule with `half_close_mode` `hold`, a client that half-closes while its
+  next request waits is outside `capSeconds`, the release call and the
+  half-close metrics until the answer before it is out.
+- HTTP/1.1: after a backend answer that the gateway could not frame, later
+  requests of that connection are not taken one at a time.
+- HTTPS, for a client whose connection has no kernel TLS on receive: two checks
+  that find a waiting request inside the TLS library were tested with a stub of
+  that library, not over a real connection.
 
 - The backend connection pool does not cover rules that select their endpoint
   through an endpoint picker (EPP) and rules that carry MCP: each request of
@@ -842,11 +890,12 @@ inference-gateway delta is enumerated in detail.
   out of local ports to one backend address and answer `502`; the rate at
   which that happens was not measured.
 
-- On an AI-gateway rule over HTTP/1.1, the token usage of an answer that is
-  still owed when the client's next request arrives can be charged to the
-  tenant and model of that next request. Only a client that sends a request
-  before the previous answer has arrived, with another credential or model,
-  sees it. A fix is planned.
+- On an AI-gateway rule over HTTP/1.1, on a listener that has a prefill/decode
+  rule, an MCP rule, a rule with `sockMapMode` on or an L7 policy: the token
+  usage of an answer that is still owed when the client's next request arrives
+  can be charged to the tenant and model of that next request. Only a client
+  that sends a request before the previous answer has arrived, with another
+  credential or model, sees it.
 - Over HTTP/2, a rule's stream duration cap is not applied, also on a listener
   with one rule. Present in v0.9.9.2.
 - An HTTP/2 client connection holds at most 32 backend connections. While all
@@ -862,9 +911,10 @@ inference-gateway delta is enumerated in detail.
   restored configuration can hold, such a request can be served without the
   credential the other rule asks for. Workaround: restore while the gateway
   takes no client traffic.
-- HTTP/1.1: a malformed request head that arrives while an earlier answer on the
-  same connection is still being sent ends the connection, and that answer can
-  be cut.
+- HTTP/1.1, on a listener that does not take requests one at a time (see the
+  first entry under Fixed): a malformed request head that arrives while an
+  earlier answer on the same connection is still being sent ends the connection,
+  and that answer can be cut.
 - On a rule with `sockMapMode` `response` or `both`, a request whose backend
   ends the connection before any answer ends in a closed connection, not a
   `502`: the kernel carries the answers, and the gateway cannot tell whether
@@ -927,13 +977,15 @@ inference-gateway delta is enumerated in detail.
   keeps the backend connection as before, and so does a replace that
   refreshes a CHWBL or WRR_HASH pool in place.
 - **A pipelining client reconnects once after a delete, or a replace that
-  re-creates the pool.** A request it sends while an earlier answer is still
-  owed is not relayed: the owed answers are delivered and the connection is
-  closed, so the client sends that request again on a new connection. One
-  that sends the next request in the same write as the end of a request
-  body still uploading loses both: the next request is not relayed, and
-  the connection is closed at once, so the first request's answer does not
-  reach the client.
+  re-creates the pool,** on a listener that does not take requests one at a
+  time (see the first entry under Fixed). On one that does, a waiting request
+  is routed afresh after the owed answer. Elsewhere, a request it sends while
+  an earlier answer is still owed is not relayed: the owed answers are
+  delivered and the connection is closed, so the client sends that request
+  again on a new connection. One that sends the next request in the same write
+  as the end of a request body still uploading loses both: the next request is
+  not relayed, and the connection is closed at once, so the first request's
+  answer does not reach the client.
 - **loxicmd `create lb --attachEP` turns PROXY protocol v2 off.** loxicmd
   sends the whole rule with the endpoints, and `proxyprotocolv2` is off
   unless `--ppv2en` is given. Before this release a rule kept the header

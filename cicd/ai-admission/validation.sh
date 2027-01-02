@@ -1311,18 +1311,17 @@ chk RG6 "the backend reset under it: 502, no stage" "502 absent" "$(printf '%s' 
 chk RG7 "X-Request-Id is the answered request's, not the next one's" capRGp-first "$(printf '%s' "$RGP" | jq -r '.headers["x-request-id"] // "absent"')"
 chk RG8 "its completion is recorded under that ID" 1 "$(wait_count_for capRGp-first data.ai.complete 1 20)"
 chk RG9 "and nothing under the next request's ID" 0 "$(trail | jq -c 'select(.request_id=="capRGp-next")' | wc -l | tr -d ' ')"
-# The same, with the next request sent WHOLE: the gateway hands it to the
-# backend under the first one's pending answer (a pipelining client, which
-# the read path does not support). The one 502 is positionally the first
-# request's and the gateway cannot tell which of the two it answers: it
-# carries no X-Request-Id, never the next request's.
+# The same, with the next request sent WHOLE: it waits for the first one's
+# answer and is at no backend. The one 502 is the first request's and names
+# it. The 502 closes the connection, so the next request gets no answer.
 $hexec l3h1 python3 "$(pwd)/h1_client.py" pipelined_full $VIP $PORT_H1 --nonce-prefix capRGq --after-s 1 --timeout 40 > /tmp/ai-admission-RGq.out 2>&1 &
 chk RG10 "pipelined: the first request reached the backend and is held" 1 "$(wait_receipts capRGq-first 1 15)"
 for i in $(seq 1 10); do grep -q 'next-request-sent' /tmp/ai-admission-RGq.out 2>/dev/null && break; sleep 1; done
 sleep 1; release capRGq-first; wait
 RGQ=$(grep '"answer": 1' /tmp/ai-admission-RGq.out 2>/dev/null | head -n1)
-chk RG11 "the backend reset under both: one 502, no stage" "502 absent" "$(printf '%s' "$RGQ" | jq -r '"\(.status) \(.headers["x-loxilb-refusal-stage"] // "absent")"')"
-chk RG12 "it carries no X-Request-Id: not the next request's" absent "$(printf '%s' "$RGQ" | jq -r '.headers["x-request-id"] // "absent"')"
+chk RG11 "the backend reset under the first: one 502, no stage" "502 absent" "$(printf '%s' "$RGQ" | jq -r '"\(.status) \(.headers["x-loxilb-refusal-stage"] // "absent")"')"
+chk RG12 "X-Request-Id is the answered request's, not the next one's" capRGq-first "$(printf '%s' "$RGQ" | jq -r '.headers["x-request-id"] // "absent"')"
+chk RG12b "the next request gets no answer and the connection is closed" "none CLOSED" "$(grep '"answer": 2' /tmp/ai-admission-RGq.out 2>/dev/null | jq -r '"\(.status) \(.connection)"')"
 # One kept connection: a request served, then the first lines of the next
 # one, and the backend closes its kept connection (an idle timeout) while
 # that request's head is still arriving. By the owner's decision the

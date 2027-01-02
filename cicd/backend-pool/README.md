@@ -25,7 +25,7 @@ every accepted connection is also listed with its peer's address.
 | TLS | REUSE-SERIAL (50 clients) with TLS on both sides |
 | ROUTE-PATH, ROUTE-HOST | one kept client connection whose 20 requests alternate between two rules of its listener, by path and by host: one backend connection per rule |
 | ROUTE-NONE | a request no rule takes, after a served one: 503 and the connection ends; the served request's backend connection is parked and serves the next client of its rule |
-| ROUTE-OWED | a request for another rule sent while an answer is owed is not relayed: the owed answer comes and the connection ends |
+| ROUTE-OWED | a request for another rule sent while an answer is owed waits: the owed answer comes, then its own, from its own rule's backend |
 | EMPTY-OPEN, EMPTY-DOWN, EMPTY-REMOVE | a parked connection ends before its idle time when its endpoint's circuit breaker opens, when the endpoint is marked down, and when it is replaced in place |
 | ABORT-BODY, ABORT-ANSWER | the backend connection of a request its client abandoned carries no later request |
 | CLOSE | an answer with `Connection: close` ends its backend connection |
@@ -50,7 +50,8 @@ every accepted connection is also listed with its peer's address.
 | METRIC-UNANSWERED | `loxilb_proxy_backend_pool_unanswered_total` rises by exactly 1 over each of CUT, CUT-GET and CUT-TLS (the 502 of CUT-TLS on a connection that was not taken from the pool is not counted) and by 0 over IDLE-CUT; 0 with the switch off |
 | REFUSED-NOROUTE, REFUSED-TLS | a request no rule takes (503), after a served one on the connection, and the bytes the client sends after it: none of them is in any stream a backend received; the served request of every client is in one. REFUSED-TLS is the same on a TLS listener |
 | REFUSED-MODEL | the same for a request that names a model no rule takes (503) |
-| REFUSED-UNFRAMED, REFUSED-MULTI | the same for a request with `Content-Length` and chunked, and for two requests in one read on a routed listener (400) |
+| REFUSED-UNFRAMED | the same for a request with `Content-Length` and chunked (400) |
+| REFUSED-MULTI | the counterpart: two requests in one write on a routed listener, and one behind them, are not refused: each is answered, in order |
 | REFUSED-FWD-PARSE, REFUSED-FWD-HEADS | on a rule with `forwarded_for`: bytes that are no HTTP (400), and 65 request heads in one read (closed with nothing written), with the bytes sent after them: none is in any stream a backend received |
 | GATES-API, GATES-API-COUNT | a listener with a plain rule and an AI-gateway rule, in both orders, rules made by the API: a request to either rule, first on its connection or after one to the other rule, is answered and accounted as on a listener that holds only its rule |
 | GATES-SSE-API | on those listeners, a request whose answer is a stream (`text/event-stream`): while it runs the gateway has a stream open under the AI-gateway rule's model (`loxilb_ai_active_streams`) and none for a stream the plain rule relays, in both orders of the rules, first on its connection and after a request or a stream of the other rule |
@@ -58,7 +59,7 @@ every accepted connection is also listed with its peer's address.
 | GATES-KEY-AI, GATES-KEY-PLAIN, GATES-KEY-COUNT | the same listeners started from a saved rule file in which only the AI-gateway rule asks for a key: no key or a bad key gets 401 at the AI-gateway rule and no backend sees the request, a valid key is served and not relayed, a tenant over its rate gets 429; the plain rule serves all of them and relays the header |
 | GATES-OWED | on those listeners, a request to the other rule written while an answer is owed (the answer waits 1.5 s): the owed answer arrives whole, with the backend's `X-Api-Key` kept by the plain rule and removed by the AI-gateway rule, and is counted as a request of its own rule; what the second request gets is printed, not judged |
 | GATES-API-OWED, GATES-OWED-MODEL | the same for two requests that name different models, or the first none, the second to another rule or to the same one, whole and in two writes, on listeners made by the API and on those from the saved rule file: the owed answer arrives whole |
-| GATES-API-UNSENT | on a listener whose one AI-gateway rule has no host and no model, two requests in one read behind an answered one: both are served, also when the last names another model or is a GET; when it has a second `Host` the read gets a 400 and no backend sees it; behind an answer that is owed neither is relayed and the connection ends after that answer |
+| GATES-API-UNSENT | on a listener whose one AI-gateway rule has no host and no model, two requests in one read behind an answered one: both are served, also when the last names another model or is a GET; when it has a second `Host` the one before it is served and it gets a 400, and no backend sees it; behind an answer that is owed both wait for it and are served |
 | GATES-KEY-SERVED | counted: 200 requests an order and position to the AI-gateway rule with no key; none at a backend |
 | GATES-2M-API and GATES-2M-API-COUNT | a listener with two AI-gateway rules of one host and path that differ in their model, no credential: a request goes to the rule its model names and is counted under that model, first and after a request to the other rule; `X-Model` routes before the body's model; a model neither rule names gets 503 |
 | GATES-2M-KEY, GATES-2M-KEY-SERVED | the same two rules started from a saved rule file in which only one asks for a key, in both orders: a request to that rule needs the key, a request to the other does not; when `X-Model` and the body name different rules the one that asks for a key decides (401 without a valid key, 400 with one); counted: requests with no key, none at either backend |
@@ -82,6 +83,15 @@ every accepted connection is also listed with its peer's address.
 | GATES-CTYPE-API-H1, -H2, with -COUNT and -RATE | a JSON body sent as `text/plain`, as a form or with no type, to a listener whose AI-gateway rule names a model: the rule that serves the request also counts it and holds it to the limit of requests with no credential |
 | GATES-CTYPE-KEY-H1, -H2, GATES-CTYPE-JWT-H1, -H2 | the same bodies where one rule asks for a key, and where one asks for a key and the other for a token: checked by the rule that serves them |
 | GATES-API-INFLIGHT, GATES-KEY-INFLIGHT, GATES-KEYED-INFLIGHT | at every read of a counter row, at the end of each start of the gateway and after the KEYED legs, each 12 s after the last request: `loxilb_ai_admission_inflight` is 0 for every pool of the listeners and `loxilb_ai_admission_anomalies_total{kind="underflow"}` is 0 |
+| HOLD-SERVED, HOLD-SOON | a request the client sends before the answer to the one before it has arrived waits for that answer and is then served by its own rule: the same rule, another path, another model, over HTTPS, behind a 4 MB answer to a slow reader, and three requests in one write to three rules; its answer begins within 200 ms of the end of the one before |
+| HOLD-REFUSED | such a request that is refused (a bad key, no capacity, no rule for its model, two `Host` lines, a model its key may not use) gets its refusal after the owed answer, and no backend sees it |
+| HOLD-UNFINISHED | such a request whose body has not all arrived, on a rule that asks for a key: the request before it is answered, and no backend sees any of it before its key is checked and, for a JSON body, before that body is whole; with a valid key, a bad one and none, the body completed later, or never |
+| HOLD-CAPACITY | a rule that serves one request at a time: while such a request waits or is queued the answer owed before it is not lost, and the unit it holds goes to no other connection before it is out |
+| HOLD-HEADERS, HOLD-TERMS, HOLD-TOKENS | the headers the gateway writes or removes, the credential and the tokens counted are the waiting request's own |
+| HOLD-STREAM, HOLD-LEAVE | such a request does not cut a streamed answer; when the client leaves meanwhile (close, reset, close over HTTPS) the backend's connection ends within 2 s |
+| HOLD-CHANGE | its rule is deleted while it waits: 503 after the owed answer; the backend closes its connection after the owed answer: the waiting request is served by its own rule; the backend says `Connection: close` in the owed answer, and ends its connection at once, later, or after a 4 MB answer: the client gets that answer whole, the connection closes, and no backend sees the waiting request |
+| HOLD-BODY | three requests, the second and the third in one write while the first's answer is owed; the third's body goes on past the first piece of what was kept: it arrives whole at its own rule's backend and is answered, with a length and chunked, over a new backend connection, over one that takes 20 ms to connect, and after a wait in the admission queue |
+| HOLD-HALFCLOSE | with `half_close_mode` `hold`, a client that shuts its write side behind such a request gets both answers |
 
 Every leg also asserts that each answer carries its own request id.
 
@@ -130,6 +140,14 @@ judged HTTP/2 request is sent with its head and body in one write and in two,
 as the first stream and behind one to the other rule, with a stream to the
 other rule open, and after a third rule of the listener was deleted. Their
 rows are in `evidence/gates-h2-rows.txt`.
+
+The HOLD legs run in an arm of their own with the same key store
+(`gates_hold.sh`, `gates_hold.py`, `hold_client.py`), one relay worker. A row
+is sent with both requests in one write and in two, and with the later
+request's head and body in one write and in two. Their rows are in
+`evidence/hold-rows.txt`. The HOLD-BODY row with the slow connect adds the
+delay with `tc` and netem in the backend's network namespace and removes it
+when it ends; where either is absent it prints INFO and does not run.
 
 With the pool on, clients that follow each other at once can leave more than
 one idle connection per worker and endpoint, up to the bound

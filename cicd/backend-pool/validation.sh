@@ -413,9 +413,8 @@ verdict ROUTE-NONE "$([ "$g" = 200,503,0,200 ] && [ "$a" != none ] && [ "$a" = "
   "a served request, a request no rule takes, one more on that connection, then a new client: statuses $g (200,503,0,200); backend connection of the first $a, of the new client's $b (the same); the request after the 503 reached a backend on: $c (none)"
 
 # ROUTE-OWED: a request for the other rule sent while the answer to the one
-# before it is still owed (the backend holds that answer for 600 ms). It is
-# not relayed: the owed answer comes, the connection ends, the other rule's
-# backend never sees the request.
+# before it is still owed (the backend holds that answer for 600 ms). It
+# waits: the owed answer comes, then its own, from the other rule's backend.
 mock_admin ep1 /admin/delay/600/1
 run route-owed $PORT_RPATH '{"steps": [{"rid": "bepool-rto-1", "conn": "k1", "path": "/a/r", "then": {"rid": "bepool-rto-2", "path": "/b/r", "after_ms": 150}}]}'
 mock_admin ep1 /admin/reset
@@ -423,8 +422,8 @@ g=$(good route-owed); b=$(conn_of ep2 bepool-rto-2)
 t=$(python3 -c '
 import json, sys
 print(",".join(str(json.loads(l).get("then", {}).get("status")) for l in open(sys.argv[1])))' "$EVID/route-owed.jsonl")
-verdict ROUTE-OWED "$([ "$g" = 1/1 ] && [ "$t" = 0 ] && [ "$b" = none ] && echo 1 || echo 0)" \
-  "a request for the other rule sent while an answer is owed: the owed answer with its own id $g; the second request's status $t (0: no answer, the connection ended); it reached the other rule's backend on: $b (none)"
+verdict ROUTE-OWED "$([ "$g" = 1/1 ] && [ "$t" = 200 ] && [ "$b" != none ] && echo 1 || echo 0)" \
+  "a request for the other rule sent while an answer is owed: the owed answer with its own id $g; the second request's status $t (200); it reached the other rule's backend on: $b (a connection)"
 
 # CUT: a backend that closes under a request, on a new connection and on one
 # from the pool
@@ -790,13 +789,16 @@ rb_leg REFUSED-NOROUTE  $RB_PORT          noroute-k  "a request no rule takes (5
 rb_leg REFUSED-TLS      $((RB_PORT + 1))  tls-k      "the same on a TLS listener"
 rb_leg REFUSED-MODEL    $((RB_PORT + 2))  model-k    "a request for a model no rule names (503)"
 rb_leg REFUSED-UNFRAMED $RB_PORT          unframed-k "a request with Content-Length and chunked (400)"
-rb_leg REFUSED-MULTI    $RB_PORT          multi-k    "two requests in one read on a routed listener (400)"
+rb_leg REFUSED-MULTI    $RB_PORT          multi-k    "two requests in one write on a routed listener: no refusal"
 rb_leg REFUSED-FWD-PARSE $((RB_PORT + 3)) ffparse-f  "bytes that are no HTTP on a rule that writes X-Forwarded-* (400)"
 rb_leg REFUSED-FWD-HEADS $((RB_PORT + 3)) ffheads-f  "65 request heads in one read on such a rule (closed)"
 keep_logs refused
 
 # ---------------------------------------------------------------- arm gates
 source "$SCN_DIR/gates.sh"
+
+# ----------------------------------------------------------------- arm hold
+source "$SCN_DIR/gates_hold.sh"
 
 say "legs: $(grep -c ' PASS ' "$LEGS") PASS, $(grep -c ' FAIL ' "$LEGS") FAIL, $(grep -c ' INFO ' "$LEGS") INFO"
 # A failed leg fails the run (CI); the legs file keeps every result.
