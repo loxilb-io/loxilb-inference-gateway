@@ -447,12 +447,10 @@ if [ "$ok" = True ] && [ "$sc1" -ge $((sc0 + 1)) ] 2>/dev/null; then leg TOKENS 
 else leg TOKENS FAIL "200 and same endpoint twice: $ok; [RADIX_STATS] scans $sc0 -> $sc1"; fi
 
 # PIPE: HTTP/1.1 pipelining. Request N is held at its backend; request N+1
-# is sent on the same connection before N's answer. N+1's head then begins
-# while N's answer is owed. Neither request may use radix or learn: N+1
-# counts reason `pipelined`, no learn happens in the pair, and the next turns
-# of both conversations miss. Before the rule, N+1 was scanned at the
-# keep-alive site and N's 2xx learned N+1's key (N+1's own 2xx then found the
-# learn consumed).
+# is sent on the same connection before N's answer. N+1 waits for that answer
+# and is then a request like any other: nothing counts reason `pipelined`,
+# each request learns its own key, and the next turns of both conversations
+# hit.
 for n in $EPS; do mock_admin "$n" /admin/delay/1500/1; done
 snap; p0=$(stat pipelined); k0=$(stat learn.ok); n0=$(stat learn.none)
 plan pipe '[{"rid":"pipe-P-t1","body":{"kind":"conv","conv":971,"turns":1}},
@@ -467,7 +465,7 @@ snap; h2=$(stat hit)
 order=$(jget '" ".join("%s:%s:%s" % (r["rid"][5:], r.get("id"), r["status"]) for r in rs)' < "$EVID/pipe.jsonl")
 inorder=$(jget 'len(rs) == 2 and all(r["status"] == 200 and r.get("id") == r["rid"] for r in rs)' < "$EVID/pipe.jsonl")
 detail="answers $order (in order: $inorder); pipelined $p0 -> $p1; learn.ok $k0 -> $k1, learn.none $n0 -> $n1 in the pair; next turns: hit $h1 -> $h2"
-if [ "$inorder" = True ] && [ "$p1" -ge $((p0 + 1)) ] 2>/dev/null && [ "$k1" = "$k0" ] && [ "$h2" = "$h1" ]; then
+if [ "$inorder" = True ] && [ "$p1" = "$p0" ] && [ "$k1" = $((k0 + 2)) ] && [ "$h2" = $((h1 + 2)) ]; then
   leg PIPE PASS "$detail"
 else
   leg PIPE FAIL "$detail"

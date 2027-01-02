@@ -35,10 +35,13 @@ It prints one line and ends 0 only if
   - in at least one iteration the client read the arm's own refusal first
     (a row that never met the refusal shows nothing), and
   - no marker of N or of C is in any stream.
+The arm multi-k is the counterpart: two requests in one write are no refusal.
+It ends 0 only if N's two requests and C were answered 200 in every iteration
+and every marker is in a stream.
 """
 import glob, json, os, re, socket, ssl, sys, time
 
-OWN = {"noroute": 503, "tls": 503, "model": 503, "unframed": 400, "multi": 400, "ffparse": 400, "ffheads": None,
+OWN = {"noroute": 503, "tls": 503, "model": 503, "unframed": 400, "multi": 200, "ffparse": 400, "ffheads": None,
        "key401": 401, "key429": 429}
 GAPS = [0.0, 0.0002]
 KEY_GAPS = [None, 0.0, 0.0002, 0.001]   # None: N and C in one write
@@ -173,6 +176,11 @@ def verdict(run, arm, path):
     own = OWN[arm.rpartition("-")[0]]
     blob = b"\x00".join(open(f, "rb").read() for f in sorted(glob.glob(os.path.join(run, "ep*", "streams", "*.bin"))))
     rows = [json.loads(l) for l in open(path)] if os.path.exists(path) else []
+    if own == 200:
+        good = sum(r["served"] == 200 and r["after"] == [200, 200, 200] and
+                   all(m.encode() in blob for m in r["mN"] + [r["tag"] + "C"]) for r in rows)
+        print("%d iterations: both requests of one write and the one behind them answered 200, each at a backend, in %d" % (len(rows), good))
+        return 0 if rows and good == len(rows) else 1
     served = could = refused = further = admitted = p_not = 0
     for r in rows:
         served += (r["tag"] + "A").encode() in blob and r["served"] == 200

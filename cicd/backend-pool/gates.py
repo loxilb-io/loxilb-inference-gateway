@@ -577,16 +577,16 @@ if PHASE == "api":
     owed_model("GATES-API-OWED", "b-during-a", MA, M_("@a"), M_("@b"), kept1)
     owed_model("GATES-API-OWED", "a-during-b", MA, M_("@b"), M_("@a"), kept2)
 
-    # Two requests in one read behind an answered one: neither was sent, so
-    # no answer is owed to the first, whatever the last asks for. Behind an
-    # answer that is owed neither is relayed, and the connection ends after it.
+    # Two requests in one read behind an answered one: the last waits for the
+    # answer to the first and is decided alone. Behind an answer that is owed
+    # both wait for it.
     a, b = M_("@a"), M_("@b")
     pair = lambda last: [a, dict(a, with_next=True), last]
     for name, last, want in (("same-model", a, "200@ep2 200@ep2 200@ep2"), ("other-model", b, "200@ep2 200@ep2 200@ep2"),
                              ("get", dict(host=HOST, path="/v1/models", method="GET", body="", ctype=None), "200@ep2 200@ep2 200@ep2"),
-                             ("second-host", dict(a, headers={"Host": "b.example"}), "200@ep2 400 0")):
+                             ("second-host", dict(a, headers={"Host": "b.example"}), "200@ep2 200@ep2 400")):
         row("GATES-API-UNSENT", name, UN, pair(last), want)
-    row("GATES-API-UNSENT", "behind-an-owed-answer", UN, [a, owed_first(a), dict(a, gap_ms=300, with_next=True), b], "200@ep2 200@ep2 0 0 closed",
+    row("GATES-API-UNSENT", "behind-an-owed-answer", UN, [a, owed_first(a), dict(a, gap_ms=300, with_next=True), b], "200@ep2 200@ep2 200@ep2 200@ep2 kept",
         show=lambda o, asked, rc: " ".join(seen(s, x, rc) for s, x in zip(asked, o["answers"])) + " " + o["end"])
 
     llmd_rows("GATES-LLMD-API", (LA, LB), CP, LC, "gates-net")

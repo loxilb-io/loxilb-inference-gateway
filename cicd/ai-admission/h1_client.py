@@ -43,11 +43,10 @@
       connection gets: it is the first request's.
 
   pipelined_full <host> <port> --after-s S [--nonce-prefix P] [--timeout S]
-      As pipelined, but the NEXT request is sent whole, so the gateway
-      hands it to the backend under the first one's pending answer. The
-      caller releases the backend, which resets. Reports the one answer the
-      connection gets: positionally the first request's, and the gateway
-      cannot tell which of the two it answers.
+      As pipelined, but the NEXT request is sent whole: it waits for the
+      first one's answer. The caller releases the backend, which resets.
+      Reads until the connection ends and reports the first answer, whether
+      there is a second one, and how the connection ended.
 
   kept_partial <host> <port> --close-after-ms M [--nonce-prefix P] [--timeout S]
       ONE keep-alive connection: a full request with X-Request-Id <P>-first,
@@ -62,6 +61,7 @@ Every mode prints one JSON line per request and a final "summary" line.
 import argparse
 import json
 import os
+import re
 import socket
 import struct
 import sys
@@ -121,6 +121,22 @@ def read_response(sock, timeout):
         body += chunk
     closed = headers.get("connection", "").lower() == "close"
     return (status, headers, body[:clen] if clen else body, closed)
+
+
+def read_to_close(sock, timeout):
+    """All bytes until the connection ends ("CLOSED") or is silent for timeout seconds ("OPEN")."""
+    sock.settimeout(timeout)
+    buf = b""
+    try:
+        while True:
+            d = sock.recv(65535)
+            if not d:
+                return buf, "CLOSED"
+            buf += d
+    except socket.timeout:
+        return buf, "OPEN"
+    except OSError:
+        return buf, "CLOSED"
 
 
 def hard_close(sock):
@@ -309,11 +325,17 @@ def mode_pipelined_full(args):
     time.sleep(args.after_s)
     s.sendall(request(host, n2, args.model))
     print(json.dumps({"nonce": n2, "action": "next-request-sent"}), flush=True)
-    st, h, b, closed = read_response(s, args.timeout)
-    print(json.dumps({"answer": 1, "status": st, "closed": closed,
-                      "headers": gw_headers(h),
-                      "body": b.decode("utf8", "replace")[:200]}), flush=True)
-    print(json.dumps({"summary": "pipelined_full", "status": st}), flush=True)
+    buf, end = read_to_close(s, args.timeout)
+    sts = [x.decode() for x in re.findall(rb"HTTP/1\.1 (\d{3}) ", buf)]
+    head, _, body = buf.partition(b"\r\n\r\n")
+    h = {}
+    for ln in head.decode("latin1").split("\r\n")[1:]:
+        k, _, v = ln.partition(":")
+        h[k.strip().lower()] = v.strip()
+    print(json.dumps({"answer": 1, "status": sts[0] if sts else end, "headers": gw_headers(h),
+                      "body": body.decode("utf8", "replace")[:200]}), flush=True)
+    print(json.dumps({"answer": 2, "status": sts[1] if len(sts) > 1 else "none", "connection": end}), flush=True)
+    print(json.dumps({"summary": "pipelined_full", "answers": sts, "connection": end}), flush=True)
     return 0
 
 

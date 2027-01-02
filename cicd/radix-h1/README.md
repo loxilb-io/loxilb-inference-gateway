@@ -77,7 +77,7 @@ the scenario).
 | E5 | 500 not learned; 100 Continue then 200 learned; SSE learned |
 | E6 | CHWBL pool, keep-alive, client and backend close: no load-unit underflow |
 | E6-move | CHWBL pool: a radix HIT on another endpoint than the CHWBL pick moves the bounded-load unit (fresh, kept-alive client close, backend close) and an admission move after a HIT; no underflow line, in-flight back to 0 |
-| PIPE | HTTP/1.1 pipelining: a request that begins while an earlier answer is owed does not use radix (`pipelined`), and neither request learns |
+| PIPE | HTTP/1.1 pipelining: a request sent while an earlier answer is owed waits for it and then uses radix like any other: no `pipelined`, both requests learn, and their next turns hit |
 | E3-cb/E7 | conversations learned on an endpoint; it goes down and its breaker opens (purge); after it returns, their next turns miss (no hit from old entries) and a new conversation learns on it again |
 | STICKY | radix declared on a persistence rule (`sel` 3) is refused and the rule is unchanged; the pool keeps its pick and has no radix state |
 | E8 | chunked and above-768 KiB bodies answered, bypass counted |
