@@ -124,12 +124,10 @@ An OpenAI-compatible client that has only a base URL and a key sends the key as
 With `api_key_auth: apikey-or-jwt` an API key goes in `X-Api-Key` only: a `Bearer` value there is
 checked as a JWT, and a key sent that way gets `401` `invalid_token`.
 
-Send one request at a time on an HTTP/1.1 connection: a read that carries more than one request
-(pipelining) is refused with `400` when a `Bearer` value was the key of one of them, and always with
-`jwt` or `apikey-or-jwt`. With `required`, a request of the read that the gate itself refuses gets
-that answer first, such as `401` or `403`. With `required` and `X-Api-Key` such a read is served when
-all of its last request has arrived; the [rule settings that refuse it](05-rest-api-reference.md)
-are listed there.
+Several requests sent at once on an HTTP/1.1 connection (pipelining) are checked and answered one
+after another, each with its own credential. A listener that has a prefill/decode rule, an MCP rule, a
+rule with `sockMapMode` on or an L7 policy can refuse them with `400`; the
+[cases](05-rest-api-reference.md) are listed there.
 
 | Condition | Response |
 |---|---|

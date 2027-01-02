@@ -321,14 +321,35 @@ turn, so a `path_prefix` that ends in `/` is found only for a request path that 
 request (more than one fullproxy rule on the VIP:port, or a rule with a `host`, `path_prefix` or
 `model_name`), each request on a keep-alive connection is matched against the rules as the first
 one is: it goes to the endpoints of the rule it selects, or gets `503 no_route`. The connection keeps
-its backend connection while its requests stay on one rule. A request for another rule that arrives
-while an earlier answer is still owed is not relayed: the owed answer is delivered, then the
-connection is closed, and the client sends that request again on a new connection. A read that
-carries more than one request (two requests, or the end of a request body and the next request) is
-refused `400` before any of it is relayed, as on a listener with an L7 policy. A listener with a
-single rule and no host, path or model takes every request on the connection, pipelined or not.
-A prefill/decode rule is an exception: it refuses a read with more than one request with `400`. So
-does a rule that declares `api_key_auth` in these cases:
+its backend connection while its requests stay on one rule.
+
+**Pipelined requests are answered one after another.** On such a listener, and on one whose rule is
+an AI-gateway rule or forwards network identity, a request that arrives while an earlier answer is
+still owed waits for it, whether it came in the same read or later. It is then checked, routed and
+answered as a first request would be, so its own refusal also comes after the owed answer. While it
+waits the gateway does not read the client; a client that closes the connection ends the owed answer
+too, unless the rule's `half_close_mode` is `hold`.
+
+A waiting request can be left without an answer. The connection then closes, and the client can send
+the request again on a new one:
+
+- the backend's answer before it says that the connection ends (`Connection: close`): the client gets
+  that answer, and the waiting request is not run;
+- the gateway answers the request before it itself, and that answer closes the connection (a `401`,
+  `502` or `503`, for example).
+
+After a backend answer that the gateway could not frame, later requests of that connection are not
+taken one at a time.
+
+This does not hold for a listener that has a prefill/decode rule, an MCP rule, a rule with
+`sockMapMode` on or an L7 policy. If its rules route each request, every rule of it refuses a read
+that carries more than one request (two requests, or the end of a request body and the next request)
+with `400` before any of it is relayed, and a request for another rule that arrives while an answer
+is owed is not relayed: the owed answer is delivered, then the connection is closed. A plain listener
+with a single rule and no host, path or model takes every request on the connection, pipelined or
+not. A prefill/decode rule refuses a read with more than one request with `400`. So does, on a
+listener that does not take requests one at a time, a rule that declares `api_key_auth` in these
+cases:
 
 - `jwt` or `apikey-or-jwt`;
 - the rule forwards network identity, or has `fc_llmd_headers` on;
@@ -337,8 +358,8 @@ does a rule that declares `api_key_auth` in these cases:
   of the last request has not all arrived in that read. A request of the read that the gate itself
   refuses gets that answer first, such as `401` or `403`.
 
-On a rule that declares `api_key_auth`, a read with more than 64 requests is not forwarded and the
-connection is closed without an answer.
+On a listener that does not take requests one at a time, a rule that declares `api_key_auth` does not
+forward a read with more than 64 requests, and the connection is closed without an answer.
 
 HTTP/2 routes each stream. `sockMapMode` `both` and `request` are refused on such a listener
 ([sockmap acceleration](../sockmap-acceleration.md#eligibility)).
@@ -390,7 +411,9 @@ A client that sends its request and then shuts down its write side (a half-close
 gateway relays the answer itself: a plaintext connection whose traffic the kernel was never
 given to carry (a TLS connection, or one already accelerated, is cut at its FIN as before).
 A held client is closed once its answers are written, once the backend ends the answer's
-connection, when no answer byte has reached it for the bound below, or on a release.
+connection, when no answer byte has reached it for the bound below, or on a release. A client that
+half-closes while its next request waits for an earlier answer is outside the bound, the release and
+the metrics below until that answer is out.
 
 A FIN does not say why it was sent: a client that half-closed after its request and a
 client that closed its socket and left look the same to the gateway. Under `hold` the one

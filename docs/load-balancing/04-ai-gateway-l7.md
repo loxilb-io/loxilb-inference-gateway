@@ -57,7 +57,8 @@ or a stateless MCP rule (`mcp_protocol_version`).
    least-loaded eligible endpoint (default `3`). Otherwise the selector's pick stands.
 4. A request that radix does not scan keeps the selector's pick: a request that is not
    `POST /v1/chat/completions` (the path must match exactly; `/v1/chat/completions/` is counted by
-   flow control but not scanned), a request on an L7 route subset, a pipelined HTTP/1.1 request, or a
+   flow control but not scanned), a request on an L7 route subset, a pipelined HTTP/1.1 request on
+   a listener that [does not take them one at a time](05-rest-api-reference.md), or a
    body over 768 KiB on HTTP/1.1.
 5. A request learns its prefix on the endpoint that answered it, at its first successful response.
 
